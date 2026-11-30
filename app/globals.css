@@ -2781,7 +2781,7 @@ button.pop-card.gl-card:hover .gl-edit { color: var(--text); border-color: var(-
 /* Центр: «Зараз важливо» — топ-3 пункти, що горять (аудит 14.11) */
 .dash-now { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.375rem; max-width: 100%; }
 .dash-now-h { font-size: 0.8125rem; color: var(--muted); }
-.dash-now-i { display: inline-flex; align-items: center; gap: 0.375rem; max-width: 26rem; padding: 0.3rem 0.75rem; border-radius: 999px; background: var(--bg-raise); border: 1px solid var(--line); color: var(--text); font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+.dash-now-i { display: inline-flex; align-items: center; gap: 0.375rem; max-width: min(26rem, 100%); padding: 0.3rem 0.75rem; border-radius: 999px; background: var(--bg-raise); border: 1px solid var(--line); color: var(--text); font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 .dash-now-i b { flex: none; display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--accent); color: var(--bg-raise); font-size: 0.75rem; }
 .dash-now-i.bad { border-color: var(--bad); }
 .dash-now-i.bad b { background: var(--bad); }
@@ -3073,3 +3073,39 @@ button.pop-card.gl-card:hover .gl-edit { color: var(--text); border-color: var(-
 .err-fine { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .err-fine-i { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-raise); color: var(--text); text-decoration: none; }
 @media (max-width: 640px) { .inc-row { flex-direction: column; } .inc-btns { flex-direction: row; } }
+/* Гроші: отримано і витрачено поруч; п'ять плиток */
+.vb-col.vb-pair { gap: 2px; background: none; }
+.vb-col.vb-pair i { flex: 1; }
+.vb-col.vb-pair b { display: block; flex: 1; min-height: 0; background: var(--bad); opacity: 0.4; border-radius: 6px 6px 0 0; }
+@media (min-width: 1000px) { .stats.five { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* Центр: таблиця бізнесів (аудит 30.11) */
+.biz { flex: none; }
+.biz-row { display: grid; grid-template-columns: minmax(9rem, 1.6fr) repeat(9, minmax(0, 1fr)); gap: 0.5rem; align-items: center; padding: 0.625rem 1.125rem; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+a.biz-row:hover { background: var(--bg-hover); }
+.biz-h { border-top: 0; font-size: 0.8125rem; color: var(--muted); padding-top: 0.75rem; padding-bottom: 0.5rem; }
+.biz-h span { line-height: 1.25; align-self: end; }
+.biz-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.biz-name small { font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.biz-name small.bad { color: var(--bad); } .biz-name small.ok { color: var(--ok); }
+.biz-n { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.biz-n i { font-style: normal; color: var(--dim); font-weight: 400; }
+.biz-n em { font-style: normal; font-size: 0.8125rem; font-weight: 500; color: var(--muted); margin-left: 0.25rem; }
+.biz-n.bad, .biz-n.bad em { color: var(--bad); } .biz-n.ok { color: var(--ok); } .biz-n.ok em { color: var(--ok); }
+.biz-dim { font-weight: 400; color: var(--muted); font-size: 0.875rem; }
+.biz-t { background: rgba(17, 24, 39, 0.03); }
+@media (max-width: 900px) {
+  .biz-h { display: none; }
+  .biz-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .biz-name, .biz-t > b { grid-column: 1 / -1; }
+  .biz-t { display: none; }
+  .biz-n { display: flex; flex-direction: column; }
+  .biz-n::before { content: attr(data-l); font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+  .biz-n em { margin-left: 0; }
+}
+.money-mini { color: var(--text); text-decoration: none; flex: none; }
+.money-mini:hover { border-color: var(--line-strong); }
+.money-mini-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem; padding: 0.875rem 1.125rem; }
+.money-mini-g span { display: flex; flex-direction: column; min-width: 0; }
+.money-mini-g small { font-size: 0.8125rem; color: var(--muted); }
+.money-mini-g b { font-size: 1.25rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.money-mini-g b.ok { color: var(--ok); } .money-mini-g b.bad { color: var(--bad); }

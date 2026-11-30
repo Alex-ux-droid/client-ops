@@ -392,6 +392,23 @@ export async function savePayment(fd: FormData) {
   done();
 }
 
+// Моя витрата (Гроші → «Додати витрату»)
+export async function saveExpense(fd: FormData) {
+  await requireUser();
+  const sum = amount(fd, "amount");
+  if (sum <= 0) return;
+  const { addExpense } = await import("@/lib/repo/expenses");
+  addExpense({ amount: sum, currency: str(fd, "currency") || "$", spent_at: str(fd, "spent_at") || ymd(), category: str(fd, "category"), note: str(fd, "note"), client_id: num(fd, "client_id") || null });
+  done();
+}
+export async function removeExpense(fd: FormData) {
+  await requireUser();
+  const { deleteExpense } = await import("@/lib/repo/expenses");
+  const id = num(fd, "id");
+  if (id) deleteExpense(id);
+  done();
+}
+
 export async function togglePaid(fd: FormData) {
   await requireUser();
   const id = num(fd, "id");
