@@ -22,7 +22,7 @@ import { SECTIONS, type Counts } from "./nav";
 
 type Opt = { id: number; name: string };
 
-const MOBILE = ["/", "/tasks", "/clients"];
+const MOBILE = ["/", "/errors", "/clients"];
 
 const PAGE_NAMES: [RegExp, string][] = [
   [/^\/$/, "Центр"], [/^\/tasks/, "Задачі"], [/^\/clients\/\d+/, "картка клієнта"], [/^\/clients/, "Клієнти"],

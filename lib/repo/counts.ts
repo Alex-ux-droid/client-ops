@@ -11,6 +11,7 @@ export function navCounts() {
     debts: n(`SELECT COUNT(*) n FROM payments WHERE paid_at IS NULL AND due_date < ?`, today),
     ideas: n(`SELECT COUNT(*) n FROM ideas WHERE status = 'new'`),
     journal: n(`SELECT COUNT(*) n FROM dev_log WHERE status = 'new'`),
+    errors: n(`SELECT COUNT(*) n FROM incidents WHERE status != 'fixed'`),
   };
 }
 

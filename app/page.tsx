@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { addTask, confirmDecide, taskFromFlag } from "@/app/actions";
+import { confirmDecide, taskFromFlag } from "@/app/actions";
 import { CONFIRM_UA, pendingConfirms } from "@/lib/repo/confirm";
 import TaskItem from "@/components/TaskItem";
 import Icon from "@/components/Icon";
 import { crmStats } from "@/lib/crm";
-import { productIssues } from "@/lib/products";
+import { openIncidentsByProduct } from "@/lib/repo/incidents";
 import { getCrmLink, listCrmLinks } from "@/lib/repo/crm";
 import { accountsForClient, kyivDay, totals as metaTotals } from "@/lib/repo/meta";
 import { getOrg, listProducts, openRequestCounts, productClients } from "@/lib/repo/products";
@@ -19,6 +19,14 @@ import { mainMetricBrief } from "@/lib/repo/metrics";
 import { moneySummary, receivedByMonth } from "@/lib/repo/payments";
 import { listTasks, taskCounts } from "@/lib/repo/tasks";
 
+
+// «оновлено о 14:20» (сьогодні) або «29.11 14:20»; last_sync_at — UTC з SQLite
+function syncLabel(utc: string) {
+  const d = new Date(utc.replace(" ", "T") + "Z");
+  const k = (o: Intl.DateTimeFormatOptions) => d.toLocaleString("uk-UA", { timeZone: "Europe/Kyiv", ...o });
+  const sameDay = k({ day: "2-digit", month: "2-digit" }) === new Date().toLocaleString("uk-UA", { timeZone: "Europe/Kyiv", day: "2-digit", month: "2-digit" });
+  return `${sameDay ? "о " : `${k({ day: "2-digit", month: "2-digit" })} `}${k({ hour: "2-digit", minute: "2-digit" })}`;
+}
 
 function greeting(h: number) {
   return h < 5 ? "Доброї ночі" : h < 12 ? "Доброго ранку" : h < 18 ? "Доброго дня" : "Доброго вечора";
@@ -52,13 +60,16 @@ export default function Home() {
   // Загальна картина: фокус організації, поломки наших продуктів, продажі клієнтів з CRM
   const orgFocus = (getOrg().focus || "").split("\n")[0].slice(0, 120);
   const reqOpen = openRequestCounts();
-  const broken = listProducts().map((p) => { const i = productIssues(p.id); return { id: p.id, name: p.name, n: i.errors.reduce((a, x) => a + x.n, 0) + i.feedback.length, rq: reqOpen.get(p.id) ?? 0, clients: productClients(p.id).map((c) => c.name).join(", ") }; }).filter((x) => x.n > 0 || x.rq > 0);
+  // Поломки — відкриті інциденти (сторінка «Помилки»), а не кількість подій
+  let inc = new Map<number, number>();
+  try { inc = openIncidentsByProduct(); } catch { /* таблиця зʼявиться з міграцією 179 */ }
+  const broken = listProducts().map((p) => ({ id: p.id, name: p.name, n: inc.get(p.id) ?? 0, rq: reqOpen.get(p.id) ?? 0, clients: productClients(p.id).map((c) => c.name).join(", ") })).filter((x) => x.n > 0 || x.rq > 0);
   const since30 = new Date(Date.now() - 30 * 86400_000).toISOString();
   const crm = listCrmLinks().reduce((acc, l) => { const st = crmStats(l.client_id, since30); return { sales: acc.sales + st.sales, revenue: acc.revenue + st.revenue, cur: acc.cur || st.currency }; }, { sales: 0, revenue: 0, cur: "" });
 
   // «Зараз важливо» — топ-3 з того, що горить: поломки продуктів → борги → червоні тривоги клієнтів → прострочене → Підтверди
   const now3: { t: string; href: string; bad?: boolean; why: string }[] = [
-    ...broken.filter((b) => b.n > 0).map((b) => ({ t: `${b.name}: ${pl(b.n, ["помилка", "помилки", "помилок"])}`, href: `/products/${b.id}?v=connect`, bad: true, why: "Поломка в нашому продукті — «Промпт: виправити» на вкладці Звʼязок" })),
+    ...(broken.some((b) => b.n > 0) ? [{ t: `Помилки: ${broken.filter((b) => b.n > 0).map((b) => `${b.name} ${b.n}`).join(", ")}`, href: "/errors", bad: true, why: "Відкриті проблеми в наших програмах — сторінка «Помилки»" }] : []),
     // борг — один пункт на клієнта (сума), а «борг по оплаті» з тривог цього ж клієнта не дублюємо
     ...[...new Map(debts.map((d) => [d.client_id, d])).values()].slice(0, 2).map((d) => {
       const sum = debts.filter((x) => x.client_id === d.client_id).reduce((a, x) => a + x.amount, 0);
@@ -72,18 +83,23 @@ export default function Home() {
   // Пульс клієнтів: ліди і ціна ліда 7/7, продажі 30 дн., головна метрика
   const delta = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
   const pulse = active.map((c) => {
-    const hasMeta = accountsForClient(c.id).length > 0;
+    const accs = accountsForClient(c.id), hasMeta = accs.length > 0;
+    const td = hasMeta ? metaTotals(c.id, kyivDay(0), kyivDay(0)) : null;
+    const synced = accs.map((a) => a.last_sync_at).filter(Boolean).sort()[0] ?? null;
     const w = hasMeta ? metaTotals(c.id, kyivDay(6), kyivDay(0)) : null, p = hasMeta ? metaTotals(c.id, kyivDay(13), kyivDay(7)) : null;
     const cpl = w && w.leads ? w.spend / w.leads : null, cplP = p && p.leads ? p.spend / p.leads : null;
     const leadsD = w && p ? delta(w.leads, p.leads) : null, cplD = cpl != null && cplP != null ? delta(cpl, cplP) : null;
     const st = getCrmLink(c.id) ? crmStats(c.id, since30) : null;
     return {
-      id: c.id, name: c.name, leads: w ? w.leads : null, leadsD, cpl: cpl != null ? money(cpl) : null, cplD,
+      id: c.id, name: c.name, today: td ? td.leads : null, synced, leads: w ? w.leads : null, leadsD, cpl: cpl != null ? money(cpl) : null, cplD,
       leadsTone: leadsD != null && leadsD <= -20 ? "bad" : leadsD != null && leadsD >= 20 ? "ok" : "",
       cplTone: cplD != null && cplD >= 20 ? "bad" : cplD != null && cplD <= -15 ? "ok" : "",
       sales: st ? st.sales : null, main: mainMetricBrief(c.id),
     };
   }).filter((r) => r.leads != null || r.sales != null || r.main);
+
+  const todayLeads = pulse.some((r) => r.today != null) ? pulse.reduce((a, r) => a + (r.today ?? 0), 0) : null;
+  const oldest = pulse.map((r) => r.synced).filter((x): x is string => !!x).sort()[0] ?? null;
 
   // Одне речення про головне
   const brief = [
@@ -145,10 +161,6 @@ export default function Home() {
             <h2>Фокус на сьогодні</h2>
             <Link href="/tasks">всі задачі →</Link>
           </div>
-          <form action={addTask} className="panel-add">
-            <input type="hidden" name="due_date" value={today} />
-            <input name="title" placeholder="+ Швидка задача на сьогодні" required aria-label="Нова задача" />
-          </form>
           <div className="panel-body">
             {focus.length ? <div className="list flat">{focus.map((x) => <TaskItem key={x.id} t={x} />)}</div>
               : <div className="panel-empty"><b>Все чисто</b><span>На сьогодні нічого. Подивись план тижня або додай задачу вище.</span></div>}
@@ -159,11 +171,12 @@ export default function Home() {
         <div className="panel-stack">
           {/* Пульс клієнтів: цифри тиждень до тижня — де просідає, видно кольором (22.11: «мені потрібна конкретика цифр») */}
           <div className="panel panel-grow">
-            <div className="panel-head"><h2>Пульс клієнтів</h2><span className="mono">7 дн. проти попередніх 7</span></div>
+            <div className="panel-head"><h2>Пульс клієнтів</h2><span className="mono">{todayLeads != null ? `ліди Meta сьогодні: ${todayLeads} · ` : ""}7 дн. проти 7{oldest ? ` · оновлено ${syncLabel(oldest)}` : ""}</span></div>
             <div className="pulse panel-body">
               {pulse.length ? pulse.map((r) => (
                 <Link key={r.id} href={`/clients/${r.id}`} className="pulse-row">
                   <b className="pulse-name">{r.name}</b>
+                  <span className="pulse-c" title={`Ліди Meta за сьогодні (за Києвом). Це заявки з реклами, не унікальні контакти в CRM.${r.synced ? ` Оновлено ${syncLabel(r.synced)}` : ""}`}><small>сьогодні</small>{r.today ?? "—"}</span>
                   <span className={`pulse-c ${r.leadsTone}`} title="Ліди з реклами за 7 днів"><small>ліди</small>{r.leads ?? "—"}{r.leadsD != null && <em>{r.leadsD > 0 ? "↑" : r.leadsD < 0 ? "↓" : ""}{Math.abs(r.leadsD)}%</em>}</span>
                   <span className={`pulse-c ${r.cplTone}`} title="Ціна ліда за 7 днів"><small>ціна ліда</small>{r.cpl ?? "—"}{r.cplD != null && <em>{r.cplD > 0 ? "↑" : r.cplD < 0 ? "↓" : ""}{Math.abs(r.cplD)}%</em>}</span>
                   <span className={`pulse-c ${r.sales != null && r.sales === 0 ? "bad" : r.sales ? "ok" : ""}`} title="Продажі в CRM за 30 днів"><small>продажі 30 дн.</small>{r.sales ?? "—"}</span>
@@ -194,10 +207,10 @@ export default function Home() {
               {broken.length > 0 && (
                 <div className="list flat">
                   {broken.map((b) => (
-                    <Link key={b.id} href={`/products/${b.id}?v=${b.rq ? "requests" : "connect"}`} className="row">
+                    <Link key={b.id} href={b.n > 0 ? "/errors" : `/products/${b.id}?v=requests`} className="row">
                       <div className="row-main">
                         <div className="row-title"><Icon name="box" size={14} /> {b.name}</div>
-                        <div className="meta">{b.rq > 0 && <span className="tag warn">правок: {b.rq}</span>}{b.n > 0 && <span className="tag bad">поломок: {b.n}</span>}{b.clients && <span className="tag">{b.clients}</span>}</div>
+                        <div className="meta">{b.rq > 0 && <span className="tag warn">правок: {b.rq}</span>}{b.n > 0 && <span className="tag bad">проблем: {b.n}</span>}{b.clients && <span className="tag">{b.clients}</span>}</div>
                       </div>
                     </Link>
                   ))}

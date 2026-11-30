@@ -2949,7 +2949,7 @@ button.pop-card.gl-card:hover .gl-edit { color: var(--text); border-color: var(-
 .ads-free-box > summary { cursor: pointer; color: var(--muted); }
 /* Центр: «Пульс клієнтів» — цифри тиждень до тижня, погане червоним */
 .pulse { display: flex; flex-direction: column; padding: 0.25rem 1.125rem 0.5rem; }
-.pulse-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem 0.75rem; align-items: end; padding: 0.625rem 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.pulse-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.25rem 0.75rem; align-items: end; padding: 0.625rem 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
 .pulse-row:first-child { border-top: 0; }
 .pulse-row:hover .pulse-name { text-decoration: underline; }
 .pulse-name { grid-column: 1 / -1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3053,3 +3053,23 @@ button.pop-card.gl-card:hover .gl-edit { color: var(--text); border-color: var(-
 .app-top { display: flex; align-items: flex-start; gap: 0.5rem; }
 .app-top .app-name { flex: 1; min-width: 0; }
 .app-top .pj-code { flex: none; margin-top: 0.125rem; }
+/* Помилки з усіх програм (/errors) */
+.err-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 1rem; align-items: start; }
+.err-sys { display: flex; flex-direction: column; gap: 0.625rem; padding: 1rem; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius); background: var(--bg-raise); }
+.err-sys.bad { border-left-color: var(--bad); }
+.err-sys.warn { border-left-color: var(--warn); }
+.err-sys-h { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.err-sys-h a { color: var(--text); text-decoration: none; }
+.err-dot { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--ok); flex: none; }
+.err-dot.bad { background: var(--bad); } .err-dot.warn { background: var(--warn); } .err-dot.dim { background: var(--dim); }
+.inc-row { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.625rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.inc-row.mine { border-color: var(--warn); background: var(--warn-soft); }
+.inc-row.fixed { opacity: 0.85; }
+.inc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.inc-t { font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+.inc-d { overflow-wrap: anywhere; }
+.inc-raw .mono { overflow-wrap: anywhere; }
+.inc-btns { display: flex; flex-direction: column; gap: 0.375rem; flex: none; }
+.err-fine { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.err-fine-i { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.875rem; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-raise); color: var(--text); text-decoration: none; }
+@media (max-width: 640px) { .inc-row { flex-direction: column; } .inc-btns { flex-direction: row; } }
