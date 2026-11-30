@@ -6,7 +6,7 @@ import { autoOn } from "./agent/caps";
 import { logError } from "./log";
 import { recordIncident } from "./repo/incidents";
 import { listLessons } from "./repo/connectLessons";
-import { plainError } from "./appErrorText";
+import { plainError, WHO } from "./appErrorText";
 import { askJson, llmErrorText } from "./llmJson";
 import {
   addPItem, addProduct, addProductEvent, getOrg, getProduct, listPItems, listProducts, ORG_FIELDS, P_KNOW, PRODUCT_KINDS, PRODUCT_STATUS, productClients, productEvents, productTimeline, productUpdates, nextUpdateVer, hasPassport, updateProduct, listRequests, closeRequestsFromText, productCode, chatTitle, reqCode, REQ_SOURCE,
@@ -429,10 +429,17 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
     }
     if (inc) {
       if (inc.kind === "repeat") return;
-      const pe = plainError(summary);
-      const errLink = host ? `\n\n${h.get("x-forwarded-proto") ?? "https"}://${host}/errors` : "";
-      const head = inc.kind === "back" ? `🔁 Повернулась (виправляли ${(inc.inc.fixed_at ?? "").slice(8, 10)}.${(inc.inc.fixed_at ?? "").slice(5, 7)})` : "⚠️ Нова проблема";
-      await tg("sendMessage", { chat_id: owner, text: `${head} · ${who}\n${pe ? `${pe.title}\n${pe.action}` : summary}${errLink}` });
+      // Тільки людською мовою: незнайому помилку спершу пояснює модель (один раз, відповідь запамʼятовується)
+      let pe = plainError(summary);
+      if (!pe) { try { const { explainErrors } = await import("./appErrorText"); await explainErrors(productId); } catch { /* нема ключа — нижче запасний текст */ } pe = plainError(summary); }
+      const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const base = host.includes("sslip.io") ? "https://ops.alexbentsa.com" : `${h.get("x-forwarded-proto") ?? "https"}://${host}`;
+      const head = inc.kind === "back" ? `🔁 Повернулась проблема (виправляли ${(inc.inc.fixed_at ?? "").slice(8, 10)}.${(inc.inc.fixed_at ?? "").slice(5, 7)})` : "⚠️ Нова проблема";
+      const body = pe
+        ? [`<b>${esc(pe.title)}</b>`, pe.impact && `Чим загрожує: ${esc(pe.impact)}`, `Що зробити: ${esc(pe.action)}`, `Хто: ${esc(WHO[pe.who])}`]
+        : ["<b>Незнайома помилка</b>", "Поки не вдалось пояснити простими словами — відкрий сторінку, там кнопка «Пояснити простими словами» і «Віддати Claude»."];
+      await tg("sendMessage", { chat_id: owner, parse_mode: "HTML", disable_web_page_preview: true,
+        text: [`${head} · ${esc(who)}`, "", ...body.filter(Boolean), "", host ? `Детально: ${base}/errors` : ""].join("\n").trim() });
       return;
     }
     // Відгук: однаковий — не частіше разу на годину
