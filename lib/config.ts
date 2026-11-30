@@ -10,6 +10,7 @@ export function currency(): string {
 export function money(n: number | null | undefined): string {
   const cur = currency();
   const v = Math.round((n ?? 0) * 100) / 100;
-  const s = v.toLocaleString("uk-UA", { maximumFractionDigits: v % 1 ? 2 : 0 });
-  return cur === "$" || cur === "€" ? `${cur}${s}` : `${s} ${cur}`;
+  const s = Math.abs(v).toLocaleString("uk-UA", { maximumFractionDigits: v % 1 ? 2 : 0 });
+  const sign = v < 0 ? "−" : "";
+  return cur === "$" || cur === "€" ? `${sign}${cur}${s}` : `${sign}${s} ${cur}`;
 }

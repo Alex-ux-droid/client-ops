@@ -71,3 +71,8 @@ export function backfillIncidents(): void {
   });
   tx();
 }
+// Відкриті проблеми в програмах клієнта (через «Проєкти» → клієнти програми)
+export function openIncidentsByClient(): Map<number, number> {
+  const rows = db().prepare("SELECT pc.client_id, COUNT(*) n FROM incidents i JOIN product_clients pc ON pc.product_id = i.product_id WHERE i.status != 'fixed' GROUP BY pc.client_id").all() as { client_id: number; n: number }[];
+  return new Map(rows.map((r) => [r.client_id, r.n]));
+}

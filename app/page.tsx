@@ -4,7 +4,9 @@ import { CONFIRM_UA, pendingConfirms } from "@/lib/repo/confirm";
 import TaskItem from "@/components/TaskItem";
 import Icon from "@/components/Icon";
 import { crmStats } from "@/lib/crm";
-import { openIncidentsByProduct } from "@/lib/repo/incidents";
+import { openIncidentsByClient, openIncidentsByProduct } from "@/lib/repo/incidents";
+import { expensesByCurrency } from "@/lib/repo/expenses";
+import { currency } from "@/lib/config";
 import { getCrmLink, listCrmLinks } from "@/lib/repo/crm";
 import { accountsForClient, kyivDay, totals as metaTotals } from "@/lib/repo/meta";
 import { getOrg, listProducts, openRequestCounts, productClients } from "@/lib/repo/products";
@@ -16,7 +18,7 @@ import { pl } from "@/lib/plural";
 import DebtRemind from "@/components/DebtRemind";
 import { listPayments } from "@/lib/repo/payments";
 import { mainMetricBrief } from "@/lib/repo/metrics";
-import { moneySummary, receivedByMonth } from "@/lib/repo/payments";
+import { moneyByClient, moneySummary, receivedByMonth } from "@/lib/repo/payments";
 import { listTasks, taskCounts } from "@/lib/repo/tasks";
 
 
@@ -80,7 +82,10 @@ export default function Home() {
     ...(confirms.length ? [{ t: `Підтверди: ${confirms.length}`, href: "#confirm", why: "Джері знайшов у переписці — ✓ або ✕" }] : []),
   ].slice(0, 3);
 
-  // Пульс клієнтів: ліди і ціна ліда 7/7, продажі 30 дн., головна метрика
+  // Таблиця бізнесів (аудит 30.11): ліди Meta сьогодні/7 дн., ціна ліда, реклама, продажі клієнта (окремо від моїх грошей), мені оплачено, борг, програми
+  const cm = moneyByClient(today.slice(0, 7));
+  let incC = new Map<number, number>();
+  try { incC = openIncidentsByClient(); } catch { /* до міграції 179 */ }
   const delta = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
   const pulse = active.map((c) => {
     const accs = accountsForClient(c.id), hasMeta = accs.length > 0;
@@ -94,11 +99,16 @@ export default function Home() {
       id: c.id, name: c.name, today: td ? td.leads : null, synced, leads: w ? w.leads : null, leadsD, cpl: cpl != null ? money(cpl) : null, cplD,
       leadsTone: leadsD != null && leadsD <= -20 ? "bad" : leadsD != null && leadsD >= 20 ? "ok" : "",
       cplTone: cplD != null && cplD >= 20 ? "bad" : cplD != null && cplD <= -15 ? "ok" : "",
-      sales: st ? st.sales : null, main: mainMetricBrief(c.id),
+      sales: st ? st.sales : null, main: mainMetricBrief(c.id), spend: w ? w.spend : null, hasMeta,
+      received: cm.get(c.id)?.received ?? 0, debt: cm.get(c.id)?.debt ?? 0, inc: incC.get(c.id) ?? 0,
     };
-  }).filter((r) => r.leads != null || r.sales != null || r.main);
+  });
+  const sum = (k: "today" | "leads" | "spend") => pulse.some((r) => r[k] != null) ? pulse.reduce((a, r) => a + (r[k] ?? 0), 0) : null;
+  const totLeads = sum("leads"), totSpend = sum("spend");
+  let spentMonth = 0;
+  try { spentMonth = expensesByCurrency(today.slice(0, 7))[currency()] ?? 0; } catch { /* до міграції 180 */ }
 
-  const todayLeads = pulse.some((r) => r.today != null) ? pulse.reduce((a, r) => a + (r.today ?? 0), 0) : null;
+  const todayLeads = sum("today");
   const oldest = pulse.map((r) => r.synced).filter((x): x is string => !!x).sort()[0] ?? null;
 
   // Одне речення про головне
@@ -127,31 +137,36 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="dash-kpis">
-        <Link href="/tasks" className="kpi-tile">
-          <div className="kpi-label">Сьогодні</div>
-          <div className="kpi-value" style={{ color: t.overdue ? "var(--bad)" : undefined }}>{t.today + t.overdue}<small> задач</small></div>
-          <div className="bar ok"><i style={{ width: `${todayTotal ? Math.round((t.doneToday / todayTotal) * 100) : 0}%` }} /></div>
-          <div className="kpi-sub">{t.doneToday} зроблено{t.overdue ? <> · <b className="bad">{t.overdue} простр.</b></> : null}</div>
-        </Link>
-        <Link href="/money" className="kpi-tile">
-          <div className="kpi-label">Дохід · {monthName}</div>
-          <div className="kpi-value" style={{ color: "var(--ok)" }}>{money(m.received)}</div>
-          <div className="bar ok"><i style={{ width: `${planPct}%` }} /></div>
-          <div className="kpi-sub">{m.mrr ? `${planPct}% від ${money(m.mrr)} плану` : "вкажи щомісячну оплату клієнтам"}</div>
-        </Link>
-        <Link href="/money" className="kpi-tile">
-          <div className="kpi-label">Борги</div>
-          <div className="kpi-value" style={{ color: m.overdue ? "var(--bad)" : undefined }}>{money(m.overdue)}</div>
-          <div className="bar"><i style={{ width: m.overdue ? "100%" : "0%", background: "var(--bad)" }} /></div>
-          <div className="kpi-sub">{m.overdue ? `${pl(m.overdueCount, ["оплата прострочена", "оплати прострочено", "оплат прострочено"])}` : `ще очікую ${money(m.expected)}`}</div>
-        </Link>
-        <Link href="/clients" className="kpi-tile">
-          <div className="kpi-label">Клієнти</div>
-          <div className="kpi-value">{active.length}<small> активних</small></div>
-          <div className="bar"><i style={{ width: `${clients.length ? Math.round((active.length / clients.length) * 100) : 0}%`, background: "var(--link)" }} /></div>
-          <div className="kpi-sub">{crm.sales ? `продажі клієнтів за 30 дн.: ${crm.sales} на ${Math.round(crm.revenue).toLocaleString("uk-UA")} ${crm.cur}` : m.mrr ? `разом ${money(m.mrr)}/міс` : "вкажи щомісячну оплату клієнтам"}</div>
-        </Link>
+      {/* Бізнеси: 0–1 хв ранкового огляду — по рядку на клієнта, внизу разом. Рядок → клієнт */}
+      <section className="panel biz" aria-label="Бізнеси">
+        <div className="biz-row biz-h">
+          <span>Бізнес</span><span title="Ліди Meta за сьогодні (Київ). Заявки з реклами, не унікальні контакти CRM">Ліди сьогодні</span><span>Ліди 7 дн.</span><span>Ціна ліда</span>
+          <span title="Витрата на рекламу Meta за 7 днів">Реклама 7 дн.</span><span title="Продажі в CRM клієнта за 30 днів — це гроші клієнта, не твої">Продажі клієнта</span>
+          <span title="Скільки клієнт заплатив тобі цього місяця">Мені оплачено</span><span>Борг</span><span title="Відкриті проблеми в програмах клієнта">Програми</span><span>Оновлено</span>
+        </div>
+        {pulse.map((r) => (
+          <Link key={r.id} href={`/clients/${r.id}`} className="biz-row">
+            <b className="biz-name" title={r.main?.title}>{r.name}{r.main && <small className={r.main.tone}> ★ {r.main.text}</small>}</b>
+            <span data-l="сьогодні" className="biz-n">{r.today ?? <i title="Рекламний кабінет не привʼязаний">—</i>}</span>
+            <span data-l="ліди 7 дн." className={`biz-n ${r.leadsTone}`}>{r.leads ?? "—"}{r.leadsD != null && <em>{r.leadsD > 0 ? "↑" : r.leadsD < 0 ? "↓" : ""}{Math.abs(r.leadsD)}%</em>}</span>
+            <span data-l="ціна ліда" className={`biz-n ${r.cplTone}`}>{r.cpl ?? "—"}{r.cplD != null && <em>{r.cplD > 0 ? "↑" : r.cplD < 0 ? "↓" : ""}{Math.abs(r.cplD)}%</em>}</span>
+            <span data-l="реклама 7 дн." className="biz-n">{r.spend != null ? money(r.spend) : "—"}</span>
+            <span data-l="продажі клієнта" className="biz-n">{r.sales ?? <i title="CRM не підключена">—</i>}{r.sales != null && <em>30 дн.</em>}</span>
+            <span data-l="мені оплачено" className={`biz-n${r.received ? " ok" : ""}`}>{r.received ? money(r.received) : "—"}</span>
+            <span data-l="борг" className={`biz-n${r.debt ? " bad" : ""}`}>{r.debt ? money(r.debt) : "—"}</span>
+            <span data-l="програми" className={`biz-n${r.inc ? " bad" : ""}`}>{r.inc ? `${r.inc} пробл.` : "ок"}</span>
+            <span data-l="оновлено" className="biz-n biz-dim">{r.synced ? syncLabel(r.synced) : r.hasMeta ? "ще не було" : "без Meta"}</span>
+          </Link>
+        ))}
+        {pulse.length > 1 && (
+          <div className="biz-row biz-t">
+            <b>Разом</b><span className="biz-n">{todayLeads ?? "—"}</span><span className="biz-n">{totLeads ?? "—"}</span>
+            <span className="biz-n">{totLeads && totSpend ? money(totSpend / totLeads) : "—"}</span><span className="biz-n">{totSpend != null ? money(totSpend) : "—"}</span><span className="biz-n biz-dim">не сумую</span>
+            <span className="biz-n ok">{money(m.received)}</span><span className={`biz-n${m.overdue ? " bad" : ""}`}>{m.overdue ? money(m.overdue) : "—"}</span>
+            <span className={`biz-n${broken.some((b) => b.n) ? " bad" : ""}`}>{broken.reduce((a, b) => a + b.n, 0) || "ок"}</span><span className="biz-n biz-dim">{oldest ? syncLabel(oldest) : ""}</span>
+          </div>
+        )}
+        {!pulse.length && <p className="mono" style={{ padding: "0.75rem 1.125rem", margin: 0 }}>Активних клієнтів ще нема.</p>}
       </section>
 
       <section className="dash-grid">
@@ -159,32 +174,27 @@ export default function Home() {
         <div className="panel panel-tall">
           <div className="panel-head">
             <h2>Фокус на сьогодні</h2>
+            <span className="mono">{t.today + t.overdue}{t.overdue ? ` · ${t.overdue} простр.` : ""}</span>
             <Link href="/tasks">всі задачі →</Link>
           </div>
           <div className="panel-body">
             {focus.length ? <div className="list flat">{focus.map((x) => <TaskItem key={x.id} t={x} />)}</div>
-              : <div className="panel-empty"><b>Все чисто</b><span>На сьогодні нічого. Подивись план тижня або додай задачу вище.</span></div>}
+              : <div className="panel-empty"><b>Все чисто</b><span>На сьогодні нічого. Подивись план тижня.</span></div>}
           </div>
         </div>
 
         {/* Колонка 2: тиждень і гроші */}
         <div className="panel-stack">
-          {/* Пульс клієнтів: цифри тиждень до тижня — де просідає, видно кольором (22.11: «мені потрібна конкретика цифр») */}
-          <div className="panel panel-grow">
-            <div className="panel-head"><h2>Пульс клієнтів</h2><span className="mono">{todayLeads != null ? `ліди Meta сьогодні: ${todayLeads} · ` : ""}7 дн. проти 7{oldest ? ` · оновлено ${syncLabel(oldest)}` : ""}</span></div>
-            <div className="pulse panel-body">
-              {pulse.length ? pulse.map((r) => (
-                <Link key={r.id} href={`/clients/${r.id}`} className="pulse-row">
-                  <b className="pulse-name">{r.name}</b>
-                  <span className="pulse-c" title={`Ліди Meta за сьогодні (за Києвом). Це заявки з реклами, не унікальні контакти в CRM.${r.synced ? ` Оновлено ${syncLabel(r.synced)}` : ""}`}><small>сьогодні</small>{r.today ?? "—"}</span>
-                  <span className={`pulse-c ${r.leadsTone}`} title="Ліди з реклами за 7 днів"><small>ліди</small>{r.leads ?? "—"}{r.leadsD != null && <em>{r.leadsD > 0 ? "↑" : r.leadsD < 0 ? "↓" : ""}{Math.abs(r.leadsD)}%</em>}</span>
-                  <span className={`pulse-c ${r.cplTone}`} title="Ціна ліда за 7 днів"><small>ціна ліда</small>{r.cpl ?? "—"}{r.cplD != null && <em>{r.cplD > 0 ? "↑" : r.cplD < 0 ? "↓" : ""}{Math.abs(r.cplD)}%</em>}</span>
-                  <span className={`pulse-c ${r.sales != null && r.sales === 0 ? "bad" : r.sales ? "ok" : ""}`} title="Продажі в CRM за 30 днів"><small>продажі 30 дн.</small>{r.sales ?? "—"}</span>
-                  {r.main && <span className={`pulse-m ${r.main.tone}`} title={r.main.title}>★ {r.main.text}</span>}
-                </Link>
-              )) : <p className="mono">Активних клієнтів з рекламою чи CRM ще нема.</p>}
+          {/* Мої гроші за місяць: отримано − витрачено = чистими; борг окремо. Продажі клієнтів сюди не входять */}
+          <Link href="/money" className="panel money-mini">
+            <div className="panel-head"><h2>Мої гроші · {monthName}</h2><span className="mono">→ Гроші</span></div>
+            <div className="money-mini-g">
+              <span><small>отримано</small><b className="ok">{money(m.received)}</b></span>
+              <span><small>витрачено</small><b>{money(spentMonth)}</b></span>
+              <span title={spentMonth ? "" : "Витрат за місяць не записано — дані неповні"}><small>чистими{spentMonth ? "" : " · неповні"}</small><b>{money(m.received - spentMonth)}</b></span>
+              <span><small>борг</small><b className={m.overdue ? "bad" : ""}>{money(m.overdue)}</b></span>
             </div>
-          </div>
+          </Link>
           <div className="panel panel-grow">
             <div className="panel-head"><h2>Отримано по місяцях</h2><span className="mono">{money(byMonth.reduce((s, x) => s + x.total, 0))} за 6 міс.</span></div>
             {byMonth.every((x) => !x.total) ? <p className="mono" style={{ margin: 0, padding: "0.75rem 1.125rem" }}>Оплат ще не записано. Записуй одним натиском: «💸 Оплатив» у ранковому зведенні в Telegram або скажи Джері «Аква Віта заплатила 450».</p> : <div className="vbars money">

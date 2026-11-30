@@ -88,3 +88,8 @@ export function monthlyCost(list: Access[]): { client: Record<string, number>; m
 }
 export const markAccessChecked = (id: number) => db().prepare("UPDATE client_access SET checked_at = datetime('now') WHERE id = ?").run(id);
 export const deleteAccess = (id: number) => db().prepare("DELETE FROM client_access WHERE id = ?").run(id);
+// Сервіси, за які плачу я (Гроші → очікувані витрати): працюють, мають ціну, не разові
+export function myPaidServices(): (Access & { client_name: string; monthly: number })[] {
+  const rows = db().prepare("SELECT a.*, c.name client_name FROM client_access a JOIN clients c ON c.id = a.client_id WHERE a.payer = 'mine' AND a.status != 'off' AND a.cost > 0 AND a.period IN ('month', 'year') ORDER BY a.next_pay IS NULL, a.next_pay").all() as (Access & { client_name: string })[];
+  return rows.map((a) => ({ ...a, monthly: Math.round((a.period === "year" ? (a.cost ?? 0) / 12 : a.cost ?? 0) * 100) / 100 }));
+}

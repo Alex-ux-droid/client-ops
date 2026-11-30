@@ -80,3 +80,13 @@ export function receivedByMonth(months = 6): { month: string; total: number }[] 
   }
   return out;
 }
+
+// По клієнтах: отримано за місяць і борг (прострочене) — для таблиці бізнесів на Центрі
+export function moneyByClient(month: string): Map<number, { received: number; debt: number }> {
+  const today = ymd();
+  const rows = db().prepare(`SELECT client_id,
+    SUM(CASE WHEN substr(paid_at,1,7) = ? THEN amount ELSE 0 END) received,
+    SUM(CASE WHEN paid_at IS NULL AND due_date < ? THEN amount ELSE 0 END) debt
+    FROM payments GROUP BY client_id`).all(month, today) as { client_id: number; received: number; debt: number }[];
+  return new Map(rows.map((r) => [r.client_id, { received: r.received, debt: r.debt }]));
+}

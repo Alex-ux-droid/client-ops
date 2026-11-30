@@ -113,6 +113,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "add_material", description: "Зберегти матеріал клієнта: переписку, звіт, бриф.", input_schema: obj({ client_id: int("ID клієнта"), kind: { type: "string", enum: [...MATERIAL_KINDS] }, title: str("Назва"), content: str("Повний текст") }, ["client_id", "content"]) },
   { name: "get_material", description: "Прочитати повний текст матеріалу.", input_schema: obj({ material_id: int("ID матеріалу") }, ["material_id"]) },
   { name: "add_payment", description: "Додати оплату від клієнта: отриману (paid=true) або очікувану.", input_schema: obj({ client_id: int("ID клієнта"), amount: num("Сума"), date: str("YYYY-MM-DD: дата оплати або очікувана дата"), paid: { type: "boolean" }, note: str("Коментар") }, ["client_id", "amount", "paid"]) },
+  { name: "add_expense", description: "Записати МОЮ витрату (Саші): сервіс, підрядник, реклама, податки. Дата — коли списали. Не плутай з оплатою від клієнта (add_payment).", input_schema: obj({ amount: num("Сума"), currency: str("Валюта: $, €, ₴ або USD/UAH/EUR; без неї — валюта системи"), date: str("YYYY-MM-DD, коли списали; без неї — сьогодні"), category: { type: "string", enum: ["services", "people", "ads", "tax", "other"] }, note: str("На що"), client_id: int("Якщо витрата під конкретного клієнта") }, ["amount", "note"]) },
   { name: "money_summary", description: "Гроші за поточний місяць: отримано, очікується, прострочено, щомісячний дохід, і список неоплачених.", input_schema: obj({}) },
   { name: "set_service", description: `Увімкнути послугу клієнту (відкриває вкладку в картці) і/або заповнити її. Типи: ${SERVICE_DOC}. Поля в details передавай тільки ті, що відомі.`, input_schema: obj({ client_id: int("ID клієнта"), type: { type: "string", enum: [...SERVICE_TYPES] }, status: { type: "string", enum: ["active", "paused", "done"] }, started_at: str("З якої дати, YYYY-MM-DD"), tool: str("Назва інструменту: яка CRM / телефонія / на чому сайт"), details: { type: "object", description: "Поля послуги: ключ → текст", additionalProperties: { type: "string" } }, notes: str("Нотатки") }, ["client_id", "type"]) },
   { name: "mail_search", description: "Gmail Саші: листування з клієнтом (за поштою з картки) або пошук за запитом Gmail (напр. 'subject:рахунок newer_than:30d'). Повертає теми, дати, уривки.", input_schema: obj({ client_id: int("ID клієнта — шукати листування з його адресами"), query: str("Довільний запит Gmail, якщо без клієнта") }) },
@@ -458,8 +459,18 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
       return { ok: true };
     }
 
+    case "add_expense": {
+      const amount = Number(input.amount);
+      if (!(amount > 0)) throw new Error("amount має бути > 0");
+      const { addExpense } = await import("../repo/expenses");
+      const { currency } = await import("../config");
+      addExpense({ amount, currency: s(input.currency) || currency(), spent_at: date(input.date) ?? ymd(), category: s(input.category), note: s(input.note), client_id: id(input.client_id) ?? null });
+      act("money", `Витрата: ${amount} · ${s(input.note)}`, "/money");
+      return { ok: true };
+    }
+
     case "money_summary":
-      return { ...moneySummary(ymd().slice(0, 7)), unpaid: listPayments({ open: true }).map((p) => ({ client: p.client_name, amount: p.amount, due_date: p.due_date })) };
+      return { ...moneySummary(ymd().slice(0, 7)), expenses: (await import("../repo/expenses")).expensesByCurrency(ymd().slice(0, 7)), unpaid: listPayments({ open: true }).map((p) => ({ client: p.client_name, amount: p.amount, due_date: p.due_date })) };
 
     case "set_service": {
       const cid = need(id(input.client_id), "client_id обов'язковий");
