@@ -4,6 +4,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { autoOn } from "./agent/caps";
 import { logError } from "./log";
+import { recordIncident } from "./repo/incidents";
+import { plainError } from "./appErrorText";
 import { askJson, llmErrorText } from "./llmJson";
 import {
   addPItem, addProduct, addProductEvent, getOrg, getProduct, listPItems, listProducts, ORG_FIELDS, P_KNOW, PRODUCT_KINDS, PRODUCT_STATUS, productClients, productEvents, productTimeline, productUpdates, nextUpdateVer, hasPassport, updateProduct, listRequests, closeRequestsFromText, productCode, chatTitle, reqCode, REQ_SOURCE,
@@ -351,6 +353,8 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
       have.add(t.toLowerCase());
     }
   }
+  // Помилка → інцидент: однакова причина = один запис; Telegram лише на нову або повернуту (аудит 30.11)
+  const inc = event === "app.error" ? recordIncident(productId, summary) : null;
   if ((event === "app.error" || event === "app.feedback" || event === "app.insight") && autoOn("product_alerts")) void (async () => {
     const { tg, tgOwner } = await import("./telegram");
     const owner = tgOwner();
@@ -367,12 +371,20 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
       await tg("sendMessage", { chat_id: owner, text: `🔎 Самоаудит · ${who}\nЗнайшов ${items.length}${high ? `, важливих: ${high}` : ""}:\n${items.slice(0, 3).map((x) => `• ${s(x.title)}`).join("\n")}${link}` });
       return;
     }
-    // Без спаму: однакова помилка — не частіше разу на годину
+    if (inc) {
+      if (inc.kind === "repeat") return;
+      const pe = plainError(summary);
+      const errLink = host ? `\n\n${h.get("x-forwarded-proto") ?? "https"}://${host}/errors` : "";
+      const head = inc.kind === "back" ? `🔁 Повернулась (виправляли ${(inc.inc.fixed_at ?? "").slice(8, 10)}.${(inc.inc.fixed_at ?? "").slice(5, 7)})` : "⚠️ Нова проблема";
+      await tg("sendMessage", { chat_id: owner, text: `${head} · ${who}\n${pe ? `${pe.title}\n${pe.action}` : summary}${errLink}` });
+      return;
+    }
+    // Відгук: однаковий — не частіше разу на годину
     const fp = `app.alert.${productId}.${createHash("sha1").update(summary.replace(/\d+/g, "#").toLowerCase()).digest("hex").slice(0, 16)}`;
     const last = getSetting(fp);
     if (last && Date.now() - Date.parse(last) < 3600_000) return;
     setSetting(fp, new Date().toISOString());
-    await tg("sendMessage", { chat_id: owner, text: `${event === "app.error" ? "⚠️ Поломка" : "💬 Відгук менеджера"} · ${who}\n${summary}${link}` });
+    await tg("sendMessage", { chat_id: owner, text: `💬 Відгук менеджера · ${who}\n${summary}${link}` });
   })().catch((e) => logError("product-alert", e));
   return { status: 200, body: { ok: true } };
 }

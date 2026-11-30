@@ -20,8 +20,8 @@ const RULES: [RegExp, Plain][] = [
   [/slow|повільн|took \d+ ?(ms|s)/i, { title: "Щось відкривалось повільно", impact: "Сторінка чи запит довго відповідали — людина чекала.", action: "Поодинокі — нічого. Багато — віддай Claude.", who: "claude" }],
 ];
 
-const sig = (s: string) => createHash("sha1").update(s.replace(/\s*—\s*×\d+\s*$/, "").replace(/\d+/g, "#").replace(/\s+/g, " ").trim().toLowerCase()).digest("hex").slice(0, 16);
-const cached = (s: string): Plain | null => { try { return JSON.parse(getSetting(`errx.${sig(s)}`) ?? "null"); } catch { return null; } };
+export const errSig = (s: string) => createHash("sha1").update(s.replace(/\s*—\s*×\d+\s*$/, "").replace(/\d+/g, "#").replace(/\s+/g, " ").trim().toLowerCase()).digest("hex").slice(0, 16);
+const cached = (s: string): Plain | null => { try { return JSON.parse(getSetting(`errx.${errSig(s)}`) ?? "null"); } catch { return null; } };
 export function plainError(summary: string): Plain | null {
   for (const [re, p] of RULES) if (re.test(summary)) return p;
   return cached(summary);
@@ -33,7 +33,7 @@ export function errorGroups(productId: number, days = 7): ErrGroup[] {
   const since = new Date(Date.now() - days * 864e5).toISOString().replace("T", " ").slice(0, 19);
   const m = new Map<string, ErrGroup>();
   for (const e of productEvents(productId, 1000).filter((x) => x.event === "app.error" && x.received_at >= since)) {
-    const k = sig(e.summary);
+    const k = errSig(e.summary);
     const times = Number(e.summary.match(/×(\d+)/)?.[1] ?? 1);
     const g = m.get(k);
     if (g) g.n += times; else m.set(k, { summary: e.summary.replace(/\s*—\s*×\d+\s*$/, ""), n: times, last: e.received_at, plain: plainError(e.summary) });
@@ -53,7 +53,7 @@ export async function explainErrors(productId: number): Promise<number> {
     const g = todo[Number(it.n) - 1];
     if (!g || !it.title) continue;
     const who: Who = it.who === "you" || it.who === "nobody" ? it.who : "claude";
-    setSetting(`errx.${sig(g.summary)}`, JSON.stringify({ title: String(it.title).slice(0, 100), impact: String(it.impact ?? "").slice(0, 300), action: String(it.action ?? "").slice(0, 300), who }));
+    setSetting(`errx.${errSig(g.summary)}`, JSON.stringify({ title: String(it.title).slice(0, 100), impact: String(it.impact ?? "").slice(0, 300), action: String(it.action ?? "").slice(0, 300), who }));
     k++;
   }
   return k;

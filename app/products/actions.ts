@@ -11,12 +11,13 @@ import {
   type PItemKind, type ProductPatch,
 } from "@/lib/repo/products";
 import { setSetting } from "@/lib/repo/settings";
+import { fixAllIncidents, setIncidentStatus, type IncStatus } from "@/lib/repo/incidents";
 import { addRequest, createServiceProduct, deleteRequest, getRequest, REQ_STATUS, setProductOwner, setRequestStatus, type ReqStatus } from "@/lib/repo/products";
 import { getClient } from "@/lib/repo/clients";
 import { isServiceType, serviceDef } from "@/lib/services";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
-const re = (id?: number) => { revalidatePath("/products"); if (id) revalidatePath(`/products/${id}`); };
+const re = (id?: number) => { revalidatePath("/products"); revalidatePath("/errors"); if (id) revalidatePath(`/products/${id}`); };
 
 export async function saveProductAction(fd: FormData) {
   await requireUser();
@@ -91,6 +92,7 @@ export async function issuesDoneAction(fd: FormData) {
   await requireUser();
   const pid = Number(fd.get("product_id"));
   setSetting(`app.fixed_at.${pid}`, new Date().toISOString().slice(0, 19).replace("T", " "));
+  fixAllIncidents(pid);
   for (const x of listPItems(pid, "idea")) if (x.source === "app" && !x.done) updatePItem(x.id, { done: 1 });
   re(pid);
 }
@@ -161,4 +163,14 @@ export async function requestAction(fd: FormData) {
   if (op === "delete") deleteRequest(r.id);
   else if (op === "status" && str(fd, "status") in REQ_STATUS) setRequestStatus(r.id, str(fd, "status") as ReqStatus, fd.has("note") ? str(fd, "note") : undefined);
   re(pid);
+}
+
+// Сторінка «Помилки»: статус інциденту
+export async function incidentStatusAction(fd: FormData) {
+  await requireUser();
+  const st = String(fd.get("status")) as IncStatus;
+  if (!["open", "working", "fixed"].includes(st)) return;
+  setIncidentStatus(Number(fd.get("id")), st);
+  revalidatePath("/errors");
+  revalidatePath("/");
 }

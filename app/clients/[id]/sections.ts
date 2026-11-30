@@ -35,25 +35,27 @@ export function clientSections(c: ClientRow, services: ClientService[]): Section
   const pbs = clientPlaybooks(c.id).length;
   const on = enabledTabs(c.id);
   const hide = (k: string, hasData: boolean) => !hasData && !on.includes(k);
+  // Аудит 30.11 («Користування»: 14 днів не відкривав) — показуються тільки після «+ Розділ», навіть з даними
+  const off = (k: string) => !on.includes(k);
   const comp = competitorsCount(c.id), acc = accessCount(c.id);
   const list: Section[] = [
     { k: "overview", label: "Огляд", ico: "home", group: "" },
     { k: "strategy", label: "Стратегія", ico: "zap", group: "" },
-    { k: "sales", label: "Продажі", ico: "wallet", group: "", hidden: hide("sales", !!getCrmLink(c.id)) },
+    { k: "sales", label: "Продажі", ico: "wallet", group: "", hidden: off("sales") },
     { k: "content", label: "Контент", ico: "sparkles", group: "" },
-    { k: "brand", label: "Бренд", ico: "palette", group: "", hidden: hide("brand", has("SELECT 1 FROM brand WHERE client_id = ? AND (positioning || audience || offer || promise || tone || rules || notes) <> ''", c.id) || has("SELECT 1 FROM brand_colors WHERE client_id = ?", c.id) || has("SELECT 1 FROM brand_assets WHERE client_id = ?", c.id)) },
-    { k: "competitors", label: "Конкуренти", ico: "flag", group: "", badge: comp || undefined, hidden: hide("competitors", comp > 0) },
+    { k: "brand", label: "Бренд", ico: "palette", group: "", hidden: off("brand") || hide("brand", has("SELECT 1 FROM brand WHERE client_id = ? AND (positioning || audience || offer || promise || tone || rules || notes) <> ''", c.id) || has("SELECT 1 FROM brand_colors WHERE client_id = ?", c.id) || has("SELECT 1 FROM brand_assets WHERE client_id = ?", c.id)) },
+    { k: "competitors", label: "Конкуренти", ico: "flag", group: "", badge: comp || undefined, hidden: off("competitors") },
     ...services.map((s) => ({ k: s.type, label: SERVICES[s.type as ServiceType].label, ico: SVC_ICO[s.type] ?? "zap", group: "Послуги", svc: true })),
-    ...(chatsForClient(c.id).length ? [{ k: "telegram", label: "Telegram", ico: "send", group: "Звʼязок" }] : []),
+    ...(chatsForClient(c.id).length ? [{ k: "telegram", label: "Telegram", ico: "send", group: "Звʼязок", hidden: off("telegram") }] : []),
     // Пошта — тільки якщо в клієнта є email (і підключено Google)
     ...(c.email && googleConnected() ? [{ k: "mail", label: "Пошта", ico: "mail", group: "Звʼязок" }] : []),
     { k: "tasks", label: "Задачі", ico: "tasks", group: "Робота", badge: tasks },
-    { k: "history", label: "Історія", ico: "clock", group: "Робота" },
+    { k: "history", label: "Історія", ico: "clock", group: "Робота", hidden: off("history") },
     { k: "money", label: "Гроші", ico: "wallet", group: "Робота" },
     { k: "files", label: "Файли", ico: "folder", group: "Робота", hidden: hide("files", false) },
     { k: "access", label: "Сервіси й доступи", ico: "lock", group: "Робота", badge: acc || undefined },
     { k: "materials", label: "Матеріали", ico: "file", group: "Робота", hidden: hide("materials", false) },
-    { k: "playbooks", label: "Плейбуки", ico: "book", group: "Робота", badge: pbs, hidden: hide("playbooks", pbs > 0) },
+    { k: "playbooks", label: "Плейбуки", ico: "book", group: "Робота", badge: pbs, hidden: off("playbooks") },
     { k: "setup", label: "Налаштування клієнта", ico: "gear", group: "Налаштування" },
   ];
   // Файли і старі Матеріали — тільки через «+ Розділ» (22.11: Саша ними не користується; матеріали тепер у «Контенті»)
