@@ -5,6 +5,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { autoOn } from "./agent/caps";
 import { logError } from "./log";
 import { recordIncident } from "./repo/incidents";
+import { listLessons } from "./repo/connectLessons";
 import { plainError } from "./appErrorText";
 import { askJson, llmErrorText } from "./llmJson";
 import {
@@ -23,7 +24,57 @@ export const PRODUCT_MARK = "[CLIENT-OPS:ПРОДУКТ]";
 export const UPDATE_MARK = "[CLIENT-OPS:ОНОВЛЕННЯ]";
 export const appSecret = (id: number) => process.env[`APP_SECRET_${id}`]?.trim() || "";
 export const newAppSecret = (id: number) => { const s = randomBytes(24).toString("hex"); setEnvVar(`APP_SECRET_${id}`, s); return s; };
-export const kitText = (p: Product, host: string) => p.kit_md.replaceAll("{{HOST}}", host);
+// Інструкція підключення = набір з бази + автолагодження + уроки з попередніх підключень (дописуються самі через app.lesson)
+export function kitText(p: Product, host: string): string {
+  const base = p.kit_md.replaceAll("{{HOST}}", host);
+  if (!base.includes("/api/app/")) return base;
+  const extra = `${CONNECT_AUTOFIX}\n\n${lessonsMd()}`.replaceAll("{{HOST}}", host);
+  const at = base.indexOf("## 5.");
+  return at > 0 ? `${base.slice(0, at)}${extra}\n\n${base.slice(at)}` : `${base}\n\n${extra}`;
+}
+function lessonsMd(): string {
+  const ls = listLessons();
+  return `## 4в. Уроки з попередніх підключень (інструкція вчиться — дотримуйся їх)
+${ls.length ? ls.map((l, i) => `${i + 1}. **${l.title}**${l.problem ? ` — було: ${l.problem}` : ""}${l.fix ? ` Як треба: ${l.fix}` : ""}`).join("\n") : "Поки нема."}
+- Спіткнувся під час підключення (незрозумілий крок, помилка підпису, чогось бракує в цій інструкції) — після виправлення надішли подію \`app.lesson\` з data { title: "коротко, що за урок", problem: "що пішло не так", fix: "як правильно" }. Client Ops допише її сюди, і наступний проєкт не наступить на те саме.`;
+}
+const CONNECT_AUTOFIX = `## 4б. Автолагодження помилок (Claude сам)
+Client Ops на нову помилку цієї програми створює задачу (issue) з міткою \`client-ops-fix\` у її репозиторії на GitHub. Щоб Claude її підхоплював і лагодив:
+- Додай файл \`.github/workflows/client-ops-fix.yml\`:
+\`\`\`yaml
+name: Client Ops fix
+on:
+  issues:
+    types: [opened, labeled]
+jobs:
+  fix:
+    if: contains(github.event.issue.labels.*.name, 'client-ops-fix')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: \${{ secrets.ANTHROPIC_API_KEY }}
+          label_trigger: client-ops-fix
+          track_progress: true
+          prompt: |
+            REPO: \${{ github.repository }}
+            ISSUE NUMBER: \${{ github.event.issue.number }}
+            Прочитай задачу (gh issue view), знайди причину кожної помилки, виправ, прогони перевірки проєкту,
+            закоміть у нову гілку і відкрий PR з "Fixes #\${{ github.event.issue.number }}". Правила — в тексті задачі і в CLAUDE.md.
+          claude_args: |
+            --allowedTools "Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(git:*),Bash(npm:*),Edit,Read,Write,Glob,Grep"
+\`\`\`
+- Власнику: встановити Claude GitHub App на репозиторій і додати секрет \`ANTHROPIC_API_KEY\` (Settings → Secrets → Actions). Мітку \`client-ops-fix\` створити в репозиторії.
+- Помилки шли так, щоб їх можна було лагодити: у data.message — сам текст помилки, у data.where — файл/функція/маршрут, у data.version — коміт. Однакові — групуй з count, не сип сотні однакових.
+- Помилки не з коду (нема грошей, нема ключа, ліміт сервісу) — шли раз на годину і в тексті пиши це прямо («баланс OpenAI вичерпано»): Client Ops віддасть їх власнику, а не Claude.`;
 
 export const EXTRACT_TEMPLATE = `${PRODUCT_MARK}
 Продукт: назва програми
@@ -352,6 +403,11 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
       addPItem(productId, { kind: "idea", title: t, source: "app", body: [it.severity && `**Важливість:** ${s(it.severity)}`, it.area && `**Де:** ${s(it.area)}`, it.why && `**Чому:** ${s(it.why)}`, it.fix && `**Як виправити:** ${s(it.fix)}`].filter(Boolean).join("\n\n") });
       have.add(t.toLowerCase());
     }
+  }
+  // Урок підключення від програми → дописується в інструкцію Client Ops Connect
+  if (event === "app.lesson") {
+    const { addLesson } = await import("./repo/connectLessons");
+    addLesson({ product_id: productId, title: s(data.title) || summary, problem: s(data.problem), fix: s(data.fix), source: "app" });
   }
   // Помилка → інцидент: однакова причина = один запис; Telegram лише на нову або повернуту (аудит 30.11)
   const inc = event === "app.error" ? recordIncident(productId, summary) : null;

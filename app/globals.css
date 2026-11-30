@@ -3109,3 +3109,6 @@ a.biz-row:hover { background: var(--bg-hover); }
 .money-mini-g small { font-size: 0.8125rem; color: var(--muted); }
 .money-mini-g b { font-size: 1.25rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .money-mini-g b.ok { color: var(--ok); } .money-mini-g b.bad { color: var(--bad); }
+.err-week { font-size: 0.875rem; color: var(--muted); }
+.err-week b { color: var(--text); font-weight: 600; }
+.err-week .ok { color: var(--ok); } .err-week .bad { color: var(--bad); }

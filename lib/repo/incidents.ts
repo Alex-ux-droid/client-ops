@@ -7,8 +7,9 @@ export type IncStatus = "open" | "working" | "fixed";
 export type Incident = {
   id: number; product_id: number; product_name: string; sig: string; summary: string; status: IncStatus;
   hits: number; events: number; first_at: string; last_at: string; status_at: string; fixed_at: string | null; reopened: number;
+  read_at: string | null; issue_url: string | null; issue_at: string | null;
 };
-export const INC_STATUS: Record<IncStatus, string> = { open: "Відкрито", working: "В роботі", fixed: "Виправлено" };
+export const INC_STATUS: Record<IncStatus, string> = { open: "Нова", working: "Claude лагодить", fixed: "Виправлено" };
 
 const now = () => new Date().toISOString().slice(0, 19).replace("T", " ");
 const clean = (s: string) => s.replace(/\s*—\s*×\d+\s*$/, "").slice(0, 300);
@@ -23,7 +24,7 @@ export function recordIncident(productId: number, summary: string, at = now()): 
     db().prepare("INSERT INTO incidents (product_id, sig, summary, hits, events, first_at, last_at, status_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?)").run(productId, sig, clean(summary), n, at, at, at);
     kind = "new";
   } else if (ex.status === "fixed" && at > (ex.fixed_at ?? "")) {
-    db().prepare("UPDATE incidents SET status = 'open', status_at = ?, reopened = reopened + 1, hits = hits + ?, events = events + 1, last_at = max(last_at, ?), summary = ? WHERE id = ?").run(at, n, at, clean(summary), ex.id);
+    db().prepare("UPDATE incidents SET status = 'open', status_at = ?, reopened = reopened + 1, read_at = NULL, issue_url = NULL, issue_at = NULL, hits = hits + ?, events = events + 1, last_at = max(last_at, ?), summary = ? WHERE id = ?").run(at, n, at, clean(summary), ex.id);
     kind = "back";
   } else {
     db().prepare("UPDATE incidents SET hits = hits + ?, events = events + 1, last_at = max(last_at, ?), summary = ? WHERE id = ?").run(n, at, clean(summary), ex.id);
@@ -33,10 +34,32 @@ export function recordIncident(productId: number, summary: string, at = now()): 
 const SELECT = "SELECT i.*, p.name product_name FROM incidents i JOIN products p ON p.id = i.product_id";
 const getIncident = (productId: number, sig: string) => db().prepare(`${SELECT} WHERE i.product_id = ? AND i.sig = ?`).get(productId, sig) as Incident | undefined;
 
-// Відкриті й у роботі — усі; виправлені — за останні N днів
-export function listIncidents(fixedDays = 7): Incident[] {
-  return db().prepare(`${SELECT} WHERE i.status != 'fixed' OR i.fixed_at >= datetime('now', ?) ORDER BY i.status = 'fixed', i.last_at DESC`).all(`-${fixedDays} days`) as Incident[];
+// На екрані — усе непрочитане; архів — прочитане за N днів
+export function listIncidents(): Incident[] {
+  return db().prepare(`${SELECT} WHERE i.read_at IS NULL ORDER BY i.status = 'fixed', i.last_at DESC`).all() as Incident[];
 }
+export function archivedIncidents(days = 30): Incident[] {
+  return db().prepare(`${SELECT} WHERE i.read_at >= datetime('now', ?) ORDER BY i.read_at DESC LIMIT 200`).all(`-${days} days`) as Incident[];
+}
+// «Прочитав»: картка в архів; якщо ще не виправлено — вважаємо розібраним (повтор відкриє знову)
+export function readIncident(id: number): void {
+  db().prepare("UPDATE incidents SET read_at = ?, fixed_at = CASE WHEN status != 'fixed' THEN ? ELSE fixed_at END, status_at = CASE WHEN status != 'fixed' THEN ? ELSE status_at END, status = 'fixed' WHERE id = ?").run(now(), now(), now(), id);
+}
+export function readAllFixed(productId: number): void {
+  db().prepare("UPDATE incidents SET read_at = ? WHERE product_id = ? AND status = 'fixed' AND read_at IS NULL").run(now(), productId);
+}
+// Автолагодження: задачу на GitHub створено → «Claude лагодить»
+export function setIncidentIssue(ids: number[], url: string): void {
+  const st = db().prepare("UPDATE incidents SET status = 'working', status_at = ?, issue_url = ?, issue_at = ? WHERE id = ? AND status = 'open'");
+  db().transaction(() => { for (const id of ids) st.run(now(), url, now(), id); })();
+}
+export const pendingIncidents = () => db().prepare(`${SELECT} WHERE i.status = 'open' AND i.issue_url IS NULL AND i.read_at IS NULL`).all() as Incident[];
+export const workingIncidents = () => db().prepare(`${SELECT} WHERE i.status = 'working' AND i.issue_url IS NOT NULL`).all() as Incident[];
+// Тиждень по програмі: усі, що спрацьовували за 7 днів, і в якому вони стані
+export function weekIncidents(): Incident[] {
+  return db().prepare(`${SELECT} WHERE i.last_at >= datetime('now', '-7 days') OR i.status != 'fixed'`).all() as Incident[];
+}
+
 export function setIncidentStatus(id: number, status: IncStatus): void {
   db().prepare("UPDATE incidents SET status = ?, status_at = ?, fixed_at = CASE WHEN ? = 'fixed' THEN ? ELSE fixed_at END WHERE id = ?").run(status, now(), status, now(), id);
 }

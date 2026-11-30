@@ -27,6 +27,7 @@ export async function register() {
   const { housekeepingTick } = await import("./lib/housekeeping");
   const { contentTick } = await import("./lib/contentPipeline");
   const { reviewTick } = await import("./lib/contentReview");
+  const { autoFixTick } = await import("./lib/autoFix");
   const tick = async () => {
     await digestTick().catch((e) => logError("digest", e));
     await backupTick().catch((e) => logError("backup", e));
@@ -44,6 +45,7 @@ export async function register() {
     await metricsTick().catch((e) => logError("metrics", e));
     await contentTick().catch((e) => logError("content-publish", e));
     await reviewTick().catch((e) => logError("content-review", e));
+    await autoFixTick().catch((e) => logError("auto-fix", e));
     await usageTick().catch((e) => logError("usage", e));
     await housekeepingTick().catch((e) => logError("housekeeping", e));
   };

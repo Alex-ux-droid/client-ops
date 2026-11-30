@@ -11,7 +11,7 @@ import {
   type PItemKind, type ProductPatch,
 } from "@/lib/repo/products";
 import { setSetting } from "@/lib/repo/settings";
-import { fixAllIncidents, setIncidentStatus, type IncStatus } from "@/lib/repo/incidents";
+import { fixAllIncidents, listIncidents, readAllFixed, readIncident, setIncidentStatus, type IncStatus } from "@/lib/repo/incidents";
 import { addRequest, createServiceProduct, deleteRequest, getRequest, REQ_STATUS, setProductOwner, setRequestStatus, type ReqStatus } from "@/lib/repo/products";
 import { getClient } from "@/lib/repo/clients";
 import { isServiceType, serviceDef } from "@/lib/services";
@@ -173,4 +173,32 @@ export async function incidentStatusAction(fd: FormData) {
   setIncidentStatus(Number(fd.get("id")), st);
   revalidatePath("/errors");
   revalidatePath("/");
+}
+
+// «Прочитав» → архів (повтор відкриє знову)
+export async function incidentReadAction(fd: FormData) {
+  await requireUser();
+  const pid = Number(fd.get("product_id"));
+  if (fd.get("all") && pid) readAllFixed(pid); else readIncident(Number(fd.get("id")));
+  revalidatePath("/errors"); revalidatePath("/");
+}
+// «Віддати Claude» вручну: усі відкриті проблеми програми (крім грошей/ключів) → задача на GitHub
+export async function incidentToClaudeAction(fd: FormData) {
+  await requireUser();
+  const pid = Number(fd.get("product_id"));
+  const { forClaude, sendToClaude } = await import("@/lib/autoFix");
+  const list = listIncidents().filter((i) => i.product_id === pid && i.status === "open" && !i.issue_url && forClaude(i));
+  if (!list.length) return;
+  try { await sendToClaude(pid, list.slice(0, 10)); }
+  catch (e) { setSetting(`autofix.err.${pid}`, `${new Date().toISOString().slice(0, 16).replace("T", " ")} · ${(e as Error).message}`); }
+  revalidatePath("/errors");
+}
+// Інструкція підключення: урок руками
+export async function lessonAction(fd: FormData) {
+  await requireUser();
+  const { addLesson, deleteLesson } = await import("@/lib/repo/connectLessons");
+  const del = Number(fd.get("delete"));
+  if (del) deleteLesson(del);
+  else addLesson({ title: String(fd.get("title") ?? ""), problem: String(fd.get("problem") ?? ""), fix: String(fd.get("fix") ?? ""), source: "manual" });
+  revalidatePath("/errors");
 }
