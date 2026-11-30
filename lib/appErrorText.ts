@@ -7,7 +7,7 @@ import { getSetting, setSetting } from "./repo/settings";
 
 export type Who = "you" | "claude" | "nobody";
 export type Plain = { title: string; impact: string; action: string; who: Who };
-export const WHO: Record<Who, string> = { you: "Тобі", claude: "Claude (кнопка «Промпт: виправити»)", nobody: "Нічого — мине само" };
+export const WHO: Record<Who, string> = { you: "Тобі", claude: "Claude — полагодить сам (або кнопка «Віддати Claude» на сторінці «Помилки»)", nobody: "Нічого — мине само" };
 
 const RULES: [RegExp, Plain][] = [
   [/PBX has no file for .*answered call/i, { title: "АТС не зберегла запис розмови", impact: "Розмова була, але файлу запису в Zadarma нема — AI-розбору цього дзвінка не буде.", action: "Кабінет Zadarma → АТС → Запис розмов: перевір, що запис увімкнений для внутрішнього номера менеджера і сховище не заповнене. Якщо все ввімкнено — це дуже короткі розмови, можна ігнорувати.", who: "you" }],
@@ -22,8 +22,26 @@ const RULES: [RegExp, Plain][] = [
 
 export const errSig = (s: string) => createHash("sha1").update(s.replace(/\s*—\s*×\d+\s*$/, "").replace(/\d+/g, "#").replace(/\s+/g, " ").trim().toLowerCase()).digest("hex").slice(0, 16);
 const cached = (s: string): Plain | null => { try { return JSON.parse(getSetting(`errx.${errSig(s)}`) ?? "null"); } catch { return null; } };
+// Сервіс з тексту помилки → назва і куди йти поповнювати / дивитись
+const SERVICES: [RegExp, string, string][] = [
+  [/openai/i, "OpenAI", "platform.openai.com → Settings → Billing"],
+  [/anthropic|claude/i, "Anthropic (Claude)", "platform.claude.com → Billing"],
+  [/elevenlabs|scribe/i, "ElevenLabs", "elevenlabs.io → Subscription"],
+  [/zadarma/i, "Zadarma", "кабінет Zadarma → Баланс"],
+  [/binotel/i, "Binotel", "кабінет Binotel → Рахунки"],
+  [/e-?chat/i, "E-chat", "e-chat.tech → профіль → оплата"],
+  [/meta|facebook|graph/i, "Meta", "Business Manager → Оплата"],
+];
+const MONEY = "Закінчились гроші або ліміт у сервісі";
+function withService(summary: string, p: Plain): Plain {
+  if (p.title !== MONEY) return p;
+  // У тексті може бути кілька назв («Помилка (zadarma): … OpenAI …») — беремо ту, що стоїть біля «credits/balance/quota»
+  const hit = SERVICES.map(([re, name, where]) => ({ name, where, at: summary.search(re) })).filter((x) => x.at >= 0).sort((a, b) => b.at - a.at)[0];
+  const impact = /ai review|розшифров|transcri/i.test(summary) ? "Дзвінки не розшифровуються і AI їх не розбирає." : /voice|голос|tts|speech/i.test(summary) ? "Голос не працює." : p.impact;
+  return hit ? { ...p, impact, title: `Закінчились гроші в ${hit.name}`, action: `Поповни баланс ${hit.name}: ${hit.where}. Поки не поповниш — ця функція стоїть.` } : p;
+}
 export function plainError(summary: string): Plain | null {
-  for (const [re, p] of RULES) if (re.test(summary)) return p;
+  for (const [re, p] of RULES) if (re.test(summary)) return withService(summary, p);
   return cached(summary);
 }
 
