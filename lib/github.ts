@@ -82,3 +82,32 @@ export async function trendingRepos(since: string, minStars = 150) {
   const r = await gh<R>(`/search/repositories?q=${encodeURIComponent(`created:>${since} stars:>${minStars}`)}&sort=stars&order=desc&per_page=30`);
   return r.items.map((x) => ({ repo: x.full_name, stars: x.stargazers_count, about: (x.description ?? "").slice(0, 160), url: x.html_url }));
 }
+
+// ---- Запис: тільки задачі (issues) для автолагодження помилок. Токену потрібне право Issues: Read and write на репозиторії проєктів.
+// Джері цим не користується — його інструменти лишаються тільки для читання.
+export function repoOf(url: string | null | undefined): string | null {
+  const m = (url ?? "").match(/github\.com[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/#?].*)?$/i);
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+async function ghSend<T>(method: string, path: string, body: unknown): Promise<T> {
+  const token = githubToken();
+  if (!token) throw new Error("GitHub не підключено (Налаштування → Конектори → GitHub)");
+  const r = await fetch(`${API}${path}`, {
+    method, body: JSON.stringify(body),
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "content-type": "application/json", "x-github-api-version": "2022-11-28", "user-agent": "client-ops" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (r.status === 403 || r.status === 404) throw new Error(`GitHub не дав створити задачу (${r.status}) — токену бракує права Issues: write на цей репозиторій`);
+  if (!r.ok) throw new Error(`GitHub ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  return (await r.json()) as T;
+}
+export async function createIssue(repo: string, title: string, body: string, labels: string[]): Promise<{ url: string; number: number }> {
+  const r = await ghSend<{ html_url: string; number: number }>("POST", `/repos/${repo}/issues`, { title, body, labels });
+  return { url: r.html_url, number: r.number };
+}
+// html_url задачі → її стан (open / closed)
+export async function issueState(htmlUrl: string): Promise<string | null> {
+  const m = htmlUrl.match(/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)/);
+  if (!m) return null;
+  return (await gh<{ state: string }>(`/repos/${m[1]}/issues/${m[2]}`)).state;
+}
