@@ -50,10 +50,10 @@ export function readAllFixed(productId: number): void {
 }
 // Автолагодження: задачу на GitHub створено → «Claude лагодить»
 export function setIncidentIssue(ids: number[], url: string): void {
-  const st = db().prepare("UPDATE incidents SET status = 'working', status_at = ?, issue_url = ?, issue_at = ? WHERE id = ? AND status = 'open'");
+  const st = db().prepare("UPDATE incidents SET status = 'working', status_at = ?, issue_url = ?, issue_at = ? WHERE id = ? AND status != 'fixed'");
   db().transaction(() => { for (const id of ids) st.run(now(), url, now(), id); })();
 }
-export const pendingIncidents = () => db().prepare(`${SELECT} WHERE i.status = 'open' AND i.issue_url IS NULL AND i.read_at IS NULL`).all() as Incident[];
+export const pendingIncidents = () => db().prepare(`${SELECT} WHERE i.status IN ('open', 'working') AND i.issue_url IS NULL AND i.read_at IS NULL`).all() as Incident[];
 export const workingIncidents = () => db().prepare(`${SELECT} WHERE i.status = 'working' AND i.issue_url IS NOT NULL`).all() as Incident[];
 // Тиждень по програмі: усі, що спрацьовували за 7 днів, і в якому вони стані
 export function weekIncidents(): Incident[] {

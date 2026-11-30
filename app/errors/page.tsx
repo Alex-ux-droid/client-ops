@@ -33,7 +33,7 @@ const STAGE: Record<Stage, { label: string; tone: string }> = {
   you: { label: "Потрібно від тебе", tone: "warn" }, new: { label: INC_STATUS.open, tone: "bad" },
   self: { label: "Мине само", tone: "" }, claude: { label: INC_STATUS.working, tone: "accent" }, fixed: { label: INC_STATUS.fixed, tone: "ok" },
 };
-const stageOf = (i: Incident): Stage => (i.status === "fixed" ? "fixed" : i.status === "working" ? "claude" : forClaude(i) ? "new" : plainError(i.summary)?.who === "you" ? "you" : "self");
+const stageOf = (i: Incident): Stage => (i.status === "fixed" ? "fixed" : i.status === "working" && i.issue_url ? "claude" : forClaude(i) ? "new" : plainError(i.summary)?.who === "you" ? "you" : "self");
 
 export default async function ErrorsPage() {
   await requireUser();
@@ -72,7 +72,7 @@ export default async function ErrorsPage() {
       {shown.length > 0 && (
         <div className="err-grid">
           {shown.map(({ p, inc, stats, tone, repo, clients }) => {
-            const pending = inc.filter((x) => x.stage === "new" && !x.i.issue_url).length;
+            const pending = inc.filter((x) => x.stage === "new").length;
             const err = autoFixError(p.id);
             return (
               <section key={p.id} className={`err-sys ${tone}`}>

@@ -187,7 +187,7 @@ export async function incidentToClaudeAction(fd: FormData) {
   await requireUser();
   const pid = Number(fd.get("product_id"));
   const { forClaude, sendToClaude } = await import("@/lib/autoFix");
-  const list = listIncidents().filter((i) => i.product_id === pid && i.status === "open" && !i.issue_url && forClaude(i));
+  const list = listIncidents().filter((i) => i.product_id === pid && i.status !== "fixed" && !i.issue_url && forClaude(i));
   if (!list.length) return;
   try { await sendToClaude(pid, list.slice(0, 10)); }
   catch (e) { setSetting(`autofix.err.${pid}`, `${new Date().toISOString().slice(0, 16).replace("T", " ")} · ${(e as Error).message}`); }
