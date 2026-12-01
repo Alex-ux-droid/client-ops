@@ -13,16 +13,16 @@ import SubmitButton from "@/components/SubmitButton";
 import VoiceTextarea from "@/components/VoiceTextarea";
 import { CopyText } from "@/app/startups/[id]/CopyText";
 import { fmtDate } from "@/lib/dates";
-import { appSecret, kitText, productIssues } from "@/lib/products";
-import { WHO, errorGroups, plainError } from "@/lib/appErrorText";
+import { kitText, productIssues } from "@/lib/products";
 import { listClients } from "@/lib/repo/clients";
 import { getProduct, listProducts, listRequests, productCode, chatTitle, reqCode, REQ_STATUS, REQ_SOURCE, type PRequest, listPItems, P_KNOW, PRODUCT_KINDS, PRODUCT_STATUS, productClients, productEventCounts, productEvents, productTimeline, productUpdates, nextUpdateVer, hasPassport, type PItem } from "@/lib/repo/products";
 import { getSetting } from "@/lib/repo/settings";
 import { lines } from "@/lib/repo/strategy";
-import { requestAction, productOwnerAction, issuesDoneAction, explainErrorsAction, productClientAction, productItemAction, productSecretAction, saveProductAction } from "../actions";
+import { requestAction, productOwnerAction, productClientAction, productItemAction, saveProductAction } from "../actions";
 import { CopyBig, ProductImport, ProductPrompt } from "../ProductClient";
 import SitePulseCard from "@/components/SitePulseCard";
 import ConnectWizard from "../ConnectWizard";
+import { openIncidentsByProduct } from "@/lib/repo/incidents";
 import { projectSteps } from "@/lib/connectStatus";
 import { sitePulse } from "@/lib/sitePulse";
 
@@ -257,13 +257,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   }
 
   function Connect() {
-    const url = `${host}/api/app/${id}`;
-    const once = getSetting(`app.secret_once.${id}`) || "";
     const ev = productEvents(id, 80).filter((e) => !/^app\.(usage|health|insight)$/.test(e.event)).slice(0, 15), cnt = productEventCounts(id, 7);
     const iss = productIssues(id);
-    const found = listPItems(id, "idea").filter((x) => x.source === "app" && !x.done);
-    const total = iss.errors.length + iss.feedback.length + found.length;
-    const errs = errorGroups(id, 7);
+    const openInc = openIncidentsByProduct().get(id) ?? 0;
     const releases = ev.filter((e) => e.event === "app.release");
     const cntOf = (k: string) => cnt.find((c) => c.event === k)?.n ?? 0;
     return (
@@ -274,43 +270,18 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             <ConnectWizard p={p!} s={steps} kit={connectKit} host={host} />
           </div>
         )}
-        <div className={`card stack${total ? " dv-focus" : ""}`} style={{ gap: "0.5rem" }}>
-          <b>Що виправити{total ? ` · ${total}` : ""}</b>
-          <div className="mono">Помилки і відгуки з програми{iss.since ? ` після ${fmtDate(iss.since)}` : ""} + знахідки самоаудиту (однакові згруповані).</div>
-          {total ? (
-            <>
-              <div className="st-grid">
-                {[...iss.errors.map((x) => ({ ...x, k: "помилка" })), ...iss.feedback.map((x) => ({ ...x, k: "відгук" }))].slice(0, 12).map((x, i) => (
-                  <div key={i} className="pv"><div className="pv-t">{(x.k === "помилка" && plainError(x.summary)?.title) || x.summary}</div><div className="pv-m">{x.k}{x.n > 1 ? ` · ×${x.n}` : ""} · {fmtDate(x.last)}</div></div>
-                ))}
-                {found.slice(0, 6).map(item)}
-              </div>
-              <div className="inline" style={{ flexWrap: "wrap" }}>
-                <ProductPrompt productId={id} mode="fix" primary label="Промпт: виправити все це" />
-                <form action={issuesDoneAction}>{hid}<button className="ghost small">Розібрано — почати з нуля</button></form>
-              </div>
-            </>
-          ) : <p className="mono">Поки чисто.</p>}
-        </div>
-        <div className="card stack" style={{ gap: "0.625rem" }}>
-          <b>Стан програми · 7 днів</b>
-          <div className="mono">
-            {errs.length ? `Проблем: ${errs.length} різних (${errs.reduce((a, g) => a + g.n, 0)} разів)` : "Помилок не було ✓"}
-            {` · оновлень: ${cntOf("app.release")}${releases[0] ? `, останнє ${fmtDate(releases[0].received_at)}` : ""}`}
-            {` · відгуків: ${cntOf("app.feedback")}`}
+        {/* Помилки — тільки на сторінці «Помилки» (1.12: прибрано дублі); тут посилання, відгуки людей і сирий журнал */}
+        <div className="card stack" style={{ gap: "0.5rem" }}>
+          <div className="inline" style={{ flexWrap: "wrap" }}>
+            <b className="grow">Стан · 7 днів</b>
+            <Link href="/errors" className="btn small ghost">{openInc ? `Помилки: ${openInc} відкритих →` : "Помилки →"}</Link>
           </div>
-          {errs.slice(0, 8).map((g, i) => (
-            <div key={i} className={`app-err${g.plain?.who === "you" ? " mine" : ""}`}>
-              <div className="inline" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-                <b className="grow">{g.plain?.title ?? "Незрозуміла помилка"}</b>
-                <span className={`tag${g.plain?.who === "you" ? " warn" : ""}`}>{g.plain ? WHO[g.plain.who] : "ще не пояснено"}</span>
-                <span className="mono">×{g.n} · {fmtDate(g.last)} {g.last.slice(11, 16)}</span>
-              </div>
-              {g.plain ? <><div>{g.plain.impact}</div><div><span className="mono">Що зробити: </span>{g.plain.action}</div></>
-                : <div className="mono" style={{ overflowWrap: "anywhere" }}>{g.summary.slice(0, 220)}</div>}
+          <div className="mono">{`подій: ${cnt.reduce((a, c) => a + c.n, 0)} · оновлень: ${cntOf("app.release")}${releases[0] ? `, останнє ${fmtDate(releases[0].received_at)}` : ""} · відгуків: ${cntOf("app.feedback")}`}</div>
+          {iss.feedback.length > 0 && (
+            <div className="st-grid">
+              {iss.feedback.slice(0, 8).map((x, i) => <div key={i} className="pv"><div className="pv-t">{x.summary}</div><div className="pv-m">відгук{x.n > 1 ? ` · ×${x.n}` : ""} · {fmtDate(x.last)}</div></div>)}
             </div>
-          ))}
-          {errs.some((g) => !g.plain) && <form action={explainErrorsAction}>{hid}<SubmitButton className="ghost small" pendingText="Джері пояснює…">Пояснити простими словами</SubmitButton>{getSetting(`app.explain_err.${id}`) ? <span className="mono"> {getSetting(`app.explain_err.${id}`)}</span> : null}</form>}
+          )}
           <details className="tm-details"><summary className="mono">Технічний журнал (для Claude)</summary>
             <div className="stack" style={{ gap: "0.25rem", marginTop: "0.5rem" }}>
               <div className="mono">{cnt.map((c) => `${c.event} ${c.n}`).join(", ")}</div>
