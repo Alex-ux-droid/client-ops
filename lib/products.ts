@@ -28,13 +28,24 @@ export const newAppSecret = (id: number) => { const s = randomBytes(24).toString
 export function kitText(p: Product, host: string): string {
   const base = p.kit_md.replaceAll("{{HOST}}", host);
   if (!base.includes("/api/app/")) return base;
-  const extra = `${CONNECT_AUTOFIX}\n\n${lessonsMd()}`.replaceAll("{{HOST}}", host);
+  const extra = `${CONNECT_AUTOFIX}\n\n${CONNECT_USAGE}\n\n${lessonsMd()}`.replaceAll("{{HOST}}", host);
   const at = base.indexOf("## 5.");
   return at > 0 ? `${base.slice(0, at)}${extra}\n\n${base.slice(at)}` : `${base}\n\n${extra}`;
 }
+const CONNECT_USAGE = `## 4г. Звіт витрат сервісів (Сервіси в Client Ops)
+Раз на добу (вночі, за вчора) надсилай подію \`app.usage\` і в data додай \`day\` ("YYYY-MM-DD") та \`services\` — на що програма витратила платні сервіси, по функціях:
+\`\`\`json
+{ "day": "2026-12-01", "services": [
+  { "service": "elevenlabs", "feature": "Розшифровка дзвінків", "units": 5400, "unit": "sec", "credits": 12000 },
+  { "service": "openai", "feature": "Розбір дзвінка", "units": 38, "unit": "req" },
+  { "service": "anthropic", "feature": "Чернетка відповіді в чаті", "units": 120000, "unit": "tokens" } ] }
+\`\`\`
+- feature — простими словами, як побачить власник. unit: sec / chars / tokens / req. credits — якщо сервіс рахує кредити і програма їх знає (ElevenLabs Scribe, TTS).
+- Повторна відправка за той самий day замінює попередню (можна слати ще раз, якщо перерахував).
+- Якщо програма й так веде облік витрат (таблиця ai_usage тощо) — бери звідти, не рахуй удруге.`;
 function lessonsMd(): string {
   const ls = listLessons();
-  return `## 4в. Уроки з попередніх підключень (інструкція вчиться — дотримуйся їх)
+  return `## 4д. Уроки з попередніх підключень (інструкція вчиться — дотримуйся їх)
 ${ls.length ? ls.map((l, i) => `${i + 1}. **${l.title}**${l.problem ? ` — було: ${l.problem}` : ""}${l.fix ? ` Як треба: ${l.fix}` : ""}`).join("\n") : "Поки нема."}
 - Спіткнувся під час підключення (незрозумілий крок, помилка підпису, чогось бракує в цій інструкції) — після виправлення надішли подію \`app.lesson\` з data { title: "коротко, що за урок", problem: "що пішло не так", fix: "як правильно" }. Client Ops допише її сюди, і наступний проєкт не наступить на те саме.`;
 }
@@ -408,6 +419,13 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
   if (event === "app.lesson") {
     const { addLesson } = await import("./repo/connectLessons");
     addLesson({ product_id: productId, title: s(data.title) || summary, problem: s(data.problem), fix: s(data.fix), source: "app" });
+  }
+  // Щоденний звіт витрат сервісів від проєкту: app.usage з data.services = [{service, feature, units, unit, credits?, day?}]
+  if (event === "app.usage" && Array.isArray(data.services)) {
+    const { replaceProjectUsage } = await import("./repo/serviceUsage");
+    const rows = (data.services as Record<string, unknown>[]).slice(0, 50).map((r) => ({ service: s(r.service).toLowerCase().replace(/\s+/g, "").slice(0, 30), feature: s(r.feature).slice(0, 80) || "інше", units: Number(r.units) || 0, unit: s(r.unit).slice(0, 10), credits: r.credits == null ? null : Number(r.credits) || 0 })).filter((r) => r.service);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(s(data.day)) ? s(data.day) : at.slice(0, 10);
+    if (rows.length) replaceProjectUsage(productId, day, rows);
   }
   // Помилка → інцидент: однакова причина = один запис; Telegram лише на нову або повернуту (аудит 30.11)
   const inc = event === "app.error" ? recordIncident(productId, summary) : null;

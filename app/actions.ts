@@ -642,3 +642,16 @@ export async function applyPlaybookAction(fd: FormData) {
   if (cid && pid) applyPlaybook(cid, pid, start);
   done(str(fd, "back") || `/clients/${cid}?tab=playbooks`);
 }
+
+// ---- Сервіси (ElevenLabs): привʼязати мітку розбивки до проєкту, оновити дані
+export async function svcMapAction(fd: FormData) {
+  await requireUser();
+  const { mapKey } = await import("@/lib/svcElevenLabs");
+  (await import("@/lib/repo/settings")).setSetting(mapKey(str(fd, "label")), str(fd, "target"));
+  revalidatePath("/services");
+}
+export async function svcRefreshAction() {
+  await requireUser();
+  await (await import("@/lib/svcElevenLabs")).elevenLabs(true);
+  revalidatePath("/services");
+}

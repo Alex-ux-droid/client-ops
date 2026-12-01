@@ -2,6 +2,8 @@
 import { getSetting, setSetting } from "./repo/settings";
 import { setEnvVar } from "./secrets";
 
+import { logServiceUsage } from "./repo/serviceUsage";
+
 const BASE = () => process.env.ELEVENLABS_BASE_URL || "https://api.elevenlabs.io";
 
 export const VOICE_MODELS = [
@@ -74,7 +76,11 @@ export async function synthesize(text: string): Promise<ArrayBuffer> {
       body: JSON.stringify({ text, model_id: cfg.model }),
       signal: AbortSignal.timeout(30000),
     });
-    if (r.ok) return r.arrayBuffer();
+    if (r.ok) {
+      // Облік (Сервіси → ElevenLabs): Flash/Turbo — 0.5 кредиту за символ, інші моделі — 1
+      logServiceUsage({ service: "elevenlabs", feature: "Голос Джері (озвучка)", units: text.length, unit: "chars", credits: text.length * (/flash|turbo/.test(cfg.model) ? 0.5 : 1) });
+      return r.arrayBuffer();
+    }
     const e = elevenError(r.status, await r.text());
     if (!e.retry || attempt >= 2) throw e.error;
     await wait(1500 * (attempt + 1));
@@ -97,7 +103,12 @@ export async function transcribe(audio: Blob, filename: string): Promise<string>
     let r: Response | null = null, body = "";
     for (let attempt = 0; attempt < 3; attempt++) {
       r = await fetch(`${BASE()}/v1/speech-to-text`, { method: "POST", headers: { "xi-api-key": key }, body: fd, signal: AbortSignal.timeout(90000) });
-      if (r.ok) return String(((await r.json()) as { text?: string }).text ?? "").trim();
+      if (r.ok) {
+        const j = (await r.json()) as { text?: string; words?: { end?: number }[] };
+        const sec = Math.round(Math.max(0, ...(j.words ?? []).map((w) => Number(w.end) || 0)));
+        logServiceUsage({ service: "elevenlabs", feature: "Розпізнавання диктовки", units: sec, unit: "sec" });
+        return String(j.text ?? "").trim();
+      }
       body = await r.text();
       const e = elevenError(r.status, body);
       if (/model/i.test(body) && !/quota|credit/i.test(body)) break; // id моделі не прийняли — пробуємо наступну
@@ -116,5 +127,6 @@ export async function liveSttToken(): Promise<string> {
   if (!key) throw new Error("ElevenLabs не підключено");
   const r = await fetch(`${BASE()}/v1/single-use-token/realtime_scribe`, { method: "POST", headers: { "xi-api-key": key }, signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  logServiceUsage({ service: "elevenlabs", feature: "Живе диктування (сеанси)", units: 1, unit: "req" });
   return ((await r.json()) as { token: string }).token;
 }
