@@ -27,10 +27,11 @@ async function get(path: string): Promise<{ ok: boolean; status: number; json: u
   return { ok: r.ok, status: r.status, json, text };
 }
 // {time:[...], usage:{label:[...]}} → сума по кожній мітці
+// aggregation_interval=cumulative повертає НАРОСТАЮЧИЙ підсумок по днях — беремо останнє значення, а не суму
 function sumUsage(j: unknown): { label: string; value: number }[] {
   const u = (j as { usage?: Record<string, number[]> })?.usage;
   if (!u || typeof u !== "object") return [];
-  return Object.entries(u).map(([label, arr]) => ({ label, value: Math.round((Array.isArray(arr) ? arr : []).reduce((a, b) => a + (Number(b) || 0), 0)) }))
+  return Object.entries(u).map(([label, arr]) => { const a = Array.isArray(arr) ? arr.map((x) => Number(x) || 0) : []; return { label, value: Math.round(a.length ? Math.max(...a) : 0) }; })
     .filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
 }
 
@@ -59,7 +60,8 @@ export async function elevenLabs(force = false): Promise<ElData> {
     };
     const from = periodStart(out.sub.resetAt), to = Date.now();
     for (const bt of ["api_keys", "product_type", "product", "source"]) {
-      const r = await get(`/v1/usage/character-stats?start_unix=${from}&end_unix=${to}&breakdown_type=${bt}&aggregation_interval=cumulative`).catch(() => null);
+      // api_keys ElevenLabs віддає лише з include_workspace_metrics=true
+      const r = await get(`/v1/usage/character-stats?start_unix=${from}&end_unix=${to}&breakdown_type=${bt}&aggregation_interval=cumulative${bt === "api_keys" ? "&include_workspace_metrics=true" : ""}`).catch(() => null);
       if (!r) continue;
       out.raw[`breakdown_${bt}`] = `${r.status} ${r.text.slice(0, 600)}`;
       const rows = r.ok ? sumUsage(r.json) : [];
