@@ -3158,3 +3158,5 @@ a.sv-tile:hover { border-color: var(--line-strong); box-shadow: 0 4px 16px rgba(
 .sv-tile-h { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .sv-big { font-size: 1.5rem; font-weight: 600; }
 .sv-big small { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+.sv-mapline { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 1fr); gap: 0.75rem; align-items: center; }
+.sv-mapline select { min-width: 0; }

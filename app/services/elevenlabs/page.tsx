@@ -5,6 +5,7 @@ import { listProducts } from "@/lib/repo/products";
 import { EL_PLAN_USD, elevenLabs, elevenTips, mapKey, periodStart, serviceUsage } from "@/lib/svcElevenLabs";
 import { voiceConfig, voiceKey } from "@/lib/voice";
 import SubmitButton from "@/components/SubmitButton";
+import Pop from "@/components/Pop";
 import { svcMapAction, svcRefreshAction } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,24 @@ export default async function ElevenLabsPage() {
           {s && <span className="tag">{s.tier || "тариф ?"}{price != null ? ` · $${price}/міс` : ""}</span>}
           {s && <span className={`tag ${pct >= 100 ? "bad" : pct >= 80 ? "warn" : "ok"}`}>{pct >= 100 ? "кредити закінчились" : `${pct}% використано`}</span>}
           {hasKey && <form action={svcRefreshAction}><SubmitButton className="ghost small" pendingText="Оновлюю…">Оновити</SubmitButton></form>}
+          {d?.breakdown && /api_keys/.test(d.breakdown.type) && (
+            <Pop className="pop-trigger pop-inline" title="Налаштування ElevenLabs" closeOnSubmit trigger={<span className="btn ghost small">⚙ Налаштування</span>}>
+              <form action={svcMapAction} className="stack" style={{ gap: "0.625rem" }}>
+                <span className="mono">Чий кожен ключ ElevenLabs — щоб у розбивці були назви проєктів. Робиться один раз; новий ключ зʼявиться тут сам.</span>
+                {d.breakdown.rows.map((r) => (
+                  <label key={r.label} className="sv-mapline">
+                    <span>{r.label}</span>
+                    <input type="hidden" name="label" value={r.label} />
+                    <select name="target" defaultValue={target(r.label)}>
+                      <option value="">— не вибрано —</option><option value="self">Client Ops</option>
+                      {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </label>
+                ))}
+                <div><SubmitButton className="small">Зберегти</SubmitButton></div>
+              </form>
+            </Pop>
+          )}
         </div>
         <p className="mono">Що живить: голос Джері і диктування в Client Ops{products.some((p) => /oselya|crm/i.test(p.name)) ? "; розшифровка дзвінків у CRM (Oselya, ProVector)" : ""}.</p>
 
@@ -73,22 +92,12 @@ export default async function ElevenLabsPage() {
             <b>Хто скільки зʼїв · з {d8(start)}</b>
             {d?.breakdown?.rows.length ? (
               <>
-                <span className="mono">Розбивка ElevenLabs: {/api_keys/.test(d.breakdown.type) ? "по ключах" : d.breakdown.type === "product_type" || d.breakdown.type === "product" ? "по продуктах" : d.breakdown.type}. {/api_keys/.test(d.breakdown.type) ? "Привʼяжи кожен ключ до проєкту." : ""}</span>
+                <span className="mono">Розбивка ElevenLabs: {/api_keys/.test(d.breakdown.type) ? "по ключах" : d.breakdown.type === "product_type" || d.breakdown.type === "product" ? "по продуктах" : d.breakdown.type}.</span>
                 {d.breakdown.rows.map((r) => (
                   <div key={r.label} className="sv-row">
-                    <span className="sv-lbl"><b>{nameOf(target(r.label)) || r.label}</b>{nameOf(target(r.label)) && <small> · {r.label}</small>}</span>
+                    <span className="sv-lbl"><b>{nameOf(target(r.label)) || r.label}</b>{nameOf(target(r.label)) ? <small> · ключ «{r.label}»</small> : /api_keys/.test(d.breakdown?.type ?? "") ? <small> · не привʼязаний (⚙ Налаштування)</small> : null}</span>
                     <span className="sv-share"><i style={{ width: `${bTotal ? (r.value / bTotal) * 100 : 0}%` }} /></span>
                     <span className="sv-val">{n(r.value)} · {bTotal ? Math.round((r.value / bTotal) * 100) : 0}%{per1k != null ? ` · ≈$${((r.value / 1000) * per1k).toFixed(2)}` : ""}</span>
-                    {/api_keys/.test(d.breakdown?.type ?? "") && (
-                      <form action={svcMapAction} className="sv-map">
-                        <input type="hidden" name="label" value={r.label} />
-                        <select name="target" defaultValue={target(r.label)} aria-label="Чий це ключ">
-                          <option value="">чий ключ?</option><option value="self">Client Ops</option>
-                          {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </select>
-                        <button className="ghost small">OK</button>
-                      </form>
-                    )}
                   </div>
                 ))}
               </>
