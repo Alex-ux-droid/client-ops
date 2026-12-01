@@ -647,7 +647,9 @@ export async function applyPlaybookAction(fd: FormData) {
 export async function svcMapAction(fd: FormData) {
   await requireUser();
   const { mapKey } = await import("@/lib/svcElevenLabs");
-  (await import("@/lib/repo/settings")).setSetting(mapKey(str(fd, "label")), str(fd, "target"));
+  const { setSetting } = await import("@/lib/repo/settings");
+  const labels = fd.getAll("label").map(String), targets = fd.getAll("target").map(String);
+  labels.forEach((l, i) => setSetting(mapKey(l.trim()), (targets[i] ?? "").trim()));
   revalidatePath("/services"); revalidatePath("/services/elevenlabs");
 }
 export async function svcRefreshAction() {
