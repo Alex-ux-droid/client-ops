@@ -187,7 +187,8 @@ export async function incidentStatusAction(fd: FormData) {
 export async function incidentReadAction(fd: FormData) {
   await requireUser();
   const pid = Number(fd.get("product_id"));
-  if (fd.get("all") && pid) readAllFixed(pid); else readIncident(Number(fd.get("id")));
+  if (fd.get("all") && pid) readAllFixed(pid);
+  else for (const id of String(fd.get("ids") ?? fd.get("id") ?? "").split(",").map(Number).filter(Boolean)) readIncident(id);
   revalidatePath("/errors"); revalidatePath("/");
 }
 // «Віддати Claude» вручну: усі відкриті проблеми програми (крім грошей/ключів) → задача на GitHub
