@@ -73,13 +73,13 @@ export default async function ElevenLabsPage() {
             <b>Хто скільки зʼїв · з {d8(start)}</b>
             {d?.breakdown?.rows.length ? (
               <>
-                <span className="mono">Розбивка ElevenLabs: {d.breakdown.type === "api_keys" ? "по ключах" : d.breakdown.type === "product_type" || d.breakdown.type === "product" ? "по продуктах" : d.breakdown.type}. {d.breakdown.type === "api_keys" ? "Привʼяжи кожен ключ до проєкту." : ""}</span>
+                <span className="mono">Розбивка ElevenLabs: {/api_keys/.test(d.breakdown.type) ? "по ключах" : d.breakdown.type === "product_type" || d.breakdown.type === "product" ? "по продуктах" : d.breakdown.type}. {/api_keys/.test(d.breakdown.type) ? "Привʼяжи кожен ключ до проєкту." : ""}</span>
                 {d.breakdown.rows.map((r) => (
                   <div key={r.label} className="sv-row">
                     <span className="sv-lbl"><b>{nameOf(target(r.label)) || r.label}</b>{nameOf(target(r.label)) && <small> · {r.label}</small>}</span>
                     <span className="sv-share"><i style={{ width: `${bTotal ? (r.value / bTotal) * 100 : 0}%` }} /></span>
                     <span className="sv-val">{n(r.value)} · {bTotal ? Math.round((r.value / bTotal) * 100) : 0}%{per1k != null ? ` · ≈$${((r.value / 1000) * per1k).toFixed(2)}` : ""}</span>
-                    {d.breakdown?.type === "api_keys" && (
+                    {/api_keys/.test(d.breakdown?.type ?? "") && (
                       <form action={svcMapAction} className="sv-map">
                         <input type="hidden" name="label" value={r.label} />
                         <select name="target" defaultValue={target(r.label)} aria-label="Чий це ключ">
