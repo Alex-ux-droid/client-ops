@@ -34,12 +34,12 @@ export default async function ServicesPage() {
       key: "el", cells: {
         svc: { v: "ElevenLabs", href: "/services/elevenlabs", sub: "голос, розпізнавання, розшифровка дзвінків" },
         st: pct == null ? { v: el?.error ? "нема доступу" : "не підключено", tag: "warn" } : { v: pct >= 100 ? "закінчились" : pct >= 80 ? "закінчуються" : "ок", tag: pct >= 100 ? "bad" : pct >= 80 ? "warn" : "ok" },
-        plan: s ? `${s.tier}${price != null ? ` · $${price}/міс` : ""}` : "—",
+        plan: s ? s.tier.charAt(0).toUpperCase() + s.tier.slice(1) : "—",
         used: s ? { v: pct ?? 0, t: `${pct}% · ${n(s.used)}`, sub: `з ${n(s.limit)}` } : null,
         left: s ? { v: s.limit - s.used, t: n(Math.max(0, s.limit - s.used)), tone: s.limit - s.used <= 0 ? "bad" : undefined } : null,
         reset: s?.resetAt ? { v: s.resetAt, t: d8(s.resetAt) } : null,
         top: top && total ? `${whoOf(top.label)} — ${Math.round((top.value / total) * 100)}%` : "—",
-        money: price != null ? { v: price, t: `$${price} (тариф)` } : null,
+        money: price != null ? { v: price, t: `$${price}` } : null,
       },
     },
     {
