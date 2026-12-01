@@ -25,3 +25,9 @@ export async function projectSteps(p: Product): Promise<Steps> {
   const autofix = await workflowState(p).catch(() => null);
   return { repo, secret, events, autofix, done: [!!repo, secret, events, autofix === true].filter(Boolean).length };
 }
+
+// Без запиту до GitHub — для плиток у списку проєктів (автолагодження з кешу останньої перевірки)
+export function stepsCached(p: Product): number {
+  const wf = (getSetting(`connect.wf.${p.id}`) ?? "").startsWith("1");
+  return [!!repoOf(p.repo_url), !!appSecret(p.id), !!p.last_event_at, wf].filter(Boolean).length;
+}

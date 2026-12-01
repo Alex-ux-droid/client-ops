@@ -211,16 +211,16 @@ export async function connectProjectAction(fd: FormData) {
   const repo_url = repo ? (repo.startsWith("http") ? repo : `https://github.com/${repo.replace(/^\/+/, "")}`) : "";
   const { addProduct, updateProduct } = await import("@/lib/repo/products");
   const pid = Number(fd.get("product_id")) || 0;
-  if (pid) { updateProduct(pid, { repo_url }); revalidatePath("/errors"); return; }
+  if (pid) { updateProduct(pid, { repo_url }); re(pid); return; }
   if (!name) return;
   const id = addProduct({ name, kind: "app", status: "building", repo_url });
   re(id);
-  redirect(`/errors?p=${id}#projects`);
+  redirect(`/products/${id}?v=connect`);
 }
 export async function connectCheckAction(fd: FormData) {
   await requireUser();
   const { getProduct } = await import("@/lib/repo/products");
   const p = getProduct(Number(fd.get("product_id")));
   if (p) await (await import("@/lib/connectStatus")).workflowState(p, true);
-  revalidatePath("/errors");
+  re(p?.id);
 }

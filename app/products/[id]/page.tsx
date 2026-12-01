@@ -16,12 +16,14 @@ import { fmtDate } from "@/lib/dates";
 import { appSecret, kitText, productIssues } from "@/lib/products";
 import { WHO, errorGroups, plainError } from "@/lib/appErrorText";
 import { listClients } from "@/lib/repo/clients";
-import { getProduct, listRequests, productCode, chatTitle, reqCode, REQ_STATUS, REQ_SOURCE, type PRequest, listPItems, P_KNOW, PRODUCT_KINDS, PRODUCT_STATUS, productClients, productEventCounts, productEvents, productTimeline, productUpdates, nextUpdateVer, hasPassport, type PItem } from "@/lib/repo/products";
+import { getProduct, listProducts, listRequests, productCode, chatTitle, reqCode, REQ_STATUS, REQ_SOURCE, type PRequest, listPItems, P_KNOW, PRODUCT_KINDS, PRODUCT_STATUS, productClients, productEventCounts, productEvents, productTimeline, productUpdates, nextUpdateVer, hasPassport, type PItem } from "@/lib/repo/products";
 import { getSetting } from "@/lib/repo/settings";
 import { lines } from "@/lib/repo/strategy";
 import { requestAction, productOwnerAction, issuesDoneAction, explainErrorsAction, productClientAction, productItemAction, productSecretAction, saveProductAction } from "../actions";
 import { CopyBig, ProductImport, ProductPrompt } from "../ProductClient";
 import SitePulseCard from "@/components/SitePulseCard";
+import ConnectWizard from "../ConnectWizard";
+import { projectSteps } from "@/lib/connectStatus";
 import { sitePulse } from "@/lib/sitePulse";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +41,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const h = await headers();
   const host = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host") ?? ""}`;
   const hid = <input type="hidden" name="product_id" value={id} />;
+  // Звʼязок: майстер підключення (кроки рахуються з даних; автолагодження — запит до GitHub з кешем 6 год)
+  const steps = v === "connect" && p.kind !== "kit" ? await projectSteps(p) : null;
+  const connectKit = steps ? listProducts().find((x) => x.kit_md.includes("/api/app/")) : undefined;
   const openReq = listRequests(id, true);
   const clientsAll = listClients().filter((c) => c.status !== "archived");
   const owner = p.client_id ? clientsAll.find((c) => c.id === p.client_id) ?? null : null;
@@ -263,6 +268,12 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     const cntOf = (k: string) => cnt.find((c) => c.event === k)?.n ?? 0;
     return (
       <div className="stack" style={{ gap: "1rem" }}>
+        {steps && (
+          <div className="card stack" style={{ gap: "0.75rem" }}>
+            <b>Підключення до Client Ops · {steps.done} з 4</b>
+            <ConnectWizard p={p!} s={steps} kit={connectKit} host={host} />
+          </div>
+        )}
         <div className={`card stack${total ? " dv-focus" : ""}`} style={{ gap: "0.5rem" }}>
           <b>Що виправити{total ? ` · ${total}` : ""}</b>
           <div className="mono">Помилки і відгуки з програми{iss.since ? ` після ${fmtDate(iss.since)}` : ""} + знахідки самоаудиту (однакові згруповані).</div>
@@ -307,18 +318,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             </div>
           </details>
         </div>
-        <div className="card stack" style={{ gap: "0.5rem" }}>
-          <b>Програма → Client Ops (події)</b>
-          <div className="mono">Програма, підключена набором «Client Ops Connect», шле сюди помилки, відгуки, релізи, використання. PRODUCT_ID = {id}.</div>
-          <div className="inline" style={{ flexWrap: "wrap" }}><span className="mono" style={{ overflowWrap: "anywhere" }}>{url}</span><CopyText text={url} label="Копіювати адресу" /></div>
-          {once ? (
-            <div className="inline" style={{ flexWrap: "wrap" }}>
-              <span className="mono" title="Секрет не показується на екрані — тільки копіювання">Секрет: ••••••{once.slice(-4)}</span><CopyText text={once} label="Копіювати секрет" />
-              <form action={productSecretAction}>{hid}<input type="hidden" name="op" value="hide" /><button className="ghost small">Вставив у програму — сховати</button></form>
-            </div>
-          ) : <form action={productSecretAction} className="inline">{hid}<span className="mono">Секрет {appSecret(id) ? "збережено (показується один раз)" : "ще нема"}.</span><button className="ghost small">{appSecret(id) ? "Новий секрет" : "Створити секрет"}</button></form>}
-          <div className="mono">Продажі клієнта (CRM, бот заявок) йдуть окремо: картка клієнта → «Продажі».</div>
-        </div>
+        <div className="mono">Продажі клієнта (CRM, бот заявок) йдуть окремо: картка клієнта → «Продажі». Помилки всіх проєктів — сторінка «Помилки».</div>
       </div>
     );
   }
