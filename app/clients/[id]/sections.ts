@@ -41,7 +41,7 @@ export function clientSections(c: ClientRow, services: ClientService[]): Section
   const list: Section[] = [
     { k: "overview", label: "Огляд", ico: "home", group: "" },
     { k: "strategy", label: "Стратегія", ico: "zap", group: "" },
-    { k: "sales", label: "Продажі", ico: "wallet", group: "", hidden: off("sales") },
+    { k: "sales", label: "Продажі", ico: "wallet", group: "", hidden: off("sales") && !getCrmLink(c.id) && !services.some((s) => s.type === "crm") },
     { k: "content", label: "Контент", ico: "sparkles", group: "" },
     { k: "brand", label: "Бренд", ico: "palette", group: "", hidden: off("brand") || hide("brand", has("SELECT 1 FROM brand WHERE client_id = ? AND (positioning || audience || offer || promise || tone || rules || notes) <> ''", c.id) || has("SELECT 1 FROM brand_colors WHERE client_id = ?", c.id) || has("SELECT 1 FROM brand_assets WHERE client_id = ?", c.id)) },
     { k: "competitors", label: "Конкуренти", ico: "flag", group: "", badge: comp || undefined, hidden: off("competitors") },
