@@ -202,3 +202,25 @@ export async function lessonAction(fd: FormData) {
   else addLesson({ title: String(fd.get("title") ?? ""), problem: String(fd.get("problem") ?? ""), fix: String(fd.get("fix") ?? ""), source: "manual" });
   revalidatePath("/errors");
 }
+
+// ---- Помилки → «Мої проєкти»: додати проєкт, репозиторій, перевірити автолагодження
+export async function connectProjectAction(fd: FormData) {
+  await requireUser();
+  const name = String(fd.get("name") ?? "").trim().slice(0, 80);
+  const repo = String(fd.get("repo") ?? "").trim();
+  const repo_url = repo ? (repo.startsWith("http") ? repo : `https://github.com/${repo.replace(/^\/+/, "")}`) : "";
+  const { addProduct, updateProduct } = await import("@/lib/repo/products");
+  const pid = Number(fd.get("product_id")) || 0;
+  if (pid) { updateProduct(pid, { repo_url }); revalidatePath("/errors"); return; }
+  if (!name) return;
+  const id = addProduct({ name, kind: "app", status: "building", repo_url });
+  re(id);
+  redirect(`/errors?p=${id}#projects`);
+}
+export async function connectCheckAction(fd: FormData) {
+  await requireUser();
+  const { getProduct } = await import("@/lib/repo/products");
+  const p = getProduct(Number(fd.get("product_id")));
+  if (p) await (await import("@/lib/connectStatus")).workflowState(p, true);
+  revalidatePath("/errors");
+}

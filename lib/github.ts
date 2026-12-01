@@ -111,3 +111,9 @@ export async function issueState(htmlUrl: string): Promise<string | null> {
   if (!m) return null;
   return (await gh<{ state: string }>(`/repos/${m[1]}/issues/${m[2]}`)).state;
 }
+
+// Чи є файл у репозиторії (для майстра підключення: workflow автолагодження)
+export async function fileExists(repo: string, path: string): Promise<boolean> {
+  try { await gh(`/repos/${repo}/contents/${path}`); return true; }
+  catch (e) { if (/Не знайдено/.test((e as Error).message)) return false; throw e; }
+}
