@@ -15,6 +15,7 @@ export const EL_PLAN_USD: Record<string, number> = { free: 0, starter: 5, creato
 
 export type ElSub = { tier: string; used: number; limit: number; resetAt: number | null; status: string; overage: string };
 export type ElBreak = { type: string; rows: { label: string; value: number }[] } | null;
+export type ElDay = { day: string; value: number };
 export type ElData = { at: number; sub: ElSub | null; breakdown: ElBreak; daily: { day: string; value: number }[]; error: string; raw: Record<string, string> };
 
 async function get(path: string): Promise<{ ok: boolean; status: number; json: unknown; text: string }> {
@@ -59,9 +60,9 @@ export async function elevenLabs(force = false): Promise<ElData> {
       status: String(j.status ?? ""), overage: JSON.stringify(j.current_overage ?? j.next_invoice ?? "").slice(0, 120),
     };
     const from = periodStart(out.sub.resetAt), to = Date.now();
-    for (const bt of ["api_keys", "product_type", "product", "source"]) {
+    for (const bt of ["all_api_keys", "api_keys", "product_type", "product", "source"]) {
       // api_keys ElevenLabs віддає лише з include_workspace_metrics=true
-      const r = await get(`/v1/usage/character-stats?start_unix=${from}&end_unix=${to}&breakdown_type=${bt}&aggregation_interval=cumulative${bt === "api_keys" ? "&include_workspace_metrics=true" : ""}`).catch(() => null);
+      const r = await get(`/v1/usage/character-stats?start_unix=${from}&end_unix=${to}&breakdown_type=${bt}&aggregation_interval=cumulative${/api_keys/.test(bt) ? "&include_workspace_metrics=true" : ""}`).catch(() => null);
       if (!r) continue;
       out.raw[`breakdown_${bt}`] = `${r.status} ${r.text.slice(0, 600)}`;
       const rows = r.ok ? sumUsage(r.json) : [];
@@ -92,6 +93,12 @@ export function elevenTips(d: ElData, ours: UsageRow[]): Tip[] {
     const left = s.resetAt ? Math.max(0, (s.resetAt - Date.now()) / 864e5) : 0;
     if (pct >= 0.999 && left > 1) tips.push({ title: `Кредити закінчились — до оновлення ще ${Math.round(left)} дн.`, why: "Усе, що на ElevenLabs (голос, розпізнавання, розшифровка дзвінків), зараз стоїть. Варіанти: докупити кредити / підняти тариф, або врізати найбільшого споживача нижче." });
     else if (s.resetAt && s.used + perDay * left > s.limit) tips.push({ title: `З такою швидкістю кредитів не вистачить: закінчаться ~${new Date(start + (s.limit / perDay) * 864e5).toLocaleDateString("uk-UA")}`, why: `Їде ≈${Math.round(perDay).toLocaleString("uk-UA")} кредитів на день, а лишилось ${(s.limit - s.used).toLocaleString("uk-UA")}.` });
+  }
+  // День-стрибок: доба, що зʼїла понад 3× середнього (масова розшифровка, перерозбір)
+  const days = d.daily.filter((x) => x.value > 0);
+  if (days.length >= 5) {
+    const avg = days.reduce((a, x) => a + x.value, 0) / days.length, peak = days.reduce((m, x) => (x.value > m.value ? x : m), days[0]);
+    if (peak.value > avg * 3) tips.push({ title: `${peak.day.slice(8, 10)}.${peak.day.slice(5, 7)} за одну добу зʼїдено ${Math.round(peak.value).toLocaleString("uk-UA")} кредитів`, why: `Це ${Math.round(peak.value / avg)}× від звичайного дня. Схоже на масову розшифровку чи перерозбір дзвінків — такі речі запускай свідомо, або з лімітом.` });
   }
   const b = d.breakdown;
   if (b && b.rows.length) {
