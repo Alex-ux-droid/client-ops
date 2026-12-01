@@ -103,7 +103,7 @@ export function elevenTips(d: ElData, ours: UsageRow[]): Tip[] {
   const b = d.breakdown;
   if (b && b.rows.length) {
     const total = b.rows.reduce((a, r) => a + r.value, 0), top = b.rows[0];
-    if (total && top.value / total > 0.5) tips.push({ title: `«${top.label}» зʼїдає ${Math.round((top.value / total) * 100)}% кредитів`, why: b.type === "api_keys" ? "Дай цьому ключу ліміт кредитів у кабінеті ElevenLabs (API Keys → ключ → Credit quota), щоб він не забирав усе в інших проєктів." : "Це головний споживач — різати треба тут." });
+    if (total && top.value / total > 0.5) tips.push({ title: `«${top.label}» зʼїдає ${Math.round((top.value / total) * 100)}% кредитів`, why: /api_keys/.test(b.type) ? "Дай цьому ключу ліміт кредитів у кабінеті ElevenLabs (API Keys → ключ → Credit quota), щоб він не забирав усе в інших проєктів." : "Це головний споживач — різати треба тут." });
   } else if (d.sub) tips.push({ title: "Не видно, який проєкт скільки їсть", why: "Зроби окремий ключ ElevenLabs на кожен проєкт (Client Ops, Oselya/Aqua Vita, ProVector) з лімітом кредитів — тоді тут буде розбивка, і один проєкт не зʼїсть ліміт інших." });
   const tts = ours.find((r) => r.product_id == null && r.unit === "chars");
   const model = voiceConfig().model;
