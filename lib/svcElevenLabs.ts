@@ -123,8 +123,8 @@ export async function elevenAlertTick(): Promise<void> {
     if (!owner) return;
     const reset = s.resetAt ? new Date(s.resetAt).toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv" }) : "?";
     await tg("sendMessage", { chat_id: owner, disable_web_page_preview: true, text: lvl === 100
-      ? `🔴 ElevenLabs: кредити закінчились (${s.used.toLocaleString("uk-UA")} з ${s.limit.toLocaleString("uk-UA")}). Голос і розшифровка стоять до ${reset}. Хто зʼїв — ops.alexbentsa.com/services`
-      : `🟡 ElevenLabs: використано ${Math.round((s.used / s.limit) * 100)}% кредитів, оновлення ${reset}. Хто їсть — ops.alexbentsa.com/services` });
+      ? `🔴 ElevenLabs: кредити закінчились (${s.used.toLocaleString("uk-UA")} з ${s.limit.toLocaleString("uk-UA")}). Голос і розшифровка стоять до ${reset}. Хто зʼїв — ops.alexbentsa.com/services/elevenlabs`
+      : `🟡 ElevenLabs: використано ${Math.round((s.used / s.limit) * 100)}% кредитів, оновлення ${reset}. Хто їсть — ops.alexbentsa.com/services/elevenlabs` });
   } catch (e) { logError("svc-alert", e); }
 }
 export { serviceUsage };
