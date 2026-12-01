@@ -70,7 +70,15 @@ export async function productImportAction(productId: number | null, text: string
   await requireUser();
   if (!capOn("products")) return { ok: false, error: "Вимкнено: Налаштування → Можливості → «Продукти і розвиток»" };
   const r = await importProduct(text, productId);
-  if (r.ok) re(r.id);
+  if (r.ok) {
+    re(r.id);
+    // Новий проєкт — одразу скласти інструкцію підключення під цю систему (у фоні)
+    if (!productId) {
+      const h = await headers();
+      const { buildGuideLater } = await import("@/lib/connectGuide");
+      buildGuideLater(r.id, `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host") ?? ""}`);
+    }
+  }
   return r;
 }
 
@@ -223,4 +231,15 @@ export async function connectCheckAction(fd: FormData) {
   const p = getProduct(Number(fd.get("product_id")));
   if (p) await (await import("@/lib/connectStatus")).workflowState(p, true);
   re(p?.id);
+}
+
+// Проєкт → Звʼязок: скласти / перескласти інструкцію під цю систему
+export async function connectGuideAction(fd: FormData) {
+  await requireUser();
+  const pid = Number(fd.get("product_id"));
+  const h = await headers();
+  const { buildGuide } = await import("@/lib/connectGuide");
+  const r = await buildGuide(pid, `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host") ?? ""}`);
+  setSetting(`connect.guide_err.${pid}`, r.ok ? "" : r.error ?? "");
+  re(pid);
 }

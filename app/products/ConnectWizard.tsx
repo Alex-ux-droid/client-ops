@@ -1,7 +1,8 @@
 import SubmitButton from "@/components/SubmitButton";
 import { CopyText } from "@/app/startups/[id]/CopyText";
 import { CopyBig } from "./ProductClient";
-import { connectCheckAction, connectProjectAction, productSecretAction } from "./actions";
+import { connectCheckAction, connectGuideAction, connectProjectAction, productSecretAction } from "./actions";
+import { guideAt, guideOf, standard } from "@/lib/connectGuide";
 import { WORKFLOW_PATH, type Steps } from "@/lib/connectStatus";
 import { githubToken, listRepos } from "@/lib/github";
 import { kitText } from "@/lib/products";
@@ -30,10 +31,17 @@ export default async function ConnectWizard({ p, s, kit, host }: { p: Product; s
   const url = `${host}/api/app/${p.id}`;
   const guide = kit ? kitText(kit, host).replaceAll("<PRODUCT_ID>", String(p.id)) : "";
   const hid = <input type="hidden" name="product_id" value={p.id} />;
+  const own = guideOf(p.id);
+  const std = standard(p);
   const Mark = ({ ok }: { ok: boolean | null }) => <span className={`cn-mark${ok ? " ok" : ""}`}>{ok ? "✓" : "○"}</span>;
   return (
     <div className="stack cn-wiz" style={{ gap: "1rem" }}>
       <RepoList />
+      <div className="cn-std">
+        <b>Стандарт · {std.filter((x) => x.ok).length} з {std.length}</b>
+        <span className="mono">Що кожна система обовʼязково передає в Client Ops. Галочки ставляться самі, коли дані реально приходять.</span>
+        <div className="cn-steps">{std.map((x) => <span key={x.key} className={`cn-step${x.ok ? " ok" : ""}`} title={x.why}>{x.ok ? "✓" : "○"} {x.label}</span>)}</div>
+      </div>
       <div className="cn-w">
         <Mark ok={!!s.repo} />
         <div className="stack" style={{ gap: "0.375rem" }}>
@@ -65,7 +73,20 @@ export default async function ConnectWizard({ p, s, kit, host }: { p: Product; s
         <Mark ok={s.events} />
         <div className="stack" style={{ gap: "0.375rem" }}>
           <b>3. Інструкція → проєкт почне слати дані</b>
-          {guide ? <div><CopyBig text={guide} label="Копіювати інструкцію для цього проєкту" /></div> : <span className="mono">Набору «Client Ops Connect» нема в Проєктах.</span>}
+          {own ? (
+            <div className="inline" style={{ flexWrap: "wrap" }}>
+              <CopyBig text={own} label="Копіювати інструкцію під цю систему" />
+              <form action={connectGuideAction}>{hid}<SubmitButton className="ghost small" pendingText="Складаю… (до 2 хв)">Перескласти</SubmitButton></form>
+              <span className="mono">складено {guideAt(p.id).slice(0, 10).split("-").reverse().join(".")}</span>
+            </div>
+          ) : (
+            <div className="inline" style={{ flexWrap: "wrap" }}>
+              <form action={connectGuideAction}>{hid}<SubmitButton className="small" pendingText="Складаю… (до 2 хв)">Скласти інструкцію під цю систему</SubmitButton></form>
+              {guide && <CopyBig text={guide} label="або загальну" />}
+            </div>
+          )}
+          {getSetting(`connect.guide_err.${p.id}`) ? <span className="mono bad">Не вдалось: {getSetting(`connect.guide_err.${p.id}`)}</span> : null}
+          <span className="mono">Client Ops бере паспорт цієї системи і складає інструкцію саме під неї — з обовʼязковим стандартом вище.</span>
           <span className="mono">Встав у Claude Code в репозиторії {s.repo ?? "проєкту"}. Готово, коли проєкт надішле першу подію (кнопка «Тестова подія» в його адмінці) — тут стане ✓.</span>
         </div>
       </div>
