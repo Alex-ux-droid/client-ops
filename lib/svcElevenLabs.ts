@@ -47,7 +47,10 @@ export async function elevenLabs(force = false): Promise<ElData> {
   try {
     const s = await get("/v1/user/subscription");
     out.raw.subscription = s.text.slice(0, 1500);
-    if (!s.ok) throw new Error(`ElevenLabs ${s.status}: ${s.text.slice(0, 160)}`);
+    if (!s.ok) {
+      const perm = s.text.match(/missing the permission (\w+)/)?.[1];
+      throw new Error(perm ? `Ключу ElevenLabs бракує права «${perm === "user_read" ? "User → Read" : perm}». Кабінет ElevenLabs → Developers → API Keys → ключ Client Ops → Edit → увімкни ${perm === "user_read" ? "User: Read (і Usage/Workspace: Read, якщо є)" : perm} → Save. Потім тут «Оновити».` : `ElevenLabs ${s.status}: ${s.text.slice(0, 160)}`);
+    }
     const j = s.json as Record<string, unknown>;
     out.sub = {
       tier: String(j.tier ?? ""), used: Number(j.character_count ?? 0), limit: Number(j.character_limit ?? 0),
