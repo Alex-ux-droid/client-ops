@@ -8,6 +8,7 @@ import { listProducts, PRODUCT_KINDS, PRODUCT_STATUS, productClients, openReques
 import { listClients } from "@/lib/repo/clients";
 import SubmitButton from "@/components/SubmitButton";
 import { saveProductAction } from "./actions";
+import { stepsCached } from "@/lib/connectStatus";
 import { ProductImport, ProductPrompt } from "./ProductClient";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,7 @@ export default async function ProductsPage() {
           <span className="app-foot">
             <span className={`tag st-s-${p.status}`}>{PRODUCT_STATUS[p.status] ?? p.status}</span>
             {rq > 0 && <span className="tag warn">правок {rq}</span>}
+            {p.kind !== "kit" && (() => { const n = stepsCached(p); return <span className={`tag${n === 4 ? " ok" : ""}`} title="Підключення до Client Ops: репозиторій, секрет, дані йдуть, автолагодження">{n === 4 ? "підключено" : `підключено ${n}/4`}</span>; })()}
             <span className="grow" />
             {ms.slice(0, 4).map((m) => <BrandDot key={m} text={m} size={14} />)}
           </span>
@@ -74,6 +76,7 @@ export default async function ProductsPage() {
                 <select name="kind" defaultValue="app">{Object.entries(PRODUCT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                 <select name="status" defaultValue="building">{Object.entries(PRODUCT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                 <input name="summary" placeholder="Що це і для кого" className="wide" />
+                <input name="repo_url" placeholder="Репозиторій GitHub (https://github.com/…)" className="wide" inputMode="url" autoCapitalize="off" />
                 <div><SubmitButton className="small">Створити</SubmitButton></div>
               </form>
             </details>

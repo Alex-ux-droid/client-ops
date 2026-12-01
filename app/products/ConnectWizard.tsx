@@ -1,16 +1,15 @@
-import Link from "next/link";
-import Pop from "@/components/Pop";
 import SubmitButton from "@/components/SubmitButton";
 import { CopyText } from "@/app/startups/[id]/CopyText";
-import { CopyBig } from "../products/ProductClient";
-import { connectCheckAction, connectProjectAction, productSecretAction } from "../products/actions";
-import { projectSteps, WORKFLOW_PATH } from "@/lib/connectStatus";
+import { CopyBig } from "./ProductClient";
+import { connectCheckAction, connectProjectAction, productSecretAction } from "./actions";
+import { WORKFLOW_PATH, type Steps } from "@/lib/connectStatus";
 import { githubToken, listRepos } from "@/lib/github";
 import { kitText } from "@/lib/products";
 import { getSetting } from "@/lib/repo/settings";
 import type { Product } from "@/lib/repo/products";
 
-// Мої проєкти: список з кроками підключення (репозиторій → секрет → дані йдуть → автолагодження) і майстер на кожен
+// Майстер підключення проєкту до Client Ops (Проєкти → проєкт → «Звʼязок»): репозиторій → секрет → інструкція → автолагодження.
+// Стан кожного кроку рахується з даних (lib/connectStatus.ts).
 type RepoOpt = { repo: string; about: string | null };
 const g = globalThis as unknown as { __repos?: { at: number; list: RepoOpt[] } };
 async function repoOptions(): Promise<RepoOpt[]> {
@@ -18,51 +17,15 @@ async function repoOptions(): Promise<RepoOpt[]> {
   if (g.__repos && Date.now() - g.__repos.at < 10 * 60_000) return g.__repos.list;
   try { const list = (await listRepos()).map((r) => ({ repo: r.repo, about: r.about })); g.__repos = { at: Date.now(), list }; return list; } catch { return g.__repos?.list ?? []; }
 }
-
-const STEP = ["Репозиторій", "Секрет", "Дані йдуть", "Автолагодження"];
-
-export default async function Projects({ products, kit, host, open }: { products: Product[]; kit: Product | undefined; host: string; open?: number }) {
-  const list = products.filter((p) => p.kind !== "kit");
-  const rows = await Promise.all(list.map(async (p) => ({ p, s: await projectSteps(p) })));
+export function RepoInput({ value, name = "repo" }: { value?: string; name?: string }) {
+  return <input name={name} list="my-repos" defaultValue={value} placeholder="Репозиторій GitHub: owner/назва або посилання" autoCapitalize="off" />;
+}
+export async function RepoList() {
   const repos = await repoOptions();
-  const full = rows.filter((r) => r.s.done === 4).length;
-  return (
-    <section className="card stack" id="projects" style={{ gap: "0.75rem" }}>
-      <div className="inline" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-        <b className="grow">Мої проєкти · підключено повністю {full} з {rows.length}</b>
-        <Pop className="pop-trigger pop-inline" title="Новий проєкт" trigger={<span className="btn small">+ Проєкт</span>}>
-          <form action={connectProjectAction} className="stack" style={{ gap: "0.5rem" }}>
-            <input name="name" placeholder="Назва: Oselya CRM, сайт ProVector…" required />
-            <RepoInput repos={repos} />
-            <div><SubmitButton className="small">Додати і підключити</SubmitButton></div>
-          </form>
-        </Pop>
-      </div>
-      <datalist id="my-repos">{repos.map((r) => <option key={r.repo} value={r.repo}>{r.about ?? ""}</option>)}</datalist>
-      <div className="cn-list">
-        {rows.map(({ p, s }) => (
-          <div key={p.id} className="cn-row">
-            <Link href={`/products/${p.id}?v=connect`} className="cn-name">{p.name}</Link>
-            <div className="cn-steps">
-              {[!!s.repo, s.secret, s.events, s.autofix === true].map((ok, i) => <span key={i} className={`cn-step${ok ? " ok" : ""}`} title={STEP[i]}>{ok ? "✓" : "○"} {STEP[i]}</span>)}
-            </div>
-            <Pop className="pop-trigger pop-inline" wide title={`Підключити: ${p.name}`} trigger={<span className={`btn small${s.done === 4 ? " ghost" : ""}`}>{s.done === 4 ? "Деталі" : "Підключити"}</span>}>
-              <Wizard p={p} s={s} kit={kit} host={host} />
-            </Pop>
-          </div>
-        ))}
-        {!rows.length && <p className="mono">Проєктів ще нема — «+ Проєкт».</p>}
-      </div>
-      {open ? <p className="mono">Проєкт додано — натисни «Підключити» навпроти нього.</p> : null}
-    </section>
-  );
+  return <datalist id="my-repos">{repos.map((r) => <option key={r.repo} value={r.repo}>{r.about ?? ""}</option>)}</datalist>;
 }
 
-function RepoInput({ repos, value }: { repos: RepoOpt[]; value?: string }) {
-  return <input name="repo" list="my-repos" defaultValue={value} placeholder={repos.length ? "Репозиторій: почни вводити назву" : "Репозиторій: owner/назва або посилання GitHub"} autoCapitalize="off" />;
-}
-
-async function Wizard({ p, s, kit, host }: { p: Product; s: Awaited<ReturnType<typeof projectSteps>>; kit: Product | undefined; host: string }) {
+export default async function ConnectWizard({ p, s, kit, host }: { p: Product; s: Steps; kit: Product | undefined; host: string }) {
   const once = getSetting(`app.secret_once.${p.id}`) || "";
   const url = `${host}/api/app/${p.id}`;
   const guide = kit ? kitText(kit, host).replaceAll("<PRODUCT_ID>", String(p.id)) : "";
@@ -70,11 +33,12 @@ async function Wizard({ p, s, kit, host }: { p: Product; s: Awaited<ReturnType<t
   const Mark = ({ ok }: { ok: boolean | null }) => <span className={`cn-mark${ok ? " ok" : ""}`}>{ok ? "✓" : "○"}</span>;
   return (
     <div className="stack cn-wiz" style={{ gap: "1rem" }}>
+      <RepoList />
       <div className="cn-w">
         <Mark ok={!!s.repo} />
         <div className="stack" style={{ gap: "0.375rem" }}>
           <b>1. Репозиторій на GitHub</b>
-          <form action={connectProjectAction} className="inline" style={{ flexWrap: "wrap" }}>{hid}<RepoInput repos={[]} value={s.repo ?? ""} /><SubmitButton className="small ghost">Зберегти</SubmitButton></form>
+          <form action={connectProjectAction} className="inline" style={{ flexWrap: "wrap" }}>{hid}<RepoInput value={s.repo ?? ""} /><SubmitButton className="small ghost">Зберегти</SubmitButton></form>
           <span className="mono">Звідси Claude лагодитиме помилки. Нема на GitHub — спершу залий туди проєкт.</span>
         </div>
       </div>
