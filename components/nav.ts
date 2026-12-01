@@ -13,6 +13,7 @@ export const SECTIONS: { title: string; collapsed?: boolean; items: { href: stri
       { href: "/money", label: "Гроші", ico: "wallet", count: "debts", bad: true },
       { href: "/ads", label: "Реклама", ico: "megaphone" },
       { href: "/products", label: "Проєкти", ico: "box" },
+      { href: "/services", label: "Сервіси", ico: "zap" },
     ],
   },
   {

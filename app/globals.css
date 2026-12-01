@@ -3125,3 +3125,28 @@ a.biz-row:hover { background: var(--bg-hover); }
 .cn-mark.ok { background: var(--ok); border-color: var(--ok); color: var(--bg-raise); }
 .cn-wiz input { min-width: 0; flex: 1; }
 @media (max-width: 700px) { .cn-row { grid-template-columns: 1fr auto; } .cn-steps { grid-column: 1 / -1; grid-row: 2; } }
+/* Сервіси (/services): ресурси, хто скільки, на що, що врізати */
+.sv-block { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.875rem; border-top: 1px solid var(--line); }
+.sv-bar { height: 0.625rem; border-radius: 999px; background: rgba(17, 24, 39, 0.06); overflow: hidden; }
+.sv-bar i { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+.sv-bar i.warn { background: var(--warn); } .sv-bar i.bad { background: var(--bad); }
+.sv-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem 1rem; }
+.sv-nums span { display: flex; flex-direction: column; min-width: 0; }
+.sv-nums small { font-size: 0.8125rem; color: var(--muted); }
+.sv-nums b { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sv-nums b.bad { color: var(--bad); }
+.sv-row { display: grid; grid-template-columns: minmax(10rem, 1.4fr) minmax(4rem, 1fr) auto auto; gap: 0.75rem; align-items: center; }
+.sv-row.sm { grid-template-columns: 1fr auto; padding-left: 0.75rem; }
+.sv-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-lbl small { color: var(--muted); }
+.sv-share { height: 0.5rem; border-radius: 999px; background: rgba(17, 24, 39, 0.06); overflow: hidden; }
+.sv-share i { display: block; height: 100%; background: var(--accent); }
+.sv-val { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 0.9375rem; }
+.sv-map { display: flex; gap: 0.375rem; }
+.sv-map select { min-width: 0; width: 10rem; }
+.sv-tip { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.625rem 0.75rem; border-radius: var(--radius-sm); background: var(--warn-soft); }
+.sv-tip .ok { color: var(--ok); font-weight: 500; }
+.sv-days { display: flex; align-items: flex-end; gap: 2px; height: 5rem; }
+.sv-days i { flex: 1; min-height: 2px; background: var(--accent); opacity: 0.55; border-radius: 3px 3px 0 0; }
+@media (max-width: 700px) { .sv-row { grid-template-columns: 1fr auto; } .sv-share { display: none; } .sv-map { grid-column: 1 / -1; } }
+.sv-row.sm .sv-lbl { white-space: normal; }
