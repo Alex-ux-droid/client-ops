@@ -648,10 +648,10 @@ export async function svcMapAction(fd: FormData) {
   await requireUser();
   const { mapKey } = await import("@/lib/svcElevenLabs");
   (await import("@/lib/repo/settings")).setSetting(mapKey(str(fd, "label")), str(fd, "target"));
-  revalidatePath("/services");
+  revalidatePath("/services"); revalidatePath("/services/elevenlabs");
 }
 export async function svcRefreshAction() {
   await requireUser();
   await (await import("@/lib/svcElevenLabs")).elevenLabs(true);
-  revalidatePath("/services");
+  revalidatePath("/services"); revalidatePath("/services/elevenlabs");
 }
