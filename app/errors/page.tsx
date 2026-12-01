@@ -16,6 +16,7 @@ import AutoRefresh from "@/components/AutoRefresh";
 import Markdown from "@/components/Markdown";
 import { explainErrorsAction, incidentReadAction, incidentToClaudeAction, lessonAction } from "../products/actions";
 import { CopyBig, ProductPrompt } from "../products/ProductClient";
+import Projects from "./Projects";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ const STAGE: Record<Stage, { label: string; tone: string }> = {
 };
 const stageOf = (i: Incident): Stage => (i.status === "fixed" ? "fixed" : i.status === "working" && i.issue_url ? "claude" : forClaude(i) ? "new" : plainError(i.summary)?.who === "you" ? "you" : "self");
 
-export default async function ErrorsPage() {
+export default async function ErrorsPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   await requireUser();
   backfillIncidents();
   const h = await headers();
@@ -68,6 +69,8 @@ export default async function ErrorsPage() {
           {` · автолагодження ${autoFix && gh ? "увімкнено" : !autoFix ? "вимкнено (Налаштування → Можливості)" : "чекає GitHub-токен з правом Issues: write (Налаштування → Конектори)"}`}
         </p>
       </header>
+
+      <Projects products={products} kit={kit} host={host} open={Number((await searchParams).p) || undefined} />
 
       {shown.length > 0 && (
         <div className="err-grid">

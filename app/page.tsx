@@ -69,15 +69,10 @@ export default function Home() {
   const since30 = new Date(Date.now() - 30 * 86400_000).toISOString();
   const crm = listCrmLinks().reduce((acc, l) => { const st = crmStats(l.client_id, since30); return { sales: acc.sales + st.sales, revenue: acc.revenue + st.revenue, cur: acc.cur || st.currency }; }, { sales: 0, revenue: 0, cur: "" });
 
-  // «Зараз важливо» — топ-3 з того, що горить: поломки продуктів → борги → червоні тривоги клієнтів → прострочене → Підтверди
+  // «Зараз важливо» — топ-3: помилки програм → червоні тривоги клієнтів → прострочене → Підтверди. Борги сюди не йдуть (1.12 Саша: «роздратовують»), вони в таблиці бізнесів і «Мої гроші»
   const now3: { t: string; href: string; bad?: boolean; why: string }[] = [
     ...(broken.some((b) => b.n > 0) ? [{ t: `Помилки: ${broken.filter((b) => b.n > 0).map((b) => `${b.name} ${b.n}`).join(", ")}`, href: "/errors", bad: true, why: "Відкриті проблеми в наших програмах — сторінка «Помилки»" }] : []),
-    // борг — один пункт на клієнта (сума), а «борг по оплаті» з тривог цього ж клієнта не дублюємо
-    ...[...new Map(debts.map((d) => [d.client_id, d])).values()].slice(0, 2).map((d) => {
-      const sum = debts.filter((x) => x.client_id === d.client_id).reduce((a, x) => a + x.amount, 0);
-      return { t: `${d.client_name}: борг ${money(sum)} · ${d.days} дн.`, href: `/clients/${d.client_id}?tab=money`, bad: true, why: "Прострочені оплати" };
-    }),
-    ...attention.flatMap((x) => x.flags.filter((f) => f.level === "bad" && !(f.kind === "money" && debts.some((d) => d.client_id === x.c.id))).slice(0, 1).map((f) => ({ t: `${x.c.name}: ${f.text}`, href: `/clients/${x.c.id}`, bad: true, why: f.reason ?? f.text }))),
+    ...attention.flatMap((x) => x.flags.filter((f) => f.level === "bad" && f.kind !== "money").slice(0, 1).map((f) => ({ t: `${x.c.name}: ${f.text}`, href: `/clients/${x.c.id}`, bad: true, why: f.reason ?? f.text }))),
     ...(t.overdue ? [{ t: `${pl(t.overdue, ["задача", "задачі", "задач"])} прострочено`, href: "/tasks?view=overdue", why: "Прострочені задачі" }] : []),
     ...(confirms.length ? [{ t: `Підтверди: ${confirms.length}`, href: "#confirm", why: "Джері знайшов у переписці — ✓ або ✕" }] : []),
   ].slice(0, 3);
