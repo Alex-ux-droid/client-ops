@@ -2,7 +2,8 @@ import SubmitButton from "@/components/SubmitButton";
 import { CopyText } from "@/app/startups/[id]/CopyText";
 import { CopyBig } from "./ProductClient";
 import { connectCheckAction, connectGuideAction, connectProjectAction, productSecretAction } from "./actions";
-import { guideAt, guideOf, standard } from "@/lib/connectGuide";
+import { guideAt, guideBuilding, guideOf, standard } from "@/lib/connectGuide";
+import AutoRefresh from "@/components/AutoRefresh";
 import { WORKFLOW_PATH, type Steps } from "@/lib/connectStatus";
 import { githubToken, listRepos } from "@/lib/github";
 import { kitText } from "@/lib/products";
@@ -79,6 +80,8 @@ export default async function ConnectWizard({ p, s, kit, host }: { p: Product; s
               <form action={connectGuideAction}>{hid}<SubmitButton className="ghost small" pendingText="Складаю… (до 2 хв)">Перескласти</SubmitButton></form>
               <span className="mono">складено {guideAt(p.id).slice(0, 10).split("-").reverse().join(".")}</span>
             </div>
+          ) : guideBuilding(p) ? (
+            <div className="inline" style={{ flexWrap: "wrap" }}><AutoRefresh every={10_000} /><span className="tag accent">Складаю інструкцію під цю систему… (1–2 хв, оновиться сама)</span></div>
           ) : (
             <div className="inline" style={{ flexWrap: "wrap" }}>
               <form action={connectGuideAction}>{hid}<SubmitButton className="small" pendingText="Складаю… (до 2 хв)">Скласти інструкцію під цю систему</SubmitButton></form>
