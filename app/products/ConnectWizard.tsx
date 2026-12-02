@@ -49,6 +49,7 @@ export default async function ConnectWizard({ p, s, kit, host }: { p: Product; s
           <b>1. Репозиторій на GitHub</b>
           <form action={connectProjectAction} className="inline" style={{ flexWrap: "wrap" }}>{hid}<RepoInput value={s.repo ?? ""} /><SubmitButton className="small ghost">Зберегти</SubmitButton></form>
           <span className="mono">Звідси Claude лагодитиме помилки. Нема на GitHub — спершу залий туди проєкт.</span>
+          {!githubToken() && <span className="mono warn-text">Список твоїх репо не підтягується: не підключено GitHub-токен (Налаштування → Конектори → GitHub). Поки впиши вручну: owner/назва.</span>}
         </div>
       </div>
       <div className="cn-w">
