@@ -420,6 +420,8 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
   const at = !Number.isNaN(Date.parse(s(b.occurred_at))) ? new Date(s(b.occurred_at)).toISOString() : new Date().toISOString();
   if (!addProductEvent({ event_id: eventId, product_id: productId, event, summary, data_json: JSON.stringify(data).slice(0, 8000), occurred_at: at })) return { status: 200, body: { ok: true, duplicate: true } };
   // Релізи в хронологію НЕ пишемо (кожен деплой = шум); вони видно в «Звʼязок → Події». Хронологія — з витяжок і оновлень.
+  // Реліз → Саші в Telegram простими словами (тумблер auto.release_notes)
+  if (event === "app.release" && autoOn("release_notes")) void import("./releaseNote").then((m) => m.sendReleaseNote(p.name, s(b.client), summary, data)).catch((e) => logError("release-note", e));
   // Самоаудит програми: знахідки (незручності, повільні місця, часті помилки) → ідеї продукту, без дублів
   if (event === "app.insight" && Array.isArray(data.items)) {
     const have = new Set(listPItems(productId, "idea").map((x) => x.title.toLowerCase()));
