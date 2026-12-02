@@ -40,7 +40,7 @@ const CONNECT_USAGE = `## 4г. Звіт витрат сервісів (Серв�
   { "service": "openai", "feature": "Розбір дзвінка", "units": 38, "unit": "req" },
   { "service": "anthropic", "feature": "Чернетка відповіді в чаті", "units": 120000, "unit": "tokens" } ] }
 \`\`\`
-- feature — простими словами, як побачить власник. unit: sec / chars / tokens / req. credits — якщо сервіс рахує кредити і програма їх знає (ElevenLabs Scribe, TTS).
+- feature — простими словами, як побачить власник. unit: sec / chars / tokens / req. units (можна qty) — скільки. Необовʼязково: credits (кредити сервісу, ElevenLabs), cost_usd (гроші в $, якщо програма рахує), calls (викликів).
 - Повторна відправка за той самий day замінює попередню (можна слати ще раз, якщо перерахував).
 - Якщо програма й так веде облік витрат (таблиця ai_usage тощо) — бери звідти, не рахуй удруге.`;
 function lessonsMd(): string {
@@ -423,7 +423,7 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
   // Щоденний звіт витрат сервісів від проєкту: app.usage з data.services = [{service, feature, units, unit, credits?, day?}]
   if (event === "app.usage" && Array.isArray(data.services)) {
     const { replaceProjectUsage } = await import("./repo/serviceUsage");
-    const rows = (data.services as Record<string, unknown>[]).slice(0, 50).map((r) => ({ service: s(r.service).toLowerCase().replace(/\s+/g, "").slice(0, 30), feature: s(r.feature).slice(0, 80) || "інше", units: Number(r.units) || 0, unit: s(r.unit).slice(0, 10), credits: r.credits == null ? null : Number(r.credits) || 0 })).filter((r) => r.service);
+    const rows = (data.services as Record<string, unknown>[]).slice(0, 50).map((r) => ({ service: s(r.service).toLowerCase().replace(/\s+/g, "").slice(0, 30), feature: s(r.feature).slice(0, 80) || "інше", units: Number(r.units ?? r.qty) || 0, unit: s(r.unit).slice(0, 10), credits: r.credits == null ? null : Number(r.credits) || 0, cost_usd: r.cost_usd == null ? null : Number(r.cost_usd) || 0, calls: r.calls == null ? null : Number(r.calls) || 0 })).filter((r) => r.service);
     const day = /^\d{4}-\d{2}-\d{2}$/.test(s(data.day)) ? s(data.day) : at.slice(0, 10);
     if (rows.length) replaceProjectUsage(productId, day, rows);
   }

@@ -66,14 +66,16 @@ export async function buildGuide(productId: number, host: string): Promise<{ ok:
 - ОБОВʼЯЗКОВИЙ СТАНДАРТ (виконати всі пункти):\n${std}
 - залиш дослівно технічний контракт з загальної інструкції (адреса, PRODUCT_ID=${p.id}, заголовки, підпис, формат подій, розділи 4б, 4г, 4д і блок витяжки наприкінці);
 - наприкінці — чек-лист «готово, коли…» по пунктах стандарту.
-Українською, коротко, без води. Поверни ТІЛЬКИ текст інструкції (markdown).`;
+Українською, коротко, без води (до ~2500 слів; технічний контракт — дослівно, решту стискай). Поверни ТІЛЬКИ текст інструкції (markdown).`;
   try {
     const r = await ai("інструкція підключення", { apiKey: key, timeout: 180_000, maxRetries: 1 }).messages.create({
-      model: agentConfig().model, max_tokens: 8000, system,
+      model: agentConfig().model, max_tokens: 16000, system,
       messages: [{ role: "user", content: `ПАСПОРТ СИСТЕМИ:\n${passport}\n\nЗАГАЛЬНА ІНСТРУКЦІЯ CLIENT OPS CONNECT:\n${base}` }],
     });
     const text = r.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("").trim();
     if (!text) return { ok: false, error: "Порожня відповідь" };
+    // Обрізана відповідь (ліміт довжини) — не зберігаємо пів інструкції (ProVector System 2.12 отримав текст, що обривався на 4г)
+    if (r.stop_reason === "max_tokens") return { ok: false, error: "Інструкція вийшла задовга і обрізалась — натисни «Перескласти» ще раз" };
     setSetting(`connect.guide.${p.id}`, text);
     setSetting(`connect.guide_at.${p.id}`, new Date().toISOString());
     return { ok: true };
