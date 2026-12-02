@@ -113,7 +113,7 @@ export default async function ElevenLabsPage() {
               {rows.map((r) => (
                 <div key={r.feature + r.unit} className="sv-row sm">
                   <span className="sv-lbl">{r.feature}</span>
-                  <span className="sv-val">{units(r.units, r.unit)}{r.credits ? ` · ≈${n(r.credits)} кредитів` : ""}</span>
+                  <span className="sv-val">{units(r.units, r.unit)}{r.credits ? ` · ≈${n(r.credits)} кредитів` : ""}{r.cost_usd ? ` · $${r.cost_usd.toFixed(2)}` : ""}</span>
                 </div>
               ))}
             </div>
