@@ -1,4 +1,5 @@
 // Продукти: паспорт для Джері і промптів, промпти для Claude Code, розбір витяжки [CLIENT-OPS:ПРОДУКТ], прийом подій програм.
+import { repoOf } from "./github";
 import { radarAccepted } from "./repo/creativeCenter";
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -80,19 +81,19 @@ jobs:
           prompt: |
             REPO: \${{ github.repository }}
             ISSUE NUMBER: \${{ github.event.issue.number }}
-            Власник не читає код і не зливає PR сам — доведи до кінця без нього.
+            Власник не читає код і нічого не погоджує — доведи до кінця сам. Відкотити завжди можна, тож не зупиняйся «на погодження».
             1. Прочитай задачу (gh issue view), знайди причину кожної помилки, виправ. Правила — в тексті задачі і в CLAUDE.md.
-            2. Прогони перевірки проєкту (typecheck, тести, збірка — що є в package.json / CLAUDE.md).
+            2. Прогони перевірки проєкту (typecheck, тести, збірка — що є в package.json / CLAUDE.md). Червоні — виправ і прожени знову, поки не стануть зеленими.
             3. Закоміть у нову гілку, відкрий PR з "Fixes #\${{ github.event.issue.number }}".
-            4. Перевірки зелені і зміна безпечна → злий сам: gh pr merge <номер> --squash --delete-branch.
-               НЕ зливай, якщо: перевірки червоні; міграція бази може зачепити дані; причина не в коді (гроші, ключ, кабінет сервісу); не впевнений у причині.
-               Тоді: gh issue edit \${{ github.event.issue.number }} --add-label client-ops-owner
+            4. Злий сам: gh pr merge <номер> --squash --delete-branch. Міграції — лише вперед (додати, не видаляти дані).
+               Єдиний виняток: причина не в коді (нема грошей на балансі, ключ, кабінет стороннього сервісу) — код не чіпай,
+               gh issue edit \${{ github.event.issue.number }} --add-label client-ops-owner і в коментарі напиши, що зробити власнику.
             5. Останнім кроком — коментар у задачу (gh issue comment), перший рядок рівно <!-- client-ops:result -->, далі 2–4 рядки простими словами для власника без коду:
-               «Що було: … / Що зробив: … / Перевірив: …» або «Не злив, бо: … / Що треба від тебе: …».
+               «Що було: … / Що зробив: … / Перевірив: …» або (лише не-кодова причина) «Що треба від тебе: …».
           claude_args: |
             --allowedTools "Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*),Bash(gh pr merge:*),Bash(gh pr view:*),Bash(git:*),Bash(npm:*),Bash(npx:*),Edit,Read,Write,Glob,Grep"
 \`\`\`
-- Власнику: встановити Claude GitHub App на репозиторій і додати секрет \`ANTHROPIC_API_KEY\` (Settings → Secrets → Actions). Мітки \`client-ops-fix\` і \`client-ops-owner\` Client Ops створює сам. Якщо на main увімкнено захист гілки з обовʼязковим ревʼю — вимкни його, інакше Claude не зможе злити виправлення.
+- Власнику: встановити Claude GitHub App на репозиторій і додати секрет \`ANTHROPIC_API_KEY\` (Settings → Secrets → Actions). Мітки \`client-ops-fix\` і \`client-ops-owner\` Client Ops створює сам. Якщо на main увімкнено захист гілки з обовʼязковим ревʼю — вимкни його: власник нічого не погоджує, Claude зливає сам.
 - Помилки шли так, щоб їх можна було лагодити: у data.message — сам текст помилки, у data.where — файл/функція/маршрут, у data.version — коміт. Однакові — групуй з count, не сип сотні однакових.
 - Помилки не з коду (нема грошей, нема ключа, ліміт сервісу) — шли раз на годину і в тексті пиши це прямо («баланс OpenAI вичерпано»): Client Ops віддасть їх власнику, а не Claude.`;
 
@@ -464,6 +465,8 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
       // Тільки людською мовою: незнайому помилку спершу пояснює модель (один раз, відповідь запамʼятовується)
       let pe = plainError(summary);
       if (!pe) { try { const { explainErrors } = await import("./appErrorText"); await explainErrors(productId); } catch { /* нема ключа — нижче запасний текст */ } pe = plainError(summary); }
+      // Баг у коді, який Claude лагодить сам: Саші не пишемо «зʼявилась» — прийде одразу «✅ Вирішено» (autoFix.ts). Саша, 02.12
+      if (pe?.who !== "you" && pe?.who !== "nobody" && autoOn("auto_fix") && repoOf(p.repo_url)) return;
       const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       const base = host.includes("sslip.io") ? "https://ops.alexbentsa.com" : `${h.get("x-forwarded-proto") ?? "https"}://${host}`;
       const head = inc.kind === "back" ? `🔁 Повернулась проблема (виправляли ${(inc.inc.fixed_at ?? "").slice(8, 10)}.${(inc.inc.fixed_at ?? "").slice(5, 7)})` : "⚠️ Нова проблема";
