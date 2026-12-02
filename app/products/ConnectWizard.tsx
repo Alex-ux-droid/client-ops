@@ -102,7 +102,7 @@ export default async function ConnectWizard({ p, s, kit, host }: { p: Product; s
           <span className="mono">
             {s.autofix === true ? `Файл ${WORKFLOW_PATH} є в репозиторії ✓` : s.autofix === false ? `Файлу ${WORKFLOW_PATH} ще нема — його додасть Claude з інструкції (крок 3).` : !s.repo ? "Спершу крок 1." : "Не вдалось перевірити: потрібен GitHub-токен (Налаштування → Конектори)."}
           </span>
-          <span className="mono">Один раз у репозиторії: встановити Claude GitHub App, додати секрет ANTHROPIC_API_KEY (Settings → Secrets → Actions), створити мітку client-ops-fix.</span>
+          <span className="mono">Один раз у репозиторії: встановити Claude GitHub App, додати секрет ANTHROPIC_API_KEY (Settings → Secrets → Actions). Мітку client-ops-fix Client Ops створює сам, коли вибираєш репо.</span>
           {s.repo && <form action={connectCheckAction}>{hid}<SubmitButton className="ghost small" pendingText="Перевіряю…">Перевірити</SubmitButton></form>}
         </div>
       </div>

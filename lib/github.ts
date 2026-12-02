@@ -101,6 +101,11 @@ async function ghSend<T>(method: string, path: string, body: unknown): Promise<T
   if (!r.ok) throw new Error(`GitHub ${r.status}: ${(await r.text()).slice(0, 160)}`);
   return (await r.json()) as T;
 }
+// Мітка для автолагодження: створити, якщо нема (422 = вже є — ок). Право Issues: write.
+export async function ensureLabel(repo: string, name: string): Promise<void> {
+  try { await ghSend("POST", `/repos/${repo}/labels`, { name, color: "d97757", description: "Client Ops: Claude лагодить помилку" }); }
+  catch (e) { if (!/422/.test((e as Error).message)) throw e; }
+}
 export async function createIssue(repo: string, title: string, body: string, labels: string[]): Promise<{ url: string; number: number }> {
   const r = await ghSend<{ html_url: string; number: number }>("POST", `/repos/${repo}/issues`, { title, body, labels });
   return { url: r.html_url, number: r.number };
