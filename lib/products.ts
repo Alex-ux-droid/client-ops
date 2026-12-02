@@ -49,6 +49,8 @@ function lessonsMd(): string {
 ${ls.length ? ls.map((l, i) => `${i + 1}. **${l.title}**${l.problem ? ` — було: ${l.problem}` : ""}${l.fix ? ` Як треба: ${l.fix}` : ""}`).join("\n") : "Поки нема."}
 - Спіткнувся під час підключення (незрозумілий крок, помилка підпису, чогось бракує в цій інструкції) — після виправлення надішли подію \`app.lesson\` з data { title: "коротко, що за урок", problem: "що пішло не так", fix: "як правильно" }. Client Ops допише її сюди, і наступний проєкт не наступить на те саме.`;
 }
+// Маркер у файлі workflow: без нього файл старий (Claude не зливає сам)
+export const FIX_WORKFLOW_MARK = "gh pr merge";
 const CONNECT_AUTOFIX = `## 4б. Автолагодження помилок (Claude сам)
 Client Ops на нову помилку цієї програми створює задачу (issue) з міткою \`client-ops-fix\` у її репозиторії на GitHub. Щоб Claude її підхоплював і лагодив:
 - Додай файл \`.github/workflows/client-ops-fix.yml\`:
@@ -78,14 +80,24 @@ jobs:
           prompt: |
             REPO: \${{ github.repository }}
             ISSUE NUMBER: \${{ github.event.issue.number }}
-            Прочитай задачу (gh issue view), знайди причину кожної помилки, виправ, прогони перевірки проєкту,
-            закоміть у нову гілку і відкрий PR з "Fixes #\${{ github.event.issue.number }}". Правила — в тексті задачі і в CLAUDE.md.
+            Власник не читає код і не зливає PR сам — доведи до кінця без нього.
+            1. Прочитай задачу (gh issue view), знайди причину кожної помилки, виправ. Правила — в тексті задачі і в CLAUDE.md.
+            2. Прогони перевірки проєкту (typecheck, тести, збірка — що є в package.json / CLAUDE.md).
+            3. Закоміть у нову гілку, відкрий PR з "Fixes #\${{ github.event.issue.number }}".
+            4. Перевірки зелені і зміна безпечна → злий сам: gh pr merge <номер> --squash --delete-branch.
+               НЕ зливай, якщо: перевірки червоні; міграція бази може зачепити дані; причина не в коді (гроші, ключ, кабінет сервісу); не впевнений у причині.
+               Тоді: gh issue edit \${{ github.event.issue.number }} --add-label client-ops-owner
+            5. Останнім кроком — коментар у задачу (gh issue comment), перший рядок рівно <!-- client-ops:result -->, далі 2–4 рядки простими словами для власника без коду:
+               «Що було: … / Що зробив: … / Перевірив: …» або «Не злив, бо: … / Що треба від тебе: …».
           claude_args: |
-            --allowedTools "Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(git:*),Bash(npm:*),Edit,Read,Write,Glob,Grep"
+            --allowedTools "Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*),Bash(gh pr merge:*),Bash(gh pr view:*),Bash(git:*),Bash(npm:*),Bash(npx:*),Edit,Read,Write,Glob,Grep"
 \`\`\`
-- Власнику: встановити Claude GitHub App на репозиторій і додати секрет \`ANTHROPIC_API_KEY\` (Settings → Secrets → Actions). Мітку \`client-ops-fix\` створити в репозиторії.
+- Власнику: встановити Claude GitHub App на репозиторій і додати секрет \`ANTHROPIC_API_KEY\` (Settings → Secrets → Actions). Мітки \`client-ops-fix\` і \`client-ops-owner\` Client Ops створює сам. Якщо на main увімкнено захист гілки з обовʼязковим ревʼю — вимкни його, інакше Claude не зможе злити виправлення.
 - Помилки шли так, щоб їх можна було лагодити: у data.message — сам текст помилки, у data.where — файл/функція/маршрут, у data.version — коміт. Однакові — групуй з count, не сип сотні однакових.
 - Помилки не з коду (нема грошей, нема ключа, ліміт сервісу) — шли раз на годину і в тексті пиши це прямо («баланс OpenAI вичерпано»): Client Ops віддасть їх власнику, а не Claude.`;
+
+// Сам файл workflow (для кнопки «Оновити файл» у майстрі)
+export const FIX_WORKFLOW_YAML = CONNECT_AUTOFIX.split("```yaml\n")[1].split("```")[0];
 
 export const EXTRACT_TEMPLATE = `${PRODUCT_MARK}
 Продукт: назва програми

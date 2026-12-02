@@ -117,6 +117,20 @@ export async function issueState(htmlUrl: string): Promise<string | null> {
   return (await gh<{ state: string }>(`/repos/${m[1]}/issues/${m[2]}`)).state;
 }
 
+// Підсумок задачі автолагодження: стан, мітка «потрібен власник», текст результату (коментар з маркером client-ops:result)
+export async function issueResult(htmlUrl: string): Promise<{ state: string; owner: boolean; note: string } | null> {
+  const m = htmlUrl.match(/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)/);
+  if (!m) return null;
+  const i = await gh<{ state: string; labels: { name: string }[]; comments: number }>(`/repos/${m[1]}/issues/${m[2]}`);
+  let note = "";
+  if (i.comments) {
+    const cs = await gh<{ body: string | null }[]>(`/repos/${m[1]}/issues/${m[2]}/comments?per_page=100`);
+    const hit = [...cs].reverse().find((c) => (c.body ?? "").includes("client-ops:result"));
+    note = (hit?.body ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/[*_`#>]/g, "").replace(/\n{2,}/g, "\n").trim().slice(0, 700);
+  }
+  return { state: i.state, owner: i.labels.some((l) => l.name === "client-ops-owner"), note };
+}
+
 // Чи є файл у репозиторії (для майстра підключення: workflow автолагодження)
 export async function fileExists(repo: string, path: string): Promise<boolean> {
   try { await gh(`/repos/${repo}/contents/${path}`); return true; }

@@ -28,7 +28,7 @@ function ago(utc: string | null): string {
   return h < 1 ? `${Math.max(1, Math.round(h * 60))} хв тому` : h < 48 ? `${Math.round(h)} год тому` : `${Math.round(h / 24)} дн. тому`;
 }
 type Stage = "you" | "new" | "claude" | "self" | "fixed";
-const stageOf = (i: Incident): Stage => (i.status === "fixed" ? "fixed" : i.status === "working" && i.issue_url ? "claude" : forClaude(i) ? "new" : plainError(i.summary)?.who === "you" ? "you" : "self");
+const stageOf = (i: Incident): Stage => (i.status === "fixed" ? "fixed" : i.needs_owner ? "you" : i.status === "working" && i.issue_url ? "claude" : forClaude(i) ? "new" : plainError(i.summary)?.who === "you" ? "you" : "self");
 type Group = { key: string; stage: Stage; plain: Plain | null; title: string; items: Incident[]; day: number; last: string; projects: string[] };
 
 export default async function ErrorsPage() {
@@ -42,7 +42,7 @@ export default async function ErrorsPage() {
   const groups = new Map<string, Group>();
   for (const i of all) {
     const plain = plainError(i.summary), stage = stageOf(i), title = plain?.title ?? i.summary.slice(0, 110);
-    const key = `${stage}|${title}`;
+    const key = `${stage}|${title}|${i.fix_note ?? ""}`;
     const g = groups.get(key) ?? { key, stage, plain, title, items: [], day: 0, last: "", projects: [] };
     g.items.push(i); g.day += hits.get(`${i.product_id}:${i.sig}`) ?? 0;
     if (i.last_at > g.last) g.last = i.last_at;
@@ -132,10 +132,12 @@ function Section({ title, hint, groups, products, noRepo }: { title?: string; hi
               <Pop className="pop-trigger er-main" title={g.title} trigger={
                 <span className="er-main-in">
                   <span className="er-t">{g.title}</span>
-                  {g.plain && g.stage === "you" && <span className="er-sub">{g.plain.action}</span>}
+                  {g.items[0].fix_note ? <span className="er-sub">{g.stage === "fixed" ? "✓ " : "Claude: "}{g.items[0].fix_note.split("\n").slice(0, 2).join(" · ")}</span>
+                    : g.plain && g.stage === "you" && <span className="er-sub">{g.plain.action}</span>}
                 </span>
               }>
                 <div className="stack" style={{ gap: "0.5rem" }}>
+                  {g.items[0].fix_note && <div style={{ whiteSpace: "pre-line" }}><span className="mono">{g.stage === "fixed" ? "Як вирішилось:" : "Claude не злив сам:"}</span>{"\n"}{g.items[0].fix_note}</div>}
                   {g.plain && <><div>{g.plain.impact}</div><div><span className="mono">Що зробити: </span>{g.plain.action}</div><div className="mono">Хто: {WHO[g.plain.who]}</div></>}
                   {g.items.map((i) => (
                     <div key={i.id} className="stack" style={{ gap: "0.125rem" }}>

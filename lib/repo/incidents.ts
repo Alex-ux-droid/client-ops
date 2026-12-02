@@ -7,7 +7,7 @@ export type IncStatus = "open" | "working" | "fixed";
 export type Incident = {
   id: number; product_id: number; product_name: string; sig: string; summary: string; status: IncStatus;
   hits: number; events: number; first_at: string; last_at: string; status_at: string; fixed_at: string | null; reopened: number;
-  read_at: string | null; issue_url: string | null; issue_at: string | null;
+  read_at: string | null; issue_url: string | null; issue_at: string | null; fix_note: string | null; needs_owner: number;
 };
 export const INC_STATUS: Record<IncStatus, string> = { open: "Нова", working: "Claude лагодить", fixed: "Виправлено" };
 
@@ -24,7 +24,7 @@ export function recordIncident(productId: number, summary: string, at = now()): 
     db().prepare("INSERT INTO incidents (product_id, sig, summary, hits, events, first_at, last_at, status_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?)").run(productId, sig, clean(summary), n, at, at, at);
     kind = "new";
   } else if (ex.status === "fixed" && at > (ex.fixed_at ?? "")) {
-    db().prepare("UPDATE incidents SET status = 'open', status_at = ?, reopened = reopened + 1, read_at = NULL, issue_url = NULL, issue_at = NULL, hits = hits + ?, events = events + 1, last_at = max(last_at, ?), summary = ? WHERE id = ?").run(at, n, at, clean(summary), ex.id);
+    db().prepare("UPDATE incidents SET status = 'open', status_at = ?, reopened = reopened + 1, read_at = NULL, issue_url = NULL, issue_at = NULL, fix_note = NULL, needs_owner = 0, hits = hits + ?, events = events + 1, last_at = max(last_at, ?), summary = ? WHERE id = ?").run(at, n, at, clean(summary), ex.id);
     kind = "back";
   } else {
     db().prepare("UPDATE incidents SET hits = hits + ?, events = events + 1, last_at = max(last_at, ?), summary = ? WHERE id = ?").run(n, at, clean(summary), ex.id);
@@ -58,6 +58,12 @@ export const workingIncidents = () => db().prepare(`${SELECT} WHERE i.status = '
 // Тиждень по програмі: усі, що спрацьовували за 7 днів, і в якому вони стані
 export function weekIncidents(): Incident[] {
   return db().prepare(`${SELECT} WHERE i.last_at >= datetime('now', '-7 days') OR i.status != 'fixed'`).all() as Incident[];
+}
+
+// Результат від Claude: вирішено (fixed + текст) або потрібен власник (лишається, але йде у «Від тебе»)
+export function setIncidentResult(id: number, r: { fixed: boolean; owner: boolean; note: string }): void {
+  if (r.fixed) db().prepare("UPDATE incidents SET status = 'fixed', status_at = ?, fixed_at = ?, fix_note = ?, needs_owner = 0 WHERE id = ?").run(now(), now(), r.note || null, id);
+  else db().prepare("UPDATE incidents SET needs_owner = ?, fix_note = COALESCE(?, fix_note) WHERE id = ?").run(r.owner ? 1 : 0, r.note || null, id);
 }
 
 export function setIncidentStatus(id: number, status: IncStatus): void {

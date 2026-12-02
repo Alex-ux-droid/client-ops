@@ -3,13 +3,14 @@
 // Гроші, ключі, кабінети сервісів (plainError.who = "you") Claude не віддаємо — це картка «Потрібно від тебе».
 import { autoOn } from "./agent/caps";
 import { plainError } from "./appErrorText";
-import { createIssue, ensureLabel, githubToken, issueState, repoOf } from "./github";
+import { createIssue, ensureLabel, githubToken, issueResult, repoOf } from "./github";
 import { logError } from "./log";
 import { getProduct } from "./repo/products";
-import { pendingIncidents, setIncidentIssue, setIncidentStatus, workingIncidents, type Incident } from "./repo/incidents";
+import { pendingIncidents, setIncidentIssue, setIncidentResult, workingIncidents, type Incident } from "./repo/incidents";
 import { getSetting, setSetting } from "./repo/settings";
 
 export const FIX_LABEL = "client-ops-fix";
+export const OWNER_LABEL = "client-ops-owner"; // Claude ставить, коли не може/не має права злити сам
 const QUIET_MIN = 10;          // стільки чекаємо після останньої нової помилки, щоб узяти пачку
 const RETRY_MS = 3600_000;     // після невдалої спроби — через годину
 const toMs = (utc: string) => Date.parse(utc.replace(" ", "T") + "Z");
@@ -44,6 +45,7 @@ export async function sendToClaude(productId: number, list: Incident[]): Promise
   if (!githubToken()) throw new Error("GitHub не підключено (Налаштування → Конектори → GitHub)");
   const title = `Client Ops: ${list.length === 1 ? (plainError(list[0].summary)?.title ?? list[0].summary.slice(0, 80)) : `${list.length} помилки в ${p.name}`}`;
   await ensureLabel(repo, FIX_LABEL).catch(() => {});
+  await ensureLabel(repo, OWNER_LABEL).catch(() => {});
   const { url } = await createIssue(repo, title.slice(0, 120), issueBody(p.name, list), [FIX_LABEL]);
   setIncidentIssue(list.map((i) => i.id), url);
   setSetting(`autofix.err.${productId}`, "");
@@ -65,13 +67,29 @@ export async function autoFixTick(): Promise<void> {
     try { await sendToClaude(pid, list.slice(0, 10)); }
     catch (e) { setSetting(`autofix.err.${pid}`, `${new Date().toISOString().slice(0, 16).replace("T", " ")} · ${(e as Error).message}`); logError("auto-fix", e); }
   }
-  // Раз на 30 хв: чи закрили задачі на GitHub
-  if (now - Number(getSetting("autofix.poll_at") ?? 0) < 30 * 60_000) return;
+  // Раз на 5 хв: що з задачами на GitHub — Claude злив (задача закрита) або просить власника (мітка client-ops-owner)
+  if (now - Number(getSetting("autofix.poll_at") ?? 0) < 5 * 60_000) return;
   setSetting("autofix.poll_at", String(now));
-  const urls = new Map<string, number[]>();
-  for (const i of workingIncidents()) urls.set(i.issue_url!, [...(urls.get(i.issue_url!) ?? []), i.id]);
-  for (const [url, ids] of urls) {
-    const st = await issueState(url).catch(() => null);
-    if (st === "closed") for (const id of ids) setIncidentStatus(id, "fixed");
+  const urls = new Map<string, Incident[]>();
+  for (const i of workingIncidents()) urls.set(i.issue_url!, [...(urls.get(i.issue_url!) ?? []), i]);
+  for (const [url, list] of urls) {
+    const r = await issueResult(url).catch(() => null);
+    if (!r) continue;
+    const fixed = r.state === "closed";
+    if (!fixed && !(r.owner && !list[0].needs_owner)) continue; // ще працює або вже повідомили
+    for (const i of list) setIncidentResult(i.id, { fixed, owner: r.owner, note: r.note });
+    await tellOwner(list, fixed, r.note).catch((e) => logError("auto-fix tg", e));
   }
+}
+
+// Telegram: власник бачить лише «зʼявилась» (products.ts) і «вирішилась / потрібне твоє рішення» (тут)
+async function tellOwner(list: Incident[], fixed: boolean, note: string): Promise<void> {
+  const { tg, tgOwner } = await import("./telegram");
+  const owner = tgOwner();
+  if (!owner) return;
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const titles = [...new Set(list.map((i) => plainError(i.summary)?.title ?? i.summary.slice(0, 90)))].slice(0, 3);
+  const head = fixed ? `✅ Вирішено · ${list[0].product_name ?? ""}` : `✋ Потрібне твоє рішення · ${list[0].product_name ?? ""}`;
+  const text = [head, ...titles.map((t) => `<b>${esc(t)}</b>`), note ? `\n${esc(note)}` : fixed ? "\nClaude виправив і залив." : "", "\nhttps://ops.alexbentsa.com/errors"].filter(Boolean).join("\n");
+  await tg("sendMessage", { chat_id: owner, text, parse_mode: "HTML", disable_web_page_preview: true });
 }
