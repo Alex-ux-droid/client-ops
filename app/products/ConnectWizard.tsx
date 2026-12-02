@@ -90,6 +90,7 @@ export default async function ConnectWizard({ p, s, kit, host }: { p: Product; s
             </div>
           )}
           {getSetting(`connect.guide_err.${p.id}`) ? <span className="mono bad">Не вдалось: {getSetting(`connect.guide_err.${p.id}`)}</span> : null}
+          {(() => { const [at, why] = (getSetting(`app.reject.${p.id}`) ?? "").split("|"); return why && (!p.last_event_at || at > p.last_event_at.replace(" ", "T")) ? <span className="mono bad">Остання відмова {new Date(at).toLocaleString("uk-UA", { timeZone: "Europe/Kyiv", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}: {why}</span> : null; })()}
           <span className="mono">Client Ops бере паспорт цієї системи і складає інструкцію саме під неї — з обовʼязковим стандартом вище.</span>
           <span className="mono">Встав у Claude Code в репозиторії {s.repo ?? "проєкту"}. Готово, коли проєкт надішле першу подію (кнопка «Тестова подія» в його адмінці) — тут стане ✓.</span>
         </div>

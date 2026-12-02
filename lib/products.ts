@@ -391,15 +391,17 @@ export function applyProductOps(raw: Ops, productId: number | null, isUpdate = f
 const s = (v: unknown) => (v == null ? "" : String(v));
 export async function appWebhook(productId: number, raw: string, h: Headers): Promise<{ status: number; body: Record<string, unknown> }> {
   const secret = appSecret(productId), p = getProduct(productId);
+  // Відмова — записуємо причину, щоб у «Звʼязку» було видно, чому події не доходять (ProVector System 2.12)
+  const reject = (status: number, why: string) => { if (p) setSetting(`app.reject.${productId}`, `${new Date().toISOString()}|${why}`); return { status, body: { ok: false, error: why } }; };
   if (!secret || !p) return { status: 404, body: { ok: false } };
   const ts = h.get("x-timestamp") ?? "", sig = h.get("x-signature") ?? "";
   const exp = "sha256=" + createHmac("sha256", secret).update(`${ts}.${raw}`).digest("hex");
-  if (sig.length !== exp.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return { status: 401, body: { ok: false, error: "bad signature" } };
-  if (!/^\d+$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > 48 * 3600) return { status: 401, body: { ok: false, error: "stale" } };
+  if (sig.length !== exp.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return reject(401, sig ? "підпис не збігся: інший секрет або підписано не сире тіло / не «X-Timestamp.тіло»" : "нема заголовка X-Signature");
+  if (!/^\d+$/.test(ts) || Math.abs(Date.now() / 1000 - Number(ts)) > 48 * 3600) return reject(401, `X-Timestamp не той: «${ts.slice(0, 20)}» (треба unix-секунди, не мілісекунди)`);
   let b: Record<string, unknown>;
-  try { b = JSON.parse(raw) as Record<string, unknown>; } catch { return { status: 400, body: { ok: false, error: "bad json" } }; }
+  try { b = JSON.parse(raw) as Record<string, unknown>; } catch { return reject(400, "тіло не JSON"); }
   const event = s(b.event).slice(0, 60), eventId = s(b.event_id) || s(h.get("x-event-id"));
-  if (!eventId || !event) return { status: 422, body: { ok: false, error: "event_id і event обовʼязкові" } };
+  if (!eventId || !event) return reject(422, "нема event_id або event");
   const data = (b.data ?? {}) as Record<string, unknown>;
   const summary = (s(b.summary) || s(data.message) || s(data.text) || s(data.notes) || event).replace(/\s+/g, " ").slice(0, 300) + (b.client ? ` · ${s(b.client).slice(0, 60)}` : "");
   const at = !Number.isNaN(Date.parse(s(b.occurred_at))) ? new Date(s(b.occurred_at)).toISOString() : new Date().toISOString();
