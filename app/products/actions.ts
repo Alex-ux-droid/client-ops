@@ -220,7 +220,14 @@ export async function connectProjectAction(fd: FormData) {
   const repo_url = repo ? (repo.startsWith("http") ? repo : `https://github.com/${repo.replace(/^\/+/, "")}`) : "";
   const { addProduct, updateProduct } = await import("@/lib/repo/products");
   const pid = Number(fd.get("product_id")) || 0;
-  if (pid) { updateProduct(pid, { repo_url }); re(pid); return; }
+  if (pid) {
+    updateProduct(pid, { repo_url });
+    // Репо вибрано — одразу створити мітку client-ops-fix (щоб Сашi не робити руками)
+    const { ensureLabel, repoOf } = await import("@/lib/github");
+    const r = repoOf(repo_url);
+    if (r) await ensureLabel(r, "client-ops-fix").catch(() => {});
+    re(pid); return;
+  }
   if (!name) return;
   const id = addProduct({ name, kind: "app", status: "building", repo_url });
   re(id);

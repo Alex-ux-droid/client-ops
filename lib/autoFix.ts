@@ -3,7 +3,7 @@
 // Гроші, ключі, кабінети сервісів (plainError.who = "you") Claude не віддаємо — це картка «Потрібно від тебе».
 import { autoOn } from "./agent/caps";
 import { plainError } from "./appErrorText";
-import { createIssue, githubToken, issueState, repoOf } from "./github";
+import { createIssue, ensureLabel, githubToken, issueState, repoOf } from "./github";
 import { logError } from "./log";
 import { getProduct } from "./repo/products";
 import { pendingIncidents, setIncidentIssue, setIncidentStatus, workingIncidents, type Incident } from "./repo/incidents";
@@ -43,6 +43,7 @@ export async function sendToClaude(productId: number, list: Incident[]): Promise
   if (!p || !repo) throw new Error("У програми не вказано репозиторій GitHub (Проєкти → програма → Редагувати → Репозиторій)");
   if (!githubToken()) throw new Error("GitHub не підключено (Налаштування → Конектори → GitHub)");
   const title = `Client Ops: ${list.length === 1 ? (plainError(list[0].summary)?.title ?? list[0].summary.slice(0, 80)) : `${list.length} помилки в ${p.name}`}`;
+  await ensureLabel(repo, FIX_LABEL).catch(() => {});
   const { url } = await createIssue(repo, title.slice(0, 120), issueBody(p.name, list), [FIX_LABEL]);
   setIncidentIssue(list.map((i) => i.id), url);
   setSetting(`autofix.err.${productId}`, "");
