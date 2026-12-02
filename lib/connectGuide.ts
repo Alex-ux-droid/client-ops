@@ -13,8 +13,14 @@ import { getSetting, setSetting } from "./repo/settings";
 
 export type StdItem = { key: string; label: string; why: string; ok: boolean; required: boolean };
 
-const textOf = (p: Product) => `${p.name} ${p.summary} ${p.how} ${p.features}`.toLowerCase();
-export const needsSales = (p: Product) => /crm|срм|лід|заявк|продаж|бот заявок|lead/.test(textOf(p));
+// Продажі обовʼязкові лише системам, що працюють з лідами клієнта: CRM, бот заявок, сайт/лендінг з формою.
+// Дивимось на назву й опис (не на фічі: там «заявки» трапляються й у внутрішніх систем — ProVector System 2.12)
+export function needsSales(p: Product): boolean {
+  const t = `${p.name} ${p.summary}`.toLowerCase();
+  return /\bcrm\b|срм|бот заявок|лід-форм|воронк|сайт|лендінг|landing/.test(t);
+}
+// Інструкція складається у фоні після створення — 1–2 хв
+export const guideBuilding = (p: Product) => !guideOf(p.id) && autoOn("connect_guide") && Date.now() - Date.parse(p.created_at.replace(" ", "T") + "Z") < 5 * 60_000;
 
 // Скільки подій кожного типу за N днів
 function seen(productId: number, days: number): Map<string, number> {
