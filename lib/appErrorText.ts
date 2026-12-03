@@ -21,7 +21,11 @@ const RULES: [RegExp, Plain][] = [
 ];
 
 export const errSig = (s: string) => createHash("sha1").update(s.replace(/\s*—\s*×\d+\s*$/, "").replace(/\d+/g, "#").replace(/\s+/g, " ").trim().toLowerCase()).digest("hex").slice(0, 16);
-const cached = (s: string): Plain | null => { try { return JSON.parse(getSetting(`errx.${errSig(s)}`) ?? "null"); } catch { return null; } };
+// 03.12 (Саша: «не дохуя на мене?»): «Від тебе» — лише гроші, ключі, кабінет, людина. Порада «перевір / скажи програмісту» — це робота Claude.
+const NOT_OWNER = /програміст|розробник|перевірте,? чи (працює|нова|це|є)|якщо (помилка )?повтор/i;
+const OWNER_REAL = /поповн|баланс|оплат|ключ|токен|пароль|перепідключ|увімкн.*кабінет|start|натисн/i;
+const fixWho = (p: Plain): Plain => (p.who === "you" && NOT_OWNER.test(p.action) && !OWNER_REAL.test(p.action) ? { ...p, who: "claude" } : p);
+const cached = (s: string): Plain | null => { try { const p = JSON.parse(getSetting(`errx.${errSig(s)}`) ?? "null"); return p ? fixWho(p) : null; } catch { return null; } };
 // Сервіс з тексту помилки → назва і куди йти поповнювати / дивитись
 const SERVICES: [RegExp, string, string][] = [
   [/openai/i, "OpenAI", "platform.openai.com → Settings → Billing"],
@@ -64,7 +68,7 @@ export async function explainErrors(productId: number): Promise<number> {
   const todo = errorGroups(productId, 30).filter((g) => !g.plain).slice(0, 15);
   if (!todo.length) return 0;
   const r = await askJson<{ items: (Plain & { n: number })[] }>(
-    "Ти пояснюєш технічні помилки програми власнику бізнесу, який не програміст. Українською, просто, без термінів і англійських слів, по 1 реченню. Для кожної помилки: title — що сталось (до 60 символів), impact — чим це загрожує роботі, action — що конкретно зробити, who — хто має діяти: \"you\" (власник: налаштування, баланс, кабінет сервісу, попросити людину), \"claude\" (помилка в коді — виправить програміст), \"nobody\" (тимчасовий збій, мине сам). Не вигадуй, чого не видно з тексту. Поверни ТІЛЬКИ JSON: {\"items\": [{\"n\": номер, \"title\": \"\", \"impact\": \"\", \"action\": \"\", \"who\": \"you|claude|nobody\"}]}.",
+    "Ти пояснюєш технічні помилки програми власнику бізнесу, який не програміст. Українською, просто, без термінів і англійських слів, по 1 реченню. Для кожної помилки: title — що сталось (до 60 символів), impact — чим це загрожує роботі, action — що конкретно зробити, who — хто має діяти: \"you\" ЛИШЕ коли кодом не виправити: поповнити баланс, дати ключ чи пароль, зробити щось у кабінеті сервісу, попросити конкретну людину (\"перевір, чи спрацювало\" чи \"скажи програмісту\" — це НЕ you, а claude), \"claude\" (помилка в коді — виправить програміст), \"nobody\" (тимчасовий збій, мине сам). Не вигадуй, чого не видно з тексту. Поверни ТІЛЬКИ JSON: {\"items\": [{\"n\": номер, \"title\": \"\", \"impact\": \"\", \"action\": \"\", \"who\": \"you|claude|nobody\"}]}.",
     todo.map((g, i) => `${i + 1}. ${g.summary.slice(0, 400)}`).join("\n"), { maxTokens: 3000, effort: "low" });
   let k = 0;
   for (const it of r.items ?? []) {

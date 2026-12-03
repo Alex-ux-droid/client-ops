@@ -1,4 +1,5 @@
 import { pathLabel, topClicks, topViews, trackingSince, unusedSections } from "@/lib/repo/pageViews";
+import type { ReactNode } from "react";
 import Anthropic from "@anthropic-ai/sdk";
 import Link from "next/link";
 import SubmitButton from "@/components/SubmitButton";
@@ -18,7 +19,7 @@ import { listChats } from "@/lib/repo/telegram";
 import { listClients } from "@/lib/repo/clients";
 import { getSetting } from "@/lib/repo/settings";
 import { listVoices, VOICE_MODELS, voiceConfig, type Voice } from "@/lib/voice";
-import { AUTO, CAPS, autoOn, capOn } from "@/lib/agent/caps";
+import { AUTO, AUTO_GROUPS, CAPS, autoOn, capOn, paid } from "@/lib/agent/caps";
 import { TIP_EVERY, tipEvery, tipStats } from "@/lib/repo/tips";
 import { TipNowButton } from "@/components/JerryTip";
 import { saveCapsAction } from "./actions";
@@ -907,43 +908,49 @@ function BackupBlock() {
   );
 }
 
-// Тумблери: що Джері може і що система робить сама
+// Тумблери: що Джері може і що система робить сама. Групи згорнуті, рядок = одна назва, пояснення — під «?»
 function Caps() {
   const ts = tipStats();
-  const Row = ({ name, on, label, desc }: { name: string; on: boolean; label: string; desc: string }) => (
-    <label className="cap-row">
+  type R = { name: string; on: boolean; label: string; desc: string };
+  const Row = ({ name, on, label, desc }: R) => (
+    <label className="cap-row" title={desc}>
       <input type="checkbox" name={name} defaultChecked={on} className="cap-toggle" />
-      <span><b>{label}</b><small>{desc}</small></span>
+      <span className="cap-name">{label}</span>
+      {paid(desc) && <span className="tag warn">платно</span>}
+      <span className="cap-q" title={desc}>?</span>
     </label>
   );
+  const Group = ({ title, rows, extra }: { title: string; rows: R[]; extra?: ReactNode }) => (
+    <details className="card cap-group">
+      <summary><b>{title}</b><span className="cap-count">{rows.filter((r) => r.on).length} з {rows.length}</span></summary>
+      {rows.map((r) => <Row key={r.name} {...r} />)}
+      {extra}
+    </details>
+  );
+  const autoRows = (keys: readonly string[]): R[] => AUTO.filter((a) => keys.includes(a.key)).map((a) => ({ name: `auto.${a.key}`, on: autoOn(a.key), label: a.label, desc: a.desc }));
   return (
-    <form action={saveCapsAction} className="stack" style={{ gap: "1rem" }}>
-      <div className="grid2">
-        <div className="card stack">
-          <h2>Що Джері може</h2>
-          <div className="mono" style={{ color: "var(--dim)" }}>Читати і дивитись (клієнтів, задачі, рекламу, переписку) Джері може завжди. Тут — що він може робити.</div>
-          {CAPS.map((c) => <Row key={c.key} name={`cap.${c.key}`} on={capOn(c.key)} label={c.label} desc={c.desc} />)}
-        </div>
-        <div className="card stack">
-          <h2>Що система робить сама</h2>
-          <div className="mono" style={{ color: "var(--dim)" }}>Фонові задачі. Вимкнув — просто перестане робити, нічого не зламається.</div>
-          {AUTO.map((a) => <Row key={a.key} name={`auto.${a.key}`} on={autoOn(a.key)} label={a.label} desc={a.desc} />)}
-          <label className="stack" style={{ gap: "0.375rem" }}>
-            <b>Як часто поради</b>
-            <select name="tips.every" defaultValue={String(tipEvery())}>
-              {TIP_EVERY.map((m) => <option key={m} value={m}>{m < 60 ? `раз на ${m} хв` : `раз на ${m / 60} год`}</option>)}
-            </select>
-            <small style={{ color: "var(--dim)" }}>Показані: {ts.shown} з {ts.total}, нових у запасі {ts.unseen}. Рахується тільки час, коли ти в системі.</small>
-          </label>
-          <div><TipNowButton /></div>
-          <label className="stack" style={{ gap: "0.375rem" }}>
-            <b>Словник для диктування</b>
-            <textarea name="voice.vocab" defaultValue={getSetting("voice.vocab") ?? ""} rows={4} placeholder={"ProVector\nВласна справа 2.0\nKeyCRM"} />
-            <small style={{ color: "var(--dim)" }}>Назви, які розпізнавання пише криво — по одній у рядку. Імена клієнтів, стартапів, інструментів і кабінетів система додає сама.</small>
-          </label>
-        </div>
-      </div>
-      <div><SubmitButton>Зберегти</SubmitButton></div>
+    <form action={saveCapsAction} className="stack" style={{ gap: "0.75rem", maxWidth: "44rem" }}>
+      <div className="mono" style={{ color: "var(--dim)" }}>Сюди можна не заходити: скажи Джері «вимкни поради» чи «що в мене платне увімкнено» — він перемкне сам. Наведи на рядок, щоб побачити, що він робить.</div>
+      {AUTO_GROUPS.map((g) => (
+        <Group key={g.title} title={g.title} rows={autoRows(g.keys)} extra={g.title === "Джері сам" ? (
+          <div className="stack" style={{ gap: "0.75rem", paddingTop: "0.75rem" }}>
+            <label className="stack" style={{ gap: "0.375rem" }}>
+              <b>Як часто поради</b>
+              <select name="tips.every" defaultValue={String(tipEvery())}>
+                {TIP_EVERY.map((m) => <option key={m} value={m}>{m < 60 ? `раз на ${m} хв` : `раз на ${m / 60} год`}</option>)}
+              </select>
+              <small style={{ color: "var(--dim)" }}>Показані: {ts.shown} з {ts.total}, нових у запасі {ts.unseen}.</small>
+            </label>
+            <div><TipNowButton /></div>
+            <label className="stack" style={{ gap: "0.375rem" }}>
+              <b>Словник для диктування</b>
+              <textarea name="voice.vocab" defaultValue={getSetting("voice.vocab") ?? ""} rows={3} placeholder={"ProVector\nВласна справа 2.0\nKeyCRM"} />
+            </label>
+          </div>
+        ) : undefined} />
+      ))}
+      <Group title="Що Джері може робити" rows={CAPS.map((c) => ({ name: `cap.${c.key}`, on: capOn(c.key), label: c.label, desc: c.desc }))} />
+      <div className="cap-save"><SubmitButton>Зберегти</SubmitButton></div>
     </form>
   );
 }

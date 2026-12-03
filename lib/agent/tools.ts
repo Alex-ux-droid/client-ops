@@ -186,6 +186,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "access_log", description: "Запис у журнал сервісу клієнта: що зробили або скільки заплатили («оплатив за грудень», «додав менеджера Олю», «перейшли на тариф Pro»). access_id — з client_access. Якщо це оплата — передай amount; next_pay — оновити дату наступної оплати.", input_schema: obj({ access_id: int("ID сервісу"), text: str("Що сталось"), day: str("Дата YYYY-MM-DD, за замовчуванням сьогодні"), amount: { type: "number", description: "Сума, якщо платили" }, currency: { type: "string", enum: ["UAH", "USD", "EUR"] }, next_pay: str("Нова дата наступної оплати YYYY-MM-DD") }, ["access_id", "text"]) },
   { name: "tip_add", description: "Записати пораду в базу «Поради від Джері» (Саша побачить її під час роботи). Коли в розмові виникло щось корисне про бізнес, маркетинг, рекламу, продажі, переговори, термін чи факт — або Саша попросив «запамʼятай як пораду». Коротко: заголовок до 60 символів, текст 2–4 речення, тільки перевірені факти.", input_schema: obj({ topic: { type: "string", enum: Object.keys(TIP_TOPICS) }, title: str("Заголовок"), body: str("Текст поради: думка + як застосувати") }, ["topic", "title", "body"]) },
   { name: "tips_stats", description: "Поради дня: скільки показано, як Саша реагує по темах (знав / нове / не цікаво / детальніше) і які саме поради зачепили чи були відомі. Дивись, щоб розуміти його рівень і інтереси.", input_schema: obj({}) },
+  { name: "settings_switch", description: "Тумблери Налаштування → «Можливості»: що Джері може і що система робить сама (повідомлення в Telegram, поради, розбори, бекап…). action list — усі з станом (q — фільтр за назвою; позначка paid = коштує грошей); action set — увімкнути/вимкнути (q — ключ або шматок назви, on true/false). Перемикай ТІЛЬКИ коли Саша прямо просить; якщо під q підходить кілька — перепитай, який.", input_schema: obj({ action: { type: "string", enum: ["list", "set"] }, q: str("Ключ або шматок назви"), on: { type: "boolean", description: "Для set: увімкнути (true) чи вимкнути (false)" } }, ["action"]) },
   { name: "system_updates", description: "Журнал оновлень системи: що Claude додав або змінив і коли (твої нові можливості). Дивись, коли не впевнений, чи щось уже вміє система.", input_schema: obj({ limit: int("Скільки останніх, за замовчуванням 20") }, []) },
   { name: "product_request", description: "Правки проєкту (заявки на виправлення, коди R-N). action list | add | status | prompt. add — коли Саша (або клієнт через Сашу) каже, що в проєкті щось не так: text — що не так і як має бути, author — від кого. status: new|doing|done|rejected. prompt — повертає готовий промпт «виправити» для чату цього проєкту в Claude Code (Саша вставляє його сам). Проєкт шукай через product_get (код P-N = product_id N).", input_schema: obj({ product_id: int("ID продукту / проєкту (P-N → N)"), action: { type: "string", enum: ["list", "add", "status", "prompt"] }, text: str("Для add: що не так і як має бути"), author: str("Для add: від кого"), request_id: int("Для status (R-N → N)"), status: { type: "string", enum: ["new", "doing", "done", "rejected"] }, note: str("Для status: коротко що зробили / чому ні") }, ["product_id", "action"]) },
   { name: "product_get", description: "Наші продукти (вкладка «Продукти»): без product_id — список; з product_id — повний паспорт: що це, як працює, фічі, склад, посилання, плюси/мінуси, знання (що ламалось, інтеграції, юридичне), рішення, план, клієнти, події з програми. Перед роботою з продуктом або порадою клієнту про інструмент — дивись сюди.", input_schema: obj({ product_id: int("ID продукту") }) },
@@ -1473,6 +1474,18 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
 
     case "tips_stats":
       return { ...tipStats(), topics: topicScores(), liked: [...reactedTips("new"), ...reactedTips("more")], knew: reactedTips("knew"), boring: reactedTips("boring") };
+
+    case "settings_switch": {
+      const { findSwitch, setSwitch, paid, CAPS: C, AUTO: A } = await import("./caps");
+      const descOf = (k: string, key: string) => (k === "cap" ? C.find((c) => c.key === key)?.desc : A.find((a) => a.key === key)?.desc) ?? "";
+      const found = findSwitch(s(input.q)).map((x) => ({ ...x, paid: paid(descOf(x.kind, x.key)) }));
+      if (input.action !== "set") return found;
+      if (found.length !== 1) return found.length ? { error: "Підходить кілька — уточни", options: found.map((x) => x.label) } : { error: "Не знайшов такого тумблера" };
+      const on = input.on === true;
+      setSwitch(found[0].kind, found[0].key, on);
+      act("settings", `${on ? "Увімкнув" : "Вимкнув"}: ${found[0].label}`);
+      return { ok: true, label: found[0].label, on };
+    }
 
     case "system_updates":
       return listChangelog(Math.min(100, n(input.limit) || 20)).map((e) => ({ date: e.created_at.slice(0, 10), title: e.title, what: e.body }));

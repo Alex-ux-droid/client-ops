@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { crmCheck, crmKey, crmPull, crmSecret, newCrmSecret, setCrmKey } from "@/lib/crm";
+import { crmCheck, crmKey, crmPull, crmPushWebhook, crmSecret, newCrmSecret, setCrmKey } from "@/lib/crm";
 import { deleteCrmLink, getCrmLink, saveCrmLink } from "@/lib/repo/crm";
 import { setSetting } from "@/lib/repo/settings";
 import { setEnvVar } from "@/lib/secrets";
@@ -24,12 +24,14 @@ export async function connectCrmAction(fd: FormData) {
   const prevUrl = getCrmLink(id)?.base_url;
   saveCrmLink(id, url);
   if (key) setCrmKey(id, key);
-  if (!crmSecret(id)) setSetting(`crm.secret_once.${id}`, newCrmSecret(id));
   let msg = "";
   try { await crmCheck(id); } catch (e) {
     if (!prevUrl) { deleteCrmLink(id); if (key) setCrmKey(id, null); }
     redirect(back(id, "&err=" + err(e)));
   }
+  // секрет вебхука CRM ставить собі сама; не вийшло (стара CRM) — показуємо Саші один раз
+  if (await crmPushWebhook(id)) setSetting(`crm.secret_once.${id}`, "");
+  else if (!crmSecret(id)) setSetting(`crm.secret_once.${id}`, newCrmSecret(id));
   linkOselya(id);
   ensureCrmMetrics(id);
   try { msg = `&pulled=${await crmPull(id)}`; } catch (e) { msg = "&err=" + err(e); }

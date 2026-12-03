@@ -68,6 +68,33 @@ export const AUTO = [
   { key: "reflect", label: "Самонавчання Джері", desc: "після кожної розмови оновлює памʼять — коштує трохи кредитів", setting: "auto.reflect" },
 ] as const;
 
+// Групи для сторінки «Можливості» (03.12, Саша: «страшно заходити»)
+export const AUTO_GROUPS: { title: string; keys: readonly string[] }[] = [
+  { title: "Повідомлення мені в Telegram", keys: ["digest", "crm_notify", "product_alerts", "startup_issues", "release_notes", "svc_alerts", "confirm_tg", "startup_monitor"] },
+  { title: "Реклама і заявки", keys: ["leads", "leads_remind", "meta_analysis", "weekly_report", "competitor_watch", "crm_sync"] },
+  { title: "Клієнти і групи", keys: ["tg_files", "comm_profile", "promises", "confirm_queue", "confirm_live", "invoices", "content_publish", "content_review"] },
+  { title: "Джері сам", keys: ["context", "client_memory", "reflect", "tips", "tips_gen", "dict_fix", "live_dictation", "ai_radar", "connect_guide"] },
+  { title: "Система", keys: ["backup", "auto_fix"] },
+];
+/** Чи коштує гроші (з опису) */
+export const paid = (desc: string) => /цент|\$|кредит|токен|дорож/i.test(desc);
+
+/** Перемкнути тумблер за ключем або шматком назви (для Джері) */
+export function findSwitch(q: string): { kind: "cap" | "auto"; key: string; label: string; on: boolean }[] {
+  const t = q.trim().toLowerCase();
+  const all = [
+    ...CAPS.map((c) => ({ kind: "cap" as const, key: c.key as string, label: c.label as string, on: capOn(c.key) })),
+    ...AUTO.map((a) => ({ kind: "auto" as const, key: a.key as string, label: a.label as string, on: autoOn(a.key) })),
+  ];
+  if (!t) return all;
+  const exact = all.filter((x) => x.key === t);
+  return exact.length ? exact : all.filter((x) => x.label.toLowerCase().includes(t));
+}
+export function setSwitch(kind: "cap" | "auto", key: string, on: boolean): void {
+  if (kind === "cap") setSetting(`cap.${key}`, on ? "on" : "off");
+  else { const a = AUTO.find((x) => x.key === key); if (a) setSetting(a.setting, on ? "on" : "off"); }
+}
+
 export type CapKey = (typeof CAPS)[number]["key"];
 export type AutoKey = (typeof AUTO)[number]["key"];
 
