@@ -88,6 +88,8 @@ export async function autoFixTick(): Promise<void> {
     const fixed = r.state === "closed";
     if (!fixed && !(r.owner && !list[0].needs_owner)) continue; // ще працює або вже повідомили
     for (const i of list) setIncidentResult(i.id, { fixed, owner: r.owner, note: r.note });
+    // зламаний робот — одне повідомлення на добу, а не на кожну задачу
+    if (r.broken) { const day = new Date().toISOString().slice(0, 10); if (getSetting("autofix.broken_told") === day) continue; setSetting("autofix.broken_told", day); }
     await tellOwner(list, fixed, r.note).catch((e) => logError("auto-fix tg", e));
   }
 }
