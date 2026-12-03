@@ -29,6 +29,7 @@ export async function register() {
   const { reviewTick } = await import("./lib/contentReview");
   const { autoFixTick } = await import("./lib/autoFix");
   const { elevenAlertTick } = await import("./lib/svcElevenLabs");
+  const { releaseDigestTick } = await import("./lib/releaseNote");
   const tick = async () => {
     await digestTick().catch((e) => logError("digest", e));
     await backupTick().catch((e) => logError("backup", e));
@@ -48,6 +49,7 @@ export async function register() {
     await reviewTick().catch((e) => logError("content-review", e));
     await autoFixTick().catch((e) => logError("auto-fix", e));
     await elevenAlertTick().catch((e) => logError("svc-alert", e));
+    await releaseDigestTick().catch((e) => logError("release-note", e));
     await usageTick().catch((e) => logError("usage", e));
     await housekeepingTick().catch((e) => logError("housekeeping", e));
   };
