@@ -6,6 +6,7 @@ import { logError } from "./log";
 import { addCrmEvent, crmLeads, getCrmLead, getCrmLink, listCrmLinks, managerOf, noContactLead, notManagers, patchCrmLink, upsertCrmLead, type CrmLead } from "./repo/crm";
 import { getClientRow } from "./repo/clients";
 import { setEnvVar } from "./secrets";
+import { getSetting, setSetting } from "./repo/settings";
 
 export const crmKey = (id: number) => process.env[`CRM_KEY_${id}`]?.trim() || "";
 export const crmSecret = (id: number) => process.env[`CRM_SECRET_${id}`]?.trim() || "";
@@ -96,6 +97,19 @@ async function crmGet<T>(clientId: number, path: string, params: Record<string, 
   return (await r.json()) as T;
 }
 
+/** Поставити в CRM свою адресу вебхука й секрет (CRM ≥ 03.12: POST /webhook). Саша нічого не копіює.
+ *  Старіша CRM без цього маршруту → false, тоді лишається ручне вставляння. */
+export async function crmPushWebhook(clientId: number): Promise<boolean> {
+  const link = getCrmLink(clientId), key = crmKey(clientId);
+  if (!link || !key) return false;
+  const secret = crmSecret(clientId) || newCrmSecret(clientId);
+  const r = await fetch(`${link.base_url.replace(/\/+$/, "")}/webhook`, {
+    method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ url: `https://ops.alexbentsa.com/api/crm/${clientId}`, secret }), signal: AbortSignal.timeout(30000),
+  }).catch(() => null);
+  return !!r?.ok;
+}
+
 export async function crmCheck(clientId: number): Promise<string> {
   const st = await crmGet<Raw>(clientId, "/stages");
   patchCrmLink(clientId, { stages_json: JSON.stringify(st), last_error: "" });
@@ -134,6 +148,8 @@ let lastTick = 0;
 export async function crmTick(): Promise<void> {
   if (Date.now() - lastTick < 30 * 60_000 || !autoOn("crm_sync")) return;
   lastTick = Date.now();
+  for (const l of listCrmLinks()) if (crmKey(l.client_id) && getSetting(`crm.hook_pushed.${l.client_id}`) !== "yes")
+    if (await crmPushWebhook(l.client_id)) { setSetting(`crm.hook_pushed.${l.client_id}`, "yes"); setSetting(`crm.secret_once.${l.client_id}`, ""); }
   for (const l of listCrmLinks()) if (crmKey(l.client_id)) await crmPull(l.client_id).catch((e) => { if (!/забагато/.test(String(e))) logError(`crm-pull ${l.client_id}`, e); });
 }
 
