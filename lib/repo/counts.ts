@@ -1,5 +1,8 @@
 import { db } from "../db";
 import { ymd } from "../dates";
+import { stageOf } from "../autoFix";
+import { listIncidents } from "./incidents";
+const ownerIncidents = () => listIncidents().filter((i) => stageOf(i) === "you").length;
 
 // Лічильники для меню
 export function navCounts() {
@@ -11,7 +14,7 @@ export function navCounts() {
     debts: n(`SELECT COUNT(*) n FROM payments WHERE paid_at IS NULL AND due_date < ?`, today),
     ideas: n(`SELECT COUNT(*) n FROM ideas WHERE status = 'new'`),
     journal: n(`SELECT COUNT(*) n FROM dev_log WHERE status = 'new'`),
-    errors: n(`SELECT COUNT(*) n FROM incidents WHERE status != 'fixed'`),
+    errors: ownerIncidents(), // лише те, що реально від Саші
   };
 }
 

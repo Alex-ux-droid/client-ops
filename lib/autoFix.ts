@@ -17,6 +17,16 @@ const toMs = (utc: string) => Date.parse(utc.replace(" ", "T") + "Z");
 
 // Claude — лише те, що схоже на баг у коді: не гроші/ключі (you) і не тимчасові збої, що минають самі (nobody)
 export const forClaude = (i: Incident) => { const w = plainError(i.summary)?.who; return w !== "you" && w !== "nobody"; };
+export type Stage = "you" | "new" | "claude" | "self" | "fixed";
+// Разова «твоя» помилка, що не повторилась добу, — це збій, що минув сам (не вішаємо на Сашу)
+export const stageOf = (i: Incident): Stage => {
+  if (i.status === "fixed") return "fixed";
+  if (i.needs_owner) return "you";
+  if (i.status === "working" && i.issue_url) return "claude";
+  if (forClaude(i)) return "new";
+  const who = plainError(i.summary)?.who;
+  return who === "you" && !(i.hits <= 1 && ((Date.now() - Date.parse(i.last_at.replace(" ", "T") + "Z")) / 3600_000) > 24) ? "you" : "self";
+};
 export const autoFixError = (productId: number) => getSetting(`autofix.err.${productId}`) ?? "";
 
 function issueBody(name: string, list: Incident[]): string {
