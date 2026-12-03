@@ -4,7 +4,7 @@ import { plainError } from "@/lib/appErrorText";
 import { archivedIncidents, backfillIncidents, listIncidents, type Incident } from "@/lib/repo/incidents";
 import { listProducts } from "@/lib/repo/products";
 import { listLessons } from "@/lib/repo/connectLessons";
-import { forClaude } from "@/lib/autoFix";
+import { stageOf } from "@/lib/autoFix";
 import { kitText } from "@/lib/products";
 import SubmitButton from "@/components/SubmitButton";
 import AutoRefresh from "@/components/AutoRefresh";
@@ -16,17 +16,12 @@ export const dynamic = "force-dynamic";
 // (історія) Помилки всіх програм — компактний список (1.12, Саша: «треш»): однакова проблема в кількох проєктах = ОДИН рядок
 // з проєктами-пігулками; групи «Від тебе» → «Нові (Claude)» → «Claude лагодить» → «Виправлено»; «мине само» згорнуто; деталі — у Pop.
 const hoursAgo = (utc: string | null) => (utc ? (Date.now() - Date.parse(utc.replace(" ", "T") + "Z")) / 3600_000 : Infinity);
-type Stage = "you" | "new" | "claude" | "self" | "fixed";
-// Разова «твоя» помилка, що не повторилась добу, — це збій, що минув сам (не вішаємо на Сашу)
-const stageOf = (i: Incident): Stage => {
-  if (i.status === "fixed") return "fixed";
-  if (i.needs_owner) return "you";
-  if (i.status === "working" && i.issue_url) return "claude";
-  if (forClaude(i)) return "new";
-  const who = plainError(i.summary)?.who;
-  return who === "you" && !(i.hits <= 1 && hoursAgo(i.last_at) > 24) ? "you" : "self";
+// «Як вирішено»: рядок про виправлення, без «Що було:» і технічних назв у дужках
+const firstLine = (t: string) => {
+  const lines = t.split("\n").map((x) => x.replace(/^[-*•\s]+/, "").trim()).filter(Boolean);
+  const pick = lines.find((x) => /^(виправ|як |що зроб|зробив|тепер|додав|прибрав)/i.test(x)) ?? lines.find((x) => !/^що було/i.test(x)) ?? lines[0] ?? "";
+  return pick.replace(/^(як виправлено|що зроблено|виправлено|що зробив)\s*:\s*/i, "").replace(/\s*\([^)]*[-_./][^)]*\)/g, "").replace(/`[^`]*`/g, "").trim();
 };
-const firstLine = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean)[0] ?? "";
 
 // 03.12 (Саша: «нічого не розумію»): згори — чи все працює; «Від тебе» — лише коли реально треба;
 // далі по кожній системі за 7 днів два стовпці: що за проблема → як вирішено.
