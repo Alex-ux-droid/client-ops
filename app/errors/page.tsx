@@ -1,105 +1,110 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { requireUser } from "@/lib/auth";
-import { WHO, plainError, type Plain } from "@/lib/appErrorText";
-import { archivedIncidents, backfillIncidents, listIncidents, recentHits, type Incident } from "@/lib/repo/incidents";
-import { listProducts, type Product } from "@/lib/repo/products";
+import { plainError } from "@/lib/appErrorText";
+import { archivedIncidents, backfillIncidents, listIncidents, type Incident } from "@/lib/repo/incidents";
+import { listProducts } from "@/lib/repo/products";
 import { listLessons } from "@/lib/repo/connectLessons";
-import { autoOn } from "@/lib/agent/caps";
 import { forClaude } from "@/lib/autoFix";
-import { githubToken, repoOf } from "@/lib/github";
 import { kitText } from "@/lib/products";
 import SubmitButton from "@/components/SubmitButton";
 import AutoRefresh from "@/components/AutoRefresh";
-import Markdown from "@/components/Markdown";
-import Pop from "@/components/Pop";
-import { incidentReadAction, incidentToClaudeAction, lessonAction } from "../products/actions";
-import { CopyBig, ProductPrompt } from "../products/ProductClient";
+import { incidentReadAction, lessonAction } from "../products/actions";
+import { CopyBig } from "../products/ProductClient";
 
 export const dynamic = "force-dynamic";
 
-// Помилки всіх програм — компактний список (1.12, Саша: «треш»): однакова проблема в кількох проєктах = ОДИН рядок
+// (історія) Помилки всіх програм — компактний список (1.12, Саша: «треш»): однакова проблема в кількох проєктах = ОДИН рядок
 // з проєктами-пігулками; групи «Від тебе» → «Нові (Claude)» → «Claude лагодить» → «Виправлено»; «мине само» згорнуто; деталі — у Pop.
-const kyiv = (utc: string) => new Date(utc.replace(" ", "T") + "Z").toLocaleString("uk-UA", { timeZone: "Europe/Kyiv", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const hoursAgo = (utc: string | null) => (utc ? (Date.now() - Date.parse(utc.replace(" ", "T") + "Z")) / 3600_000 : Infinity);
-function ago(utc: string | null): string {
-  const h = hoursAgo(utc);
-  if (h === Infinity) return "ще не було звʼязку";
-  return h < 1 ? `${Math.max(1, Math.round(h * 60))} хв тому` : h < 48 ? `${Math.round(h)} год тому` : `${Math.round(h / 24)} дн. тому`;
-}
 type Stage = "you" | "new" | "claude" | "self" | "fixed";
-const stageOf = (i: Incident): Stage => (i.status === "fixed" ? "fixed" : i.needs_owner ? "you" : i.status === "working" && i.issue_url ? "claude" : forClaude(i) ? "new" : plainError(i.summary)?.who === "you" ? "you" : "self");
-type Group = { key: string; stage: Stage; plain: Plain | null; title: string; items: Incident[]; day: number; last: string; projects: string[] };
+// Разова «твоя» помилка, що не повторилась добу, — це збій, що минув сам (не вішаємо на Сашу)
+const stageOf = (i: Incident): Stage => {
+  if (i.status === "fixed") return "fixed";
+  if (i.needs_owner) return "you";
+  if (i.status === "working" && i.issue_url) return "claude";
+  if (forClaude(i)) return "new";
+  const who = plainError(i.summary)?.who;
+  return who === "you" && !(i.hits <= 1 && hoursAgo(i.last_at) > 24) ? "you" : "self";
+};
+const firstLine = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean)[0] ?? "";
 
+// 03.12 (Саша: «нічого не розумію»): згори — чи все працює; «Від тебе» — лише коли реально треба;
+// далі по кожній системі за 7 днів два стовпці: що за проблема → як вирішено.
 export default async function ErrorsPage() {
   await requireUser();
   backfillIncidents();
   const h = await headers();
   const host = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host") ?? ""}`;
-  const all = listIncidents(), archive = archivedIncidents(30), hits = recentHits(24);
+  const open = listIncidents(), archive = archivedIncidents(7);
   const products = listProducts();
-  // Групуємо: однакова назва людською мовою (або однаковий текст) + та сама стадія = один рядок
-  const groups = new Map<string, Group>();
-  for (const i of all) {
-    const plain = plainError(i.summary), stage = stageOf(i), title = plain?.title ?? i.summary.slice(0, 110);
-    const key = `${stage}|${title}|${i.fix_note ?? ""}`;
-    const g = groups.get(key) ?? { key, stage, plain, title, items: [], day: 0, last: "", projects: [] };
-    g.items.push(i); g.day += hits.get(`${i.product_id}:${i.sig}`) ?? 0;
-    if (i.last_at > g.last) g.last = i.last_at;
-    if (!g.projects.includes(i.product_name)) g.projects.push(i.product_name);
-    groups.set(key, g);
-  }
-  const by = (st: Stage) => [...groups.values()].filter((g) => g.stage === st).sort((a, b) => b.day - a.day || b.last.localeCompare(a.last));
-  const you = by("you"), fresh = by("new"), claude = by("claude"), self = by("self"), fixed = by("fixed");
-  // Стан програм — одна смужка
-  const status = products.filter((p) => p.kind !== "kit" && (p.last_event_at || all.some((i) => i.product_id === p.id))).map((p) => {
-    const mine = all.filter((i) => i.product_id === p.id && i.status !== "fixed");
-    const tone = mine.some((i) => stageOf(i) === "you" || stageOf(i) === "new") ? "bad" : mine.length ? "warn" : hoursAgo(p.last_event_at) > 24 ? "dim" : "ok";
-    return { p, n: mine.length, tone };
-  });
-  const autoFix = autoOn("auto_fix") && !!githubToken();
-  const kit = products.find((p) => p.kit_md.includes("/api/app/"));
+  const week = [...open, ...archive].filter((i) => hoursAgo(i.last_at) < 7 * 24);
+  const you = open.filter((i) => stageOf(i) === "you");
   const lessons = listLessons();
-  const noRepo = (pids: number[]) => pids.filter((id) => !repoOf(products.find((p) => p.id === id)?.repo_url)).length > 0;
+  const kit = products.find((p) => p.kit_md.includes("/api/app/"));
+  const systems = products.filter((p) => p.kind !== "kit" && (p.last_event_at || week.some((i) => i.product_id === p.id))).map((p) => {
+    const mine = week.filter((i) => i.product_id === p.id);
+    const active = open.filter((i) => i.product_id === p.id && stageOf(i) !== "fixed" && stageOf(i) !== "self");
+    const quiet = hoursAgo(p.last_event_at) > 24;
+    const tone = active.some((i) => stageOf(i) === "you") ? "bad" : active.length ? "warn" : quiet ? "dim" : "ok";
+    const state = tone === "bad" ? "потрібно від тебе" : tone === "warn" ? `Claude лагодить: ${active.length}` : quiet ? "мовчить добу — перевірю" : "працює";
+    // однакова проблема — один рядок
+    const rows = new Map<string, { title: string; how: string; done: boolean; n: number; last: string }>();
+    for (const i of mine) {
+      const st = stageOf(i), title = plainError(i.summary)?.title ?? i.summary.slice(0, 90);
+      const how = st === "fixed" ? (i.fix_note ? firstLine(i.fix_note) : "Виправлено") : st === "self" ? "Тимчасовий збій, минув сам" : st === "you" ? "Чекає тебе (див. згори)" : "Claude лагодить зараз";
+      const r = rows.get(title);
+      if (!r) rows.set(title, { title, how, done: st === "fixed" || st === "self", n: i.hits, last: i.last_at });
+      else { r.n += i.hits; if (i.last_at > r.last) { r.last = i.last_at; r.how = how; r.done = st === "fixed" || st === "self"; } }
+    }
+    return { p, tone, state, rows: [...rows.values()].sort((x, y) => Number(x.done) - Number(y.done) || y.last.localeCompare(x.last)) };
+  });
 
   return (
-    <div className="stack" style={{ gap: "1rem" }}>
+    <div className="stack" style={{ gap: "1rem", maxWidth: "64rem" }}>
       <AutoRefresh every={120_000} />
-      <header>
-        <h1>Помилки</h1>
-        <div className="er-status">
-          {status.map(({ p, n, tone }) => (
-            <Link key={p.id} href={`/products/${p.id}?v=connect`} className="er-prog" title={`звʼязок ${ago(p.last_event_at)}`}>
-              <i className={`err-dot ${tone}`} /> {p.name.replace(/\s*·\s*/, " ")} <span className="mono">{n ? n : tone === "dim" ? "мовчить" : "ок"}</span>
-            </Link>
-          ))}
+      <h1>Помилки</h1>
+      <div className={`card eh-top ${you.length ? "bad" : "ok"}`}>
+        {you.length ? <b>Потрібно від тебе: {you.length}</b> : <b>Все під контролем</b>}
+        <span>{you.length ? "Решту Claude лагодить сам." : "Що ламалось — Claude лагодить сам, тобі нічого робити."}</span>
+      </div>
+
+      {you.length > 0 && (
+        <div className="card stack" style={{ gap: "0.5rem" }}>
+          {you.map((i) => {
+            const pl = plainError(i.summary);
+            return (
+              <div key={i.id} className="eh-you">
+                <div className="eh-text"><b>{pl?.title ?? i.summary.slice(0, 90)}</b><span>{i.fix_note ? firstLine(i.fix_note) : pl?.action}</span><span className="mono">{i.product_name}</span></div>
+                <form action={incidentReadAction}><input type="hidden" name="ids" value={i.id} /><button className="small">Зробив</button></form>
+              </div>
+            );
+          })}
         </div>
-      </header>
-
-      {!you.length && !fresh.length && !claude.length && !fixed.length && <p className="mono">Усе чисто ✓</p>}
-      <Section title="Від тебе" hint="гроші, ключі, кабінети сервісів — кодом не лагодиться" groups={you} />
-      <Section title="Нові" hint={autoFix ? "Claude візьме сам за 10 хв (якщо в проєкта є GitHub-репо)" : "автолагодження чекає GitHub-токен — поки «Промпт вручну»"} groups={fresh} products={products} noRepo={noRepo} />
-      <Section title="Claude лагодить" groups={claude} />
-      <Section title="Виправлено" hint="прочитай — і в архів" groups={fixed} />
-
-      {self.length > 0 && (
-        <details className="card er-fold">
-          <summary><b>Мине само · {self.length}</b> <span className="mono">тимчасові збої; сиплються десятками — відкрий і віддай Claude</span></summary>
-          <Section groups={self} />
-        </details>
       )}
-      {archive.length > 0 && (
-        <details className="card er-fold">
-          <summary><b>Архів · {archive.length}</b> <span className="mono">прочитане за 30 днів</span></summary>
-          <div className="er-list">
-            {archive.map((i) => <div key={i.id} className="er-row arch"><span className="er-t">{plainError(i.summary)?.title ?? i.summary.slice(0, 100)}</span><span className="er-pr">{i.product_name}</span><span className="mono">{i.read_at ? kyiv(i.read_at) : ""}</span></div>)}
+
+      <div className="eh-grid">
+        {systems.map((s) => (
+          <div key={s.p.id} className="card eh-sys">
+            <div className="eh-head"><i className={`err-dot ${s.tone}`} /><b>{s.p.name.replace(/\s*·\s*/, " ")}</b><span className="mono">{s.state}</span></div>
+            {s.rows.length ? (
+              <div className="eh-rows">
+                <div className="eh-row eh-cap"><span>Що за проблема</span><span>Як вирішено</span></div>
+                {s.rows.slice(0, 8).map((r) => (
+                  <div key={r.title} className="eh-row">
+                    <span>{r.title}</span>
+                    <span className={r.done ? "eh-done" : "eh-wip"} title={r.how}>{r.done ? "✓ " : "⏳ "}{r.how}</span>
+                  </div>
+                ))}
+              </div>
+            ) : <span className="mono">За тиждень без проблем ✓</span>}
           </div>
-        </details>
-      )}
+        ))}
+      </div>
+
       <details className="card er-fold" id="connect">
-        <summary><b>Інструкція підключення</b> <span className="mono">уроків: {lessons.length} · вчиться сама</span></summary>
+        <summary><b>Для розробника: інструкція підключення</b> <span className="mono">уроків: {lessons.length}</span></summary>
         <div className="stack" style={{ gap: "0.75rem", marginTop: "0.75rem" }}>
-          {kit ? <div className="inline" style={{ flexWrap: "wrap" }}><CopyBig text={kitText(kit, host)} label="Копіювати загальну інструкцію" /><span className="mono">Під конкретну систему — Проєкти → проєкт → «Звʼязок».</span></div> : null}
+          {kit ? <div className="inline" style={{ flexWrap: "wrap" }}><CopyBig text={kitText(kit, host)} label="Копіювати загальну інструкцію" /></div> : null}
           {lessons.map((l) => (
             <div key={l.id} className="er-row">
               <span className="er-t">{l.title}</span>
@@ -112,54 +117,8 @@ export default async function ErrorsPage() {
             <input name="fix" placeholder="Як правильно" style={{ flex: 3, minWidth: "12rem" }} />
             <SubmitButton className="small ghost">Додати</SubmitButton>
           </form>
-          {kit && <details className="tm-details"><summary className="mono">Показати інструкцію</summary><Markdown md={kitText(kit, host)} /></details>}
         </div>
       </details>
     </div>
-  );
-}
-
-function Section({ title, hint, groups, products, noRepo }: { title?: string; hint?: string; groups: Group[]; products?: Product[]; noRepo?: (pids: number[]) => boolean }) {
-  if (!groups.length) return null;
-  return (
-    <section className="er-sec">
-      {title && <div className="er-h"><b>{title} · {groups.length}</b>{hint && <span className="mono">{hint}</span>}</div>}
-      <div className="er-list">
-        {groups.map((g) => {
-          const ids = g.items.map((i) => i.id).join(","), pids = [...new Set(g.items.map((i) => i.product_id))];
-          return (
-            <div key={g.key} className={`er-row s-${g.stage}`}>
-              <Pop className="pop-trigger er-main" title={g.title} trigger={
-                <span className="er-main-in">
-                  <span className="er-t">{g.title}</span>
-                  {g.items[0].fix_note ? <span className="er-sub">{g.stage === "fixed" ? "✓ " : "Claude: "}{g.items[0].fix_note.split("\n").slice(0, 2).join(" · ")}</span>
-                    : g.plain && g.stage === "you" && <span className="er-sub">{g.plain.action}</span>}
-                </span>
-              }>
-                <div className="stack" style={{ gap: "0.5rem" }}>
-                  {g.items[0].fix_note && <div style={{ whiteSpace: "pre-line" }}><span className="mono">{g.stage === "fixed" ? "Як вирішилось:" : "Claude не злив сам:"}</span>{"\n"}{g.items[0].fix_note}</div>}
-                  {g.plain && <><div>{g.plain.impact}</div><div><span className="mono">Що зробити: </span>{g.plain.action}</div><div className="mono">Хто: {WHO[g.plain.who]}</div></>}
-                  {g.items.map((i) => (
-                    <div key={i.id} className="stack" style={{ gap: "0.125rem" }}>
-                      <b>{i.product_name}</b>
-                      <span className="mono">×{i.hits} всього · з {kyiv(i.first_at)} · востаннє {kyiv(i.last_at)}{i.reopened ? ` · повернулась ×${i.reopened}` : ""}</span>
-                      {i.issue_url && <a href={i.issue_url} target="_blank" rel="noreferrer">задача для Claude ↗</a>}
-                      <span className="mono" style={{ overflowWrap: "anywhere" }}>{i.summary}</span>
-                    </div>
-                  ))}
-                  {g.stage === "new" && pids.map((pid) => <ProductPrompt key={pid} productId={pid} mode="fix" label={`Промпт вручну · ${products?.find((p) => p.id === pid)?.name ?? ""}`} />)}
-                </div>
-              </Pop>
-              <span className="er-prs">{g.projects.map((n) => <span key={n} className="er-pr">{n.replace(/\s*·\s*/, " ")}</span>)}</span>
-              <span className="mono er-n" title="спрацювань за добу · коли востаннє">{g.day ? `×${g.day} за добу · ` : ""}{kyiv(g.last)}</span>
-              <span className="er-act">
-                {g.stage === "new" && noRepo && !noRepo(pids) && pids.map((pid) => <form key={pid} action={incidentToClaudeAction}><input type="hidden" name="product_id" value={pid} /><SubmitButton className="small ghost" pendingText="…">Claude</SubmitButton></form>)}
-                <form action={incidentReadAction}><input type="hidden" name="ids" value={ids} /><button className={g.stage === "fixed" ? "small" : "ghost small"}>Прочитав</button></form>
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </section>
   );
 }
