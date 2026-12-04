@@ -63,8 +63,8 @@ h3 { font-size: 1rem; }
 .main { min-width: 0; padding: 1.25rem max(1rem, env(safe-area-inset-left)) calc(var(--nav-h) + 2rem + env(safe-area-inset-bottom)); max-width: 72rem; margin: 0 auto; }
 .brand { display: inline-flex; align-items: center; gap: 0.625rem; font-weight: 600; font-size: 1rem; letter-spacing: -0.01em; }
 .brand::before {
-  content: "CO"; display: grid; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: 8px;
-  background: var(--accent); color: #fff; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0;
+  content: ""; display: block; width: 1.875rem; height: 1.875rem; border-radius: 8px; flex: none;
+  background: url("/icons/icon.svg") center / cover no-repeat;
 }
 .brand span { display: none; }
 .side { display: none; }
