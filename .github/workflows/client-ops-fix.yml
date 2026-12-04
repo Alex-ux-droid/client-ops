@@ -1,10 +1,10 @@
 name: Client Ops fix
 on:
   issues:
-    types: [opened, labeled]
+    types: [labeled]
 jobs:
   fix:
-    if: contains(github.event.issue.labels.*.name, 'client-ops-fix')
+    if: github.event.label.name == 'client-ops-fix'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -49,7 +49,7 @@ jobs:
         run: |
           [ -f "$OUT" ] || exit 0
           r=$(jq -c '[.[]|select(.type=="result")][-1] // {}' "$OUT")
-          usd=$(echo "$r" | jq '.total_cost_usd // 0'); min=$(echo "$r" | jq '((.duration_ms // 0)/60000*10|round)/10')
+          usd=$(echo "$r" | jq '((.total_cost_usd // 0)*100|round)/100'); min=$(echo "$r" | jq '((.duration_ms // 0)/60000*10|round)/10')
           tok=$(echo "$r" | jq '[.usage.input_tokens, .usage.output_tokens, .usage.cache_read_input_tokens, .usage.cache_creation_input_tokens]|map(. // 0)|add')
           sub=$(echo "$r" | jq -r '.subtype // ""')
           gh issue comment ${{ github.event.issue.number }} --body "<!-- client-ops:cost {\"usd\":$usd,\"tokens\":$tok,\"min\":$min} -->
