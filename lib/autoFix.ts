@@ -87,11 +87,26 @@ export async function autoFixTick(): Promise<void> {
     if (!r) continue;
     const fixed = r.state === "closed";
     if (!fixed && !(r.owner && !list[0].needs_owner)) continue; // ще працює або вже повідомили
-    for (const i of list) setIncidentResult(i.id, { fixed, owner: r.owner, note: r.note });
+    // витрати на одну задачу ділимо між її помилками, щоб сума за тиждень не множилась
+    const cost = r.cost && { usd: r.cost.usd / list.length, tokens: Math.round(r.cost.tokens / list.length), min: r.cost.min / list.length };
+    for (const i of list) setIncidentResult(i.id, { fixed, owner: r.owner, note: r.note, big: r.big, cost });
+    if (r.big) { await tellBig(list, url, r.note).catch((e) => logError("auto-fix tg", e)); continue; }
     // зламаний робот — одне повідомлення на добу, а не на кожну задачу
     if (r.broken) { const day = new Date().toISOString().slice(0, 10); if (getSetting("autofix.broken_told") === day) continue; setSetting("autofix.broken_told", day); }
     await tellOwner(list, fixed, r.note).catch((e) => logError("auto-fix tg", e));
   }
+}
+
+// Велика поломка: робот не вклався в ліміт — готовий текст для чату Claude Code
+async function tellBig(list: Incident[], url: string, note: string): Promise<void> {
+  const { tg, tgOwner } = await import("./telegram");
+  const owner = tgOwner();
+  if (!owner) return;
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const titles = [...new Set(list.map((i) => plainError(i.summary)?.title ?? i.summary.slice(0, 90)))].slice(0, 3);
+  const prompt = `Полагодь задачу ${url} до кінця: причина, виправлення, перевірки, злиття, викатка. Що вже спробував робот — у коментарях задачі.`;
+  await tg("sendMessage", { chat_id: owner, parse_mode: "HTML", disable_web_page_preview: true,
+    text: [`🧱 Велика поломка · ${esc(list[0].product_name ?? "")}`, ...titles.map((t) => `<b>${esc(t)}</b>`), note ? `\n${esc(note.slice(0, 400))}` : "", "\nРобот не вклався в ліміт. Встав у чат Claude Code:", `<code>${esc(prompt)}</code>`].filter(Boolean).join("\n") });
 }
 
 // Telegram: власник бачить лише «зʼявилась» (products.ts) і «вирішилась / потрібне твоє рішення» (тут)

@@ -1,0 +1,57 @@
+name: Client Ops fix
+on:
+  issues:
+    types: [opened, labeled]
+jobs:
+  fix:
+    if: contains(github.event.issue.labels.*.name, 'client-ops-fix')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        id: claude
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          label_trigger: client-ops-fix
+          track_progress: true
+          show_full_output: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            ISSUE NUMBER: ${{ github.event.issue.number }}
+            Власник не читає код і нічого не погоджує — доведи до кінця сам. Відкотити завжди можна, тож не зупиняйся «на погодження».
+            0. Велика поломка (треба міняти кілька модулів, схему даних чи архітектуру, або не видно, як виправити безпечно) — НЕ лагодь частково:
+               gh issue edit ${{ github.event.issue.number }} --add-label client-ops-big і коментар <!-- client-ops:result --> з 2–3 рядками: що зламалось і план для чату Claude Code. На цьому все.
+            1. Прочитай задачу (gh issue view), знайди причину кожної помилки, виправ. Правила — в тексті задачі і в CLAUDE.md.
+            2. Прогони npm ci, npm run typecheck і npm run build (CLAUDE.md — правила проєкту; злите в main за 2 хв на проді, тож лише зелене). Червоні — виправ і прожени знову, поки не стануть зеленими.
+            3. Закоміть у нову гілку, відкрий PR з "Fixes #${{ github.event.issue.number }}".
+            4. Злий сам: gh pr merge <номер> --squash --delete-branch. Міграції — лише вперед (додати, не видаляти дані).
+               Єдиний виняток: причина не в коді (нема грошей на балансі, ключ, кабінет стороннього сервісу) — код не чіпай,
+               gh issue edit ${{ github.event.issue.number }} --add-label client-ops-owner і в коментарі напиши, що зробити власнику.
+            5. Останнім кроком — коментар у задачу (gh issue comment), перший рядок рівно <!-- client-ops:result -->, далі 2–4 рядки простими словами для власника без коду:
+               «Що було: … / Що зробив: … / Перевірив: …» або (лише не-кодова причина) «Що треба від тебе: …».
+          claude_args: |
+            --max-turns 60
+            --allowedTools "Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*),Bash(gh pr merge:*),Bash(gh pr view:*),Bash(git:*),Bash(npm:*),Bash(npx:*),Edit,Read,Write,Glob,Grep"
+      # Скільки коштувало (еквівалент API) — у задачу, Client Ops показує на «Помилках»; ліміт кроків = велика поломка
+      - name: Report cost
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          [ -f "$OUT" ] || exit 0
+          r=$(jq -c '[.[]|select(.type=="result")][-1] // {}' "$OUT")
+          usd=$(echo "$r" | jq '.total_cost_usd // 0'); min=$(echo "$r" | jq '((.duration_ms // 0)/60000*10|round)/10')
+          tok=$(echo "$r" | jq '[.usage.input_tokens, .usage.output_tokens, .usage.cache_read_input_tokens, .usage.cache_creation_input_tokens]|map(. // 0)|add')
+          sub=$(echo "$r" | jq -r '.subtype // ""')
+          gh issue comment ${{ github.event.issue.number }} --body "<!-- client-ops:cost {\"usd\":$usd,\"tokens\":$tok,\"min\":$min} -->
+          Лагодження: ≈\$$usd (якби на API), $tok токенів, $min хв."
+          if [ "$sub" = "error_max_turns" ]; then gh issue edit ${{ github.event.issue.number }} --add-label client-ops-big; fi
