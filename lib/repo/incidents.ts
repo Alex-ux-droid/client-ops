@@ -8,6 +8,7 @@ export type Incident = {
   id: number; product_id: number; product_name: string; sig: string; summary: string; status: IncStatus;
   hits: number; events: number; first_at: string; last_at: string; status_at: string; fixed_at: string | null; reopened: number;
   read_at: string | null; issue_url: string | null; issue_at: string | null; fix_note: string | null; needs_owner: number;
+  cost_usd: number | null; cost_tokens: number | null; cost_min: number | null; big: number;
 };
 export const INC_STATUS: Record<IncStatus, string> = { open: "Нова", working: "Claude лагодить", fixed: "Виправлено" };
 
@@ -61,7 +62,9 @@ export function weekIncidents(): Incident[] {
 }
 
 // Результат від Claude: вирішено (fixed + текст) або потрібен власник (лишається, але йде у «Від тебе»)
-export function setIncidentResult(id: number, r: { fixed: boolean; owner: boolean; note: string }): void {
+export function setIncidentResult(id: number, r: { fixed: boolean; owner: boolean; note: string; big?: boolean; cost?: { usd: number; tokens: number; min: number } }): void {
+  if (r.cost) db().prepare("UPDATE incidents SET cost_usd = ?, cost_tokens = ?, cost_min = ? WHERE id = ?").run(r.cost.usd, r.cost.tokens, r.cost.min, id);
+  if (r.big) db().prepare("UPDATE incidents SET big = 1 WHERE id = ?").run(id);
   if (r.fixed) db().prepare("UPDATE incidents SET status = 'fixed', status_at = ?, fixed_at = ?, fix_note = ?, needs_owner = 0 WHERE id = ?").run(now(), now(), r.note || null, id);
   else db().prepare("UPDATE incidents SET needs_owner = ?, fix_note = COALESCE(?, fix_note) WHERE id = ?").run(r.owner ? 1 : 0, r.note || null, id);
 }

@@ -34,6 +34,7 @@ export default async function ErrorsPage() {
   const products = listProducts();
   const week = [...open, ...archive].filter((i) => hoursAgo(i.last_at) < 7 * 24);
   const you = open.filter((i) => stageOf(i) === "you");
+  const spent = week.reduce((a, i) => ({ usd: a.usd + (i.cost_usd ?? 0), tok: a.tok + (i.cost_tokens ?? 0), n: a.n + (i.cost_usd ? 1 : 0) }), { usd: 0, tok: 0, n: 0 });
   const lessons = listLessons();
   const kit = products.find((p) => p.kit_md.includes("/api/app/"));
   const systems = products.filter((p) => p.kind !== "kit" && (p.last_event_at || week.some((i) => i.product_id === p.id))).map((p) => {
@@ -43,13 +44,14 @@ export default async function ErrorsPage() {
     const tone = active.some((i) => stageOf(i) === "you") ? "bad" : active.length ? "warn" : quiet ? "dim" : "ok";
     const state = tone === "bad" ? "потрібно від тебе" : tone === "warn" ? `Claude лагодить: ${active.length}` : quiet ? "мовчить добу — перевірю" : "працює";
     // однакова проблема — один рядок
-    const rows = new Map<string, { title: string; how: string; done: boolean; n: number; last: string }>();
+    const rows = new Map<string, { title: string; how: string; done: boolean; n: number; last: string; usd: number; min: number }>();
     for (const i of mine) {
       const st = stageOf(i), title = plainError(i.summary)?.title ?? i.summary.slice(0, 90);
       const how = st === "fixed" ? (i.fix_note ? firstLine(i.fix_note) : "Виправлено") : st === "self" ? "Тимчасовий збій, минув сам" : st === "you" ? "Чекає тебе (див. згори)" : "Claude лагодить зараз";
       const r = rows.get(title);
-      if (!r) rows.set(title, { title, how, done: st === "fixed" || st === "self", n: i.hits, last: i.last_at });
-      else { r.n += i.hits; if (i.last_at > r.last) { r.last = i.last_at; r.how = how; r.done = st === "fixed" || st === "self"; } }
+      const how2 = i.big && st !== "fixed" ? "🧱 Велика — передав тобі в бот для чату" : how;
+      if (!r) rows.set(title, { title, how: how2, done: st === "fixed" || st === "self", n: i.hits, last: i.last_at, usd: i.cost_usd ?? 0, min: i.cost_min ?? 0 });
+      else { r.n += i.hits; r.usd += i.cost_usd ?? 0; r.min += i.cost_min ?? 0; if (i.last_at > r.last) { r.last = i.last_at; r.how = how; r.done = st === "fixed" || st === "self"; } }
     }
     return { p, tone, state, rows: [...rows.values()].sort((x, y) => Number(x.done) - Number(y.done) || y.last.localeCompare(x.last)) };
   });
@@ -61,6 +63,7 @@ export default async function ErrorsPage() {
       <div className={`card eh-top ${you.length ? "bad" : "ok"}`}>
         {you.length ? <b>Потрібно від тебе: {you.length}</b> : <b>Все під контролем</b>}
         <span>{you.length ? "Решту Claude лагодить сам." : "Що ламалось — Claude лагодить сам, тобі нічого робити."}</span>
+        {spent.n > 0 && <span className="mono">Лагодження за тиждень: {spent.n} · ≈${spent.usd.toFixed(2)} якби на API ({(spent.tok / 1e6).toFixed(1)} млн токенів) — на підписці Max це не гроші, а ліміт.</span>}
       </div>
 
       {you.length > 0 && (
@@ -87,7 +90,7 @@ export default async function ErrorsPage() {
                 {s.rows.slice(0, 8).map((r) => (
                   <div key={r.title} className="eh-row">
                     <span>{r.title}</span>
-                    <span className={r.done ? "eh-done" : "eh-wip"} title={r.how}>{r.done ? "✓ " : "⏳ "}{r.how}</span>
+                    <span className={r.done ? "eh-done" : "eh-wip"} title={r.how}>{r.done ? "✓ " : "⏳ "}{r.how}{r.usd > 0 && <small className="eh-cost"> · ≈${r.usd.toFixed(2)}, {Math.max(1, Math.round(r.min))} хв</small>}</span>
                   </div>
                 ))}
               </div>

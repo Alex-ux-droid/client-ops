@@ -10,6 +10,8 @@ export function logError(where: string, e: unknown): void {
   if (list.length > 50) list.shift();
   console.error(where, e);
   try { addErrorEntry(where, message.slice(0, 250)); } catch { /* журнал не повинен валити систему */ }
+  // Client Ops — теж продукт: його помилка стає інцидентом і йде роботу-лагодильнику (04.12)
+  void import("./selfIncident").then((m) => m.selfIncident(where, message)).catch(() => { /* мовчки */ });
 }
 
 export function recentErrors() {
