@@ -57,14 +57,18 @@ export default async function ErrorsPage() {
   });
 
   return (
-    <div className="stack" style={{ gap: "1rem", maxWidth: "64rem" }}>
+    <div className="stack" style={{ gap: "1rem" }}>
       <AutoRefresh every={120_000} />
-      <h1>Помилки</h1>
-      <div className={`card eh-top ${you.length ? "bad" : "ok"}`}>
-        {you.length ? <b>Потрібно від тебе: {you.length}</b> : <b>Все під контролем</b>}
-        <span>{you.length ? "Решту Claude лагодить сам." : "Що ламалось — Claude лагодить сам, тобі нічого робити."}</span>
-        {spent.n > 0 && <span className="mono">Лагодження за тиждень: {spent.n} · ≈${spent.usd.toFixed(2)} якби на API ({(spent.tok / 1e6).toFixed(1)} млн токенів) — на підписці Max це не гроші, а ліміт.</span>}
-      </div>
+      <header className="eh-head-row">
+        <h1>Помилки</h1>
+        <span className={`eh-state ${you.length ? "bad" : "ok"}`}>{you.length ? `Потрібно від тебе: ${you.length}` : "✓ Все під контролем — Claude лагодить сам"}</span>
+        {spent.n > 0 && <span className="mono eh-spent" title="Робот на підписці Max грошей не бере — це скільки коштувало б на API">лагоджень за тиждень: {spent.n} · ≈${spent.usd.toFixed(2)} · {(spent.tok / 1e6).toFixed(1)} млн токенів</span>}
+      </header>
+      {systems.some((s) => !s.rows.length) && (
+        <div className="eh-quiet">
+          {systems.filter((s) => !s.rows.length).map((s) => <span key={s.p.id}><i className={`err-dot ${s.tone}`} /> {s.p.name.replace(/\s*·\s*/, " ")} · {s.state}</span>)}
+        </div>
+      )}
 
       {you.length > 0 && (
         <div className="card stack" style={{ gap: "0.5rem" }}>
@@ -81,20 +85,18 @@ export default async function ErrorsPage() {
       )}
 
       <div className="eh-grid">
-        {systems.map((s) => (
+        {systems.filter((s) => s.rows.length).map((s) => (
           <div key={s.p.id} className="card eh-sys">
             <div className="eh-head"><i className={`err-dot ${s.tone}`} /><b>{s.p.name.replace(/\s*·\s*/, " ")}</b><span className="mono">{s.state}</span></div>
-            {s.rows.length ? (
-              <div className="eh-rows">
-                <div className="eh-row eh-cap"><span>Що за проблема</span><span>Як вирішено</span></div>
-                {s.rows.slice(0, 8).map((r) => (
-                  <div key={r.title} className="eh-row">
-                    <span>{r.title}</span>
-                    <span className={r.done ? "eh-done" : "eh-wip"} title={r.how}>{r.done ? "✓ " : "⏳ "}{r.how}{r.usd > 0 && <small className="eh-cost"> · ≈${r.usd.toFixed(2)}, {Math.max(1, Math.round(r.min))} хв</small>}</span>
-                  </div>
-                ))}
-              </div>
-            ) : <span className="mono">За тиждень без проблем ✓</span>}
+            <div className="eh-rows">
+              <div className="eh-row eh-cap"><span>Що за проблема</span><span>Як вирішено</span></div>
+              {s.rows.slice(0, 10).map((r) => (
+                <div key={r.title} className="eh-row">
+                  <span title={r.title}>{r.title}</span>
+                  <span className={r.done ? "eh-done" : "eh-wip"} title={r.how}>{r.done ? "✓ " : "⏳ "}{r.how}{r.usd > 0 && <small className="eh-cost"> · ≈${r.usd.toFixed(2)}, {Math.max(1, Math.round(r.min))} хв</small>}</span>
+                </div>
+              ))}
+            </div>
           </div>
         ))}
       </div>
