@@ -3205,7 +3205,8 @@ a.sv-tile:hover { border-color: var(--line-strong); box-shadow: 0 4px 16px rgba(
 .eh-you { display: flex; gap: 0.75rem; align-items: center; padding: 0.5rem 0; border-top: 1px solid var(--line); }
 .eh-you:first-child { border-top: none; }
 .eh-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
-.eh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 1rem; align-items: start; }
+.eh-grid { columns: 30rem; column-gap: 1rem; }
+.eh-grid > .eh-sys { break-inside: avoid; margin-bottom: 1rem; display: block; }
 .eh-sys { display: flex; flex-direction: column; gap: 0.75rem; }
 .eh-head { display: flex; align-items: center; gap: 0.5rem; } .eh-head .mono { margin-left: auto; }
 .eh-rows { display: flex; flex-direction: column; }
