@@ -4,7 +4,7 @@ import { CONFIRM_UA, pendingConfirms } from "@/lib/repo/confirm";
 import TaskItem from "@/components/TaskItem";
 import Icon from "@/components/Icon";
 import { crmStats } from "@/lib/crm";
-import { openIncidentsByClient, openIncidentsByProduct } from "@/lib/repo/incidents";
+import { ownerCounts } from "@/lib/autoFix";
 import { expensesByCurrency } from "@/lib/repo/expenses";
 import { currency } from "@/lib/config";
 import { getCrmLink, listCrmLinks } from "@/lib/repo/crm";
@@ -64,14 +64,14 @@ export default function Home() {
   const reqOpen = openRequestCounts();
   // Поломки — відкриті інциденти (сторінка «Помилки»), а не кількість подій
   let inc = new Map<number, number>();
-  try { inc = openIncidentsByProduct(); } catch { /* таблиця зʼявиться з міграцією 179 */ }
+  try { inc = ownerCounts().byProduct; } catch { /* таблиця зʼявиться з міграцією 179 */ }
   const broken = listProducts().map((p) => ({ id: p.id, name: p.name, n: inc.get(p.id) ?? 0, rq: reqOpen.get(p.id) ?? 0, clients: productClients(p.id).map((c) => c.name).join(", ") })).filter((x) => x.n > 0 || x.rq > 0);
   const since30 = new Date(Date.now() - 30 * 86400_000).toISOString();
   const crm = listCrmLinks().reduce((acc, l) => { const st = crmStats(l.client_id, since30); return { sales: acc.sales + st.sales, revenue: acc.revenue + st.revenue, cur: acc.cur || st.currency }; }, { sales: 0, revenue: 0, cur: "" });
 
   // «Зараз важливо» — топ-3: помилки програм → червоні тривоги клієнтів → прострочене → Підтверди. Борги сюди не йдуть (1.12 Саша: «роздратовують»), вони в таблиці бізнесів і «Мої гроші»
   const now3: { t: string; href: string; bad?: boolean; why: string }[] = [
-    ...(broken.some((b) => b.n > 0) ? [{ t: `Помилки: ${broken.filter((b) => b.n > 0).map((b) => `${b.name} ${b.n}`).join(", ")}`, href: "/errors", bad: true, why: "Відкриті проблеми в наших програмах — сторінка «Помилки»" }] : []),
+    ...(broken.some((b) => b.n > 0) ? [{ t: `Помилки: ${broken.filter((b) => b.n > 0).map((b) => `${b.name} ${b.n}`).join(", ")}`, href: "/errors", bad: true, why: "Що в програмах потребує саме тебе (гроші, ключі, кабінети) — решту Claude лагодить сам" }] : []),
     ...attention.flatMap((x) => x.flags.filter((f) => f.level === "bad" && f.kind !== "money").slice(0, 1).map((f) => ({ t: `${x.c.name}: ${f.text}`, href: `/clients/${x.c.id}`, bad: true, why: f.reason ?? f.text }))),
     ...(t.overdue ? [{ t: `${pl(t.overdue, ["задача", "задачі", "задач"])} прострочено`, href: "/tasks?view=overdue", why: "Прострочені задачі" }] : []),
     ...(confirms.length ? [{ t: `Підтверди: ${confirms.length}`, href: "#confirm", why: "Джері знайшов у переписці — ✓ або ✕" }] : []),
@@ -80,7 +80,7 @@ export default function Home() {
   // Таблиця бізнесів (аудит 30.11): ліди Meta сьогодні/7 дн., ціна ліда, реклама, продажі клієнта (окремо від моїх грошей), мені оплачено, борг, програми
   const cm = moneyByClient(today.slice(0, 7));
   let incC = new Map<number, number>();
-  try { incC = openIncidentsByClient(); } catch { /* до міграції 179 */ }
+  try { incC = ownerCounts().byClient; } catch { /* до міграції 179 */ }
   const delta = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
   const pulse = active.map((c) => {
     const accs = accountsForClient(c.id), hasMeta = accs.length > 0;
@@ -137,7 +137,7 @@ export default function Home() {
         <div className="biz-row biz-h">
           <span>Бізнес</span><span title="Ліди Meta за сьогодні (Київ). Заявки з реклами, не унікальні контакти CRM">Ліди сьогодні</span><span>Ліди 7 дн.</span><span>Ціна ліда</span>
           <span title="Витрата на рекламу Meta за 7 днів">Реклама 7 дн.</span><span title="Продажі в CRM клієнта за 30 днів — це гроші клієнта, не твої">Продажі клієнта</span>
-          <span title="Скільки клієнт заплатив тобі цього місяця">Мені оплачено</span><span>Борг</span><span title="Відкриті проблеми в програмах клієнта">Програми</span><span>Оновлено</span>
+          <span title="Скільки клієнт заплатив тобі цього місяця">Мені оплачено</span><span>Борг</span><span title="Що в програмах клієнта потребує саме тебе; решту Claude лагодить сам">Програми</span><span>Оновлено</span>
         </div>
         {pulse.map((r) => (
           <Link key={r.id} href={`/clients/${r.id}`} className="biz-row">
@@ -149,7 +149,7 @@ export default function Home() {
             <span data-l="продажі клієнта" className="biz-n">{r.sales ?? <i title="CRM не підключена">—</i>}{r.sales != null && <em>30 дн.</em>}</span>
             <span data-l="мені оплачено" className={`biz-n${r.received ? " ok" : ""}`}>{r.received ? money(r.received) : "—"}</span>
             <span data-l="борг" className={`biz-n${r.debt ? " bad" : ""}`}>{r.debt ? money(r.debt) : "—"}</span>
-            <span data-l="програми" className={`biz-n${r.inc ? " bad" : ""}`}>{r.inc ? `${r.inc} пробл.` : "ок"}</span>
+            <span data-l="програми" className={`biz-n${r.inc ? " bad" : ""}`}>{r.inc ? `${r.inc} від тебе` : "ок"}</span>
             <span data-l="оновлено" className="biz-n biz-dim">{r.synced ? syncLabel(r.synced) : r.hasMeta ? "ще не було" : "без Meta"}</span>
           </Link>
         ))}
@@ -215,7 +215,7 @@ export default function Home() {
                     <Link key={b.id} href={b.n > 0 ? "/errors" : `/products/${b.id}?v=requests`} className="row">
                       <div className="row-main">
                         <div className="row-title"><Icon name="box" size={14} /> {b.name}</div>
-                        <div className="meta">{b.rq > 0 && <span className="tag warn">правок: {b.rq}</span>}{b.n > 0 && <span className="tag bad">проблем: {b.n}</span>}{b.clients && <span className="tag">{b.clients}</span>}</div>
+                        <div className="meta">{b.rq > 0 && <span className="tag warn">правок: {b.rq}</span>}{b.n > 0 && <span className="tag bad">від тебе: {b.n}</span>}{b.clients && <span className="tag">{b.clients}</span>}</div>
                       </div>
                     </Link>
                   ))}

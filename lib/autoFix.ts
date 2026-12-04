@@ -6,7 +6,8 @@ import { plainError } from "./appErrorText";
 import { createIssue, ensureLabel, githubToken, issueResult, repoOf } from "./github";
 import { logError } from "./log";
 import { getProduct } from "./repo/products";
-import { pendingIncidents, setIncidentIssue, setIncidentResult, workingIncidents, type Incident } from "./repo/incidents";
+import { listIncidents, pendingIncidents, setIncidentIssue, setIncidentResult, setIncidentStatus, workingIncidents, type Incident } from "./repo/incidents";
+import { db } from "./db";
 import { getSetting, setSetting } from "./repo/settings";
 
 export const FIX_LABEL = "client-ops-fix";
@@ -62,7 +63,26 @@ export async function sendToClaude(productId: number, list: Incident[]): Promise
   return url;
 }
 
+// Що реально від Саші — по програмах і по клієнтах (Центр рахує так само, як сторінка «Помилки»)
+export function ownerCounts(): { byProduct: Map<number, number>; byClient: Map<number, number> } {
+  const mine = listIncidents().filter((i) => stageOf(i) === "you");
+  const byProduct = new Map<number, number>(), byClient = new Map<number, number>();
+  for (const i of mine) byProduct.set(i.product_id, (byProduct.get(i.product_id) ?? 0) + 1);
+  const pc = db().prepare("SELECT product_id, client_id FROM product_clients").all() as { product_id: number; client_id: number }[];
+  for (const r of pc) { const n = byProduct.get(r.product_id); if (n) byClient.set(r.client_id, (byClient.get(r.client_id) ?? 0) + n); }
+  return { byProduct, byClient };
+}
+
+// Збій, що минув сам (не код і не від Саші) і не повторювався добу, — закриваємо, щоб ніде не висів «проблемою»
+function settleSelf(): void {
+  for (const i of listIncidents()) if (stageOf(i) === "self" && Date.now() - Date.parse(i.last_at.replace(" ", "T") + "Z") > 24 * 3600_000) {
+    setIncidentStatus(i.id, "fixed");
+    setIncidentResult(i.id, { fixed: true, owner: false, note: "Тимчасовий збій, минув сам" });
+  }
+}
+
 export async function autoFixTick(): Promise<void> {
+  try { settleSelf(); } catch (e) { logError("auto-fix settle", e); }
   if (!autoOn("auto_fix") || !githubToken()) return;
   const now = Date.now();
   const byProduct = new Map<number, Incident[]>();
