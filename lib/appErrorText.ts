@@ -46,6 +46,10 @@ function withService(summary: string, p: Plain): Plain {
   return hit ? { ...p, impact, title: `Закінчились гроші в ${hit.name}`, action: `Поповни баланс ${hit.name}: ${hit.where}. Поки не поповниш — ця функція стоїть.` } : p;
 }
 export function plainError(summary: string): Plain | null {
+  // Датчик тиші каналів у CRM (04.12): «Канал мовчить: Instagram Direct — 26 год …»
+  const sil = summary.match(/Канал мовчить: ([^—]+?) — (\d+) год/);
+  if (sil) return { title: `Мовчить: ${sil[1].trim()}`, impact: `${sil[2]} год нічого не приходить, хоча зазвичай приходить частіше. Можливо, злетіло підключення.`, action: "Глянь у самому сервісі, чи є там нові повідомлення / заявки / дзвінки. Є — скажи Claude в чаті «канал мовчить»; нема — просто тихо, натисни «Зробив».", who: "you" };
+  if (/Канал ожив:/.test(summary)) return { title: "Канал знову працює", impact: "", action: "Нічого.", who: "nobody" };
   for (const [re, p] of RULES) if (re.test(summary)) return withService(summary, p);
   return cached(summary);
 }

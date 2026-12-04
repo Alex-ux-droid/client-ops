@@ -445,6 +445,17 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
     if (rows.length) replaceProjectUsage(productId, day, rows);
   }
   // Помилка → інцидент: однакова причина = один запис; Telegram лише на нову або повернуту (аудит 30.11)
+  // Канал ожив → закриваємо його «мовчить» і коротко кажемо Саші; окремим інцидентом не пишемо
+  const alive = event === "app.error" ? summary.match(/Канал ожив: (.+?)(\s+—\s+×\d+)?$/) : null;
+  if (alive) {
+    const { closeSilence } = await import("./repo/incidents");
+    if (closeSilence(productId, alive[1].trim()) && autoOn("product_alerts")) {
+      const { tg, tgOwner } = await import("./telegram");
+      const owner = tgOwner();
+      if (owner) await tg("sendMessage", { chat_id: owner, text: `✅ Знову працює: ${alive[1].trim()} · ${p.name}` }).catch(() => {});
+    }
+    return { status: 200, body: { ok: true } };
+  }
   const inc = event === "app.error" ? recordIncident(productId, summary) : null;
   if ((event === "app.error" || event === "app.feedback" || event === "app.insight") && autoOn("product_alerts")) void (async () => {
     const { tg, tgOwner } = await import("./telegram");

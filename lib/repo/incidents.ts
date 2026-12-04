@@ -108,3 +108,9 @@ export function openIncidentsByClient(): Map<number, number> {
   const rows = db().prepare("SELECT pc.client_id, COUNT(*) n FROM incidents i JOIN product_clients pc ON pc.product_id = i.product_id WHERE i.status != 'fixed' GROUP BY pc.client_id").all() as { client_id: number; n: number }[];
   return new Map(rows.map((r) => [r.client_id, r.n]));
 }
+
+// Датчик тиші: канал ожив → його відкрите «Канал мовчить» вирішено
+export function closeSilence(productId: number, label: string): boolean {
+  const r = db().prepare("UPDATE incidents SET status = 'fixed', status_at = ?, fixed_at = ?, fix_note = 'Канал ожив сам', needs_owner = 0 WHERE product_id = ? AND status != 'fixed' AND summary LIKE ?").run(now(), now(), productId, `%Канал мовчить: ${label} —%`);
+  return r.changes > 0;
+}
