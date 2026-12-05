@@ -3055,7 +3055,10 @@ button.pop-card.gl-card:hover .gl-edit { color: var(--text); border-color: var(-
   .svc-list .svc-row { grid-template-columns: 1.75rem 1fr auto; }
   .svc-list .svc-row > .svc-cell { grid-column: 2 / -1; }
   .svc-list .svc-row > .svc-price { grid-column: 3; grid-row: 1; }
-  .svc-cap { display: none !important; }
+  .svc-list .svc-cap { display: none !important; }
+  .svc-list .svc-row { row-gap: 0.375rem; }
+  .svc-cell[data-l]::before { content: attr(data-l); color: var(--muted); font-size: 0.8125rem; min-width: 5.5rem; }
+  .svc-col { flex-direction: row; align-items: center; flex-wrap: wrap; }
 }
 .mx-cut-rows details > summary { cursor: pointer; color: var(--link); padding: 0.125rem 0; }
 .mx-cut-rows details[open] > .mx-cut-row { margin-top: 0.375rem; }

@@ -42,17 +42,17 @@ export default function AccessTab({ clientId, err }: { clientId: number; err?: s
               <Pop key={a.id} className={`pop-trigger svc-row${a.status === "off" ? " svc-off" : ""}`} wide title={a.service} trigger={<>
                 <BrandDot text={a.service} size={22} />
                 <span className="svc-name"><b>{a.service}{a.status !== "active" && <span className="tag" style={{ marginLeft: "0.5rem" }}>{ACCESS_STATUS[a.status]}</span>}</b>{a.purpose && <span className="mono">{a.purpose}</span>}</span>
-                <span className="svc-cell">
+                <span className="svc-cell" data-l="Оплата">
                   {free ? <span className="mono">не треба</span> : a.next_pay ? <>
                     <b>{fmtDate(a.next_pay)}</b>
                     {d != null && <span className={`tag ${d <= 3 ? "bad" : d <= 14 ? "warn" : ""}`}>{dueText(d)}</span>}
                   </> : <span className="svc-miss">вкажи дату</span>}
                 </span>
-                <span className="svc-cell svc-col">
+                <span className="svc-cell svc-col" data-l="Платить">
                   <span className={`svc-payer ${a.payer}`}>{a.payer === "mine" ? "Я" : "Клієнт"}</span>
                   {a.pay_method ? <span className="mono">{a.pay_method}</span> : <span className="svc-miss">чия карта?</span>}
                 </span>
-                <span className="svc-cell">{a.account_holder || <span className="svc-miss">не вказано</span>}</span>
+                <span className="svc-cell" data-l="Акаунт на">{a.account_holder || <span className="svc-miss">не вказано</span>}</span>
                 <span className="svc-price">{price(a) || <span className="svc-miss">ціна?</span>}</span>
               </>}>
                 <Details a={a} clientId={clientId} />
