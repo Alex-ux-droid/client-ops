@@ -3,9 +3,10 @@
 import { db } from "../db";
 import { addMonths, listAccess, nextPayOf, type Access } from "./access";
 
+const dmy = (d: string) => d.split("-").reverse().join(".");
 export const SPEND_CAT = { ads: "Реклама", hosting: "Сервери й база", connectors: "Звʼязок і месенджери", software: "Софт і сервіси", other: "Інше" } as const;
 export type SpendCat = keyof typeof SPEND_CAT;
-export type SpendRow = { key: string; cat: SpendCat; name: string; amount: number; currency: string; kind: "paid" | "plan" | "meta"; note: string };
+export type SpendRow = { key: string; cat: SpendCat; name: string; amount: number; currency: string; kind: "paid" | "plan" | "meta"; note: string; items?: { label: string; amount: number; extra: string }[] };
 
 export function guessCat(a: Pick<Access, "service" | "purpose"> & { category?: string }): SpendCat {
   if (a.category && a.category in SPEND_CAT) return a.category as SpendCat;
@@ -34,14 +35,16 @@ export function clientSpend(clientId: number, from: string, to: string, only?: s
   const rows: SpendRow[] = [];
   const meta = db().prepare(`SELECT a.name, a.currency, SUM(d.spend) v FROM meta_daily d JOIN meta_accounts a ON a.account_id = d.account_id
     WHERE a.client_id = ? AND d.date BETWEEN ? AND ? GROUP BY a.account_id HAVING v > 0`).all(clientId, from, to) as { name: string; currency: string; v: number }[];
-  for (const m of meta) rows.push({ key: "meta", cat: "ads", name: `Meta Ads${meta.length > 1 && m.name ? ` · ${m.name}` : ""}`, amount: Math.round(m.v * 100) / 100, currency: m.currency || "USD", kind: "meta", note: "з рекламного кабінету" });
+  for (const m of meta) rows.push({ key: "meta", cat: "ads", name: `Meta Ads${meta.length > 1 && m.name ? ` · ${m.name}` : ""}`, amount: Math.round(m.v * 100) / 100, currency: m.currency || "USD", kind: "meta", note: "з рекламного кабінету",
+    items: metaCampaigns(clientId, from, to).filter((c) => c.currency === (m.currency || "USD")).map((c) => ({ label: c.name, amount: c.spend, extra: c.leads ? `${c.leads} заявок · ${Math.round((c.spend / c.leads) * 100) / 100} ${c.currency} за заявку` : "" })) });
   for (const a of listAccess(clientId)) {
     const cat = guessCat(a);
-    const logs = db().prepare("SELECT day, amount, currency, months, discount FROM client_access_log WHERE access_id = ? AND amount IS NOT NULL AND amount > 0 AND day BETWEEN ? AND ?").all(a.id, from, to) as { day: string; amount: number; currency: string; months: number | null; discount: number | null }[];
+    const logs = db().prepare("SELECT day, text, amount, currency, months, discount FROM client_access_log WHERE access_id = ? AND amount IS NOT NULL AND amount > 0 AND day BETWEEN ? AND ?").all(a.id, from, to) as { day: string; text: string; amount: number; currency: string; months: number | null; discount: number | null }[];
     if (logs.length) {
       for (const l of logs) {
-        const bits = [l.months && l.months > 1 ? `за ${l.months} міс.` : "", l.discount ? `знижка ${l.discount.toLocaleString("uk-UA")} ${l.currency || a.currency}` : ""].filter(Boolean);
-        if (a.payer === "mine") bits.push("з моєї карти");
+        const card = l.text.includes(" · ") ? l.text.split(" · ").slice(1).join(" · ") : "";
+        const bits = [`оплачено ${dmy(l.day)}`, l.months ? `за ${l.months} міс.` : "", l.discount ? `знижка ${l.discount.toLocaleString("uk-UA")} ${l.currency || a.currency}` : "", card].filter(Boolean);
+        if (a.payer === "mine" && !card) bits.push("з моєї карти");
         rows.push({ key: `a${a.id}`, cat, name: a.service, amount: Math.round(l.amount * 100) / 100, currency: l.currency || a.currency, kind: "paid", note: bits.join(", ") });
       }
       continue;
@@ -63,7 +66,6 @@ export const totals = (rows: SpendRow[]) => {
 };
 
 const fmt = (v: number, c: string) => `${v.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${c}`;
-const dmy = (d: string) => d.split("-").reverse().join(".");
 // Готовий текст звіту клієнту (для месенджера): категорії → рядки → разом
 export function reportText(client: string, from: string, to: string, rows: SpendRow[]): string {
   const out = [`Витрати ${client} за ${dmy(from)} – ${dmy(to)}`, ""];
@@ -71,7 +73,10 @@ export function reportText(client: string, from: string, to: string, rows: Spend
     const rs = rows.filter((r) => r.cat === cat);
     if (!rs.length) continue;
     out.push(`${SPEND_CAT[cat]}:`);
-    for (const r of rs) out.push(`• ${r.name} — ${fmt(r.amount, r.currency)}${r.note ? ` (${r.note})` : ""}${r.kind === "plan" ? " (за тарифом)" : ""}`);
+    for (const r of rs) {
+      out.push(`• ${r.name} — ${fmt(r.amount, r.currency)}${r.note ? ` (${r.note})` : ""}${r.kind === "plan" ? " (за тарифом, оплату не відмічено)" : ""}`);
+      for (const it of r.items ?? []) out.push(`   – ${it.label}: ${fmt(it.amount, r.currency)}${it.extra ? ` (${it.extra})` : ""}`);
+    }
     out.push("");
   }
   const t = totals(rows);
@@ -100,3 +105,11 @@ export function spendPresets() {
 
 // Рекламні кабінети Meta клієнта (рядок «Meta Ads» у таблиці сервісів)
 export const metaAccounts = (clientId: number) => db().prepare("SELECT account_id, name, currency, account_status FROM meta_accounts WHERE client_id = ?").all(clientId) as { account_id: string; name: string; currency: string; account_status: number | null }[];
+
+// Кампанії Meta з витратами за період (за що саме пішли гроші на рекламу)
+export function metaCampaigns(clientId: number, from: string, to: string) {
+  return (db().prepare(`SELECT COALESCE(NULLIF(c.name, ''), d.campaign_id) name, a.currency, SUM(d.spend) spend, SUM(d.leads) leads
+    FROM meta_daily d JOIN meta_accounts a ON a.account_id = d.account_id LEFT JOIN meta_campaigns c ON c.campaign_id = d.campaign_id
+    WHERE a.client_id = ? AND d.date BETWEEN ? AND ? GROUP BY d.campaign_id HAVING spend > 0 ORDER BY spend DESC`).all(clientId, from, to) as { name: string; currency: string; spend: number; leads: number }[])
+    .map((r) => ({ ...r, currency: r.currency || "USD", spend: Math.round(r.spend * 100) / 100 }));
+}

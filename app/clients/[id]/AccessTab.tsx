@@ -5,7 +5,9 @@ import { accessDeleteAction, accessLogAction, accessPayAction, accessSaveAction 
 import { ACCESS_OWNERS, ACCESS_PAYER, ACCESS_PERIOD, ACCESS_STATUS, accessLog, listAccess, monthlyCost, nextPayOf, PERIOD_MONTHS, type Access } from "@/lib/repo/access";
 import { fmtDate } from "@/lib/dates";
 import { BrandDot } from "@/components/Brand";
-import { SPEND_CAT, clientSpend, metaAccounts, spendPeriod, spendPresets, totals, type SpendCat } from "@/lib/repo/clientSpend";
+import SpendReportView from "./SpendReportView";
+import { getClientRow } from "@/lib/repo/clients";
+import { SPEND_CAT, clientSpend, metaAccounts, metaCampaigns, spendPeriod, spendPresets, totals, type SpendCat } from "@/lib/repo/clientSpend";
 
 // Сервіси й доступи клієнта — мінімально: «+ Сервіс», що скоро платити, список; деталі, журнал і правка — по кліку.
 // Паролів і повних номерів карт тут нема — система їх не приймає.
@@ -15,7 +17,7 @@ const sum = (m: Record<string, number>) => Object.entries(m).map(([c, v]) => `${
 const price = (a: Access) => (a.period === "free" ? "безкоштовно" : a.cost != null ? `${a.cost.toLocaleString("uk-UA")} ${a.currency}${a.period === "month" ? "/міс" : a.period === "year" ? "/рік" : a.period === "quarter" ? "/3 міс" : " разово"}` : "");
 const dueText = (d: number) => (d < 0 ? `прострочено ${-d} дн.` : d === 0 ? "сьогодні" : `через ${d} дн.`);
 
-export default function AccessTab({ clientId, err, pf, pt }: { clientId: number; err?: string; pf?: string; pt?: string }) {
+export default function AccessTab({ clientId, err, pf, pt, rep, sel }: { clientId: number; err?: string; pf?: string; pt?: string; rep?: string; sel?: string | string[] }) {
   const list = listAccess(clientId);
   const m = monthlyCost(list);
   const { from, to } = spendPeriod(pf, pt);
@@ -26,6 +28,9 @@ export default function AccessTab({ clientId, err, pf, pt }: { clientId: number;
   const planned = (key: string) => rows.some((r) => r.key === key && r.kind === "plan");
   const meta = metaAccounts(clientId);
   const total = [sum(m.client) && `клієнт ${sum(m.client)}`, sum(m.mine) && `мої ${sum(m.mine)}`].filter(Boolean).join(" · ");
+  const picked = sel ? (Array.isArray(sel) ? sel : [sel]) : undefined;
+  const name = getClientRow(clientId)?.name ?? "";
+  const camps = metaCampaigns(clientId, from, to);
   const href = (f: string, t2: string) => `/clients/${clientId}?tab=access&pf=${f}&pt=${t2}`;
   const services = [...list].sort((x, y) => (x.status === "off" ? 1 : 0) - (y.status === "off" ? 1 : 0) || (nextPayOf(x) ?? "9").localeCompare(nextPayOf(y) ?? "9"));
   return (
@@ -50,7 +55,15 @@ export default function AccessTab({ clientId, err, pf, pt }: { clientId: number;
         {total && <div><span className="mono">Підписки на місяць</span><b style={{ fontSize: "0.9375rem" }}>{total}</b></div>}
       </div>
 
-      <form id="spend-rep" action={`/clients/${clientId}/spend`} target="_blank"><input type="hidden" name="pf" value={from} /><input type="hidden" name="pt" value={to} /></form>
+      <form id="spend-rep"><input type="hidden" name="tab" value="access" /><input type="hidden" name="pf" value={from} /><input type="hidden" name="pt" value={to} /><input type="hidden" name="rep" value="1" /></form>
+      {rep && (
+        <Pop defaultOpen wide className="pop-hidden" title="Звіт клієнту" trigger={<span />}>
+          <div className="stack" style={{ gap: "0.75rem" }}>
+            <SpendReportView name={name} from={from} to={to} rows={clientSpend(clientId, from, to, picked)} />
+            <a className="btn small" href={`/clients/${clientId}/spend?pf=${from}&pt=${to}${(picked ?? []).map((k) => `&s=${k}`).join("")}`} target="_blank" rel="noreferrer">Друк / зберегти PDF ↗</a>
+          </div>
+        </Pop>
+      )}
       <div className="svc-list">
         <div className="svc-line svc-cap-line" aria-hidden><span className="svc-chk" /><div className="svc-row svc-cap"><span /><span>Сервіс</span><span>Наступна оплата</span><span>Хто платить · карта · акаунт</span><span className="svc-price">Ціна</span><span className="svc-price">За період</span></div></div>
         {meta.length > 0 && (
@@ -65,8 +78,17 @@ export default function AccessTab({ clientId, err, pf, pt }: { clientId: number;
               <span className="svc-price svc-spent">{spentOf("meta") || "—"}</span>
             </>}>
               <div className="stack" style={{ gap: "0.75rem" }}>
-                <p style={{ margin: 0 }}>Скільки витратили на рекламу — береться з рекламного кабінету автоматично, нічого вписувати не треба.</p>
-                <p className="mono" style={{ margin: 0 }}>За {fmtDate(from)} – {fmtDate(to)}: <b>{spentOf("meta") || "0"}</b></p>
+                <p className="mono" style={{ margin: 0 }}>За {fmtDate(from)} – {fmtDate(to)} списано з карти в кабінеті: <b>{spentOf("meta") || "0"}</b>. Береться з кабінету автоматично.</p>
+                {camps.length > 0 ? (
+                  <div className="svc-hist">
+                    {camps.map((c, i) => (
+                      <div key={i} className="svc-hist-row">
+                        <span className="grow"><b>{c.name}</b>{c.leads ? <span className="mono"> · {c.leads} заявок · {Math.round((c.spend / c.leads) * 100) / 100} {c.currency} за заявку</span> : null}</span>
+                        <b>{c.spend.toLocaleString("uk-UA")} {c.currency}</b>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="mono" style={{ margin: 0 }}>За цей період реклама не крутилась.</p>}
                 <a className="btn small" href={`/clients/${clientId}?tab=meta`}>Відкрити Meta Ads →</a>
               </div>
             </Pop>
@@ -103,7 +125,7 @@ export default function AccessTab({ clientId, err, pf, pt }: { clientId: number;
         })}
         {!services.length && !meta.length && <p className="mono" style={{ padding: "1rem" }}>Порожньо. Додай, що підключив клієнту, — або напиши Джері: «підключив їм E-chat, 500 грн/міс з карти клієнта 4521».</p>}
       </div>
-      <span className="mono">Галочки — що піде у звіт клієнту (зняв — не піде). «За тарифом» — оплата мала бути, але не відмічена кнопкою «Оплатили».</span>
+      <span className="mono">Галочки — що піде у звіт клієнту (зняв — не піде), далі «Звіт клієнту». «За тарифом» — оплата мала бути, але не відмічена кнопкою «Оплатили».</span>
     </div>
   );
 }

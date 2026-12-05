@@ -4,11 +4,13 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-export default function Pop({ trigger, title, sub, children, className = "pop-trigger", wide, closeOnSubmit }: {
+export default function Pop({ trigger, title, sub, children, className = "pop-trigger", wide, closeOnSubmit, defaultOpen }: {
   trigger: React.ReactNode; title?: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode; className?: string; wide?: boolean;
   /** закрити після відправки форми або кліку по посиланню всередині (дані збережуться і сторінка оновиться сама) */ closeOnSubmit?: boolean;
+  /** відкрити одразу після завантаження сторінки (напр. звіт після вибору галочок) */ defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen]);
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
