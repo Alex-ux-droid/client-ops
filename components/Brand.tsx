@@ -32,7 +32,22 @@ export function brandOf(text: string): { name: string } | undefined {
 // Темні логотипи (GitHub, Next.js, Notion…) на темному фоні не видно — малюємо їх білим
 const dark = (hex: string) => { const n = parseInt(hex, 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 70; };
 
+// E-chat (конектор месенджерів) — свого знака в Simple Icons нема: бульбашка з градієнтом і «E», як у їхньому лого
+const ECHAT = /e[- ]?chat|е-чат|ечат/i;
+function EchatIcon({ size }: { size: number }) {
+  return (
+    <span className="bd bd-logo" title="E-chat" style={{ width: size + 6, height: size + 6, background: "#fff" }} aria-hidden>
+      <svg viewBox="0 0 24 24" width={size} height={size}>
+        <defs><linearGradient id="echat-g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#2f8bff" /><stop offset="1" stopColor="#b25cff" /></linearGradient></defs>
+        <path d="M12 2.2a9.6 9.6 0 1 0 5.9 17.2l3.6 2.2-1.3-4.3A9.6 9.6 0 0 0 12 2.2Z" fill="none" stroke="url(#echat-g)" strokeWidth="2.2" strokeLinejoin="round" />
+        <text x="12.3" y="16.4" textAnchor="middle" fontSize="11.5" fontWeight="900" fontStyle="italic" fontFamily="Arial, sans-serif" fill="#111">E</text>
+      </svg>
+    </span>
+  );
+}
+
 export function BrandDot({ text, size = 18 }: { text: string; size?: number }) {
+  if (ECHAT.test(text)) return <EchatIcon size={size} />;
   const r = RULES.find((x) => x.re.test(text));
   const ic = r?.slug ? SET[r.slug] : undefined;
   if (ic) return (
