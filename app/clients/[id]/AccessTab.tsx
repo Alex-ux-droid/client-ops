@@ -4,6 +4,7 @@ import Pop from "@/components/Pop";
 import { accessCheckedAction, accessDeleteAction, accessLogAction, accessSaveAction } from "@/app/actions";
 import { ACCESS_OWNERS, ACCESS_PAYER, ACCESS_PERIOD, ACCESS_STATUS, accessLog, listAccess, monthlyCost, type Access } from "@/lib/repo/access";
 import { fmtDate } from "@/lib/dates";
+import { BrandDot } from "@/components/Brand";
 
 // Сервіси й доступи клієнта — мінімально: «+ Сервіс», що скоро платити, список; деталі, журнал і правка — по кліку.
 // Паролів і повних номерів карт тут нема — система їх не приймає.
@@ -33,14 +34,26 @@ export default function AccessTab({ clientId, err }: { clientId: number; err?: s
       )}
       {list.length === 0 ? <p className="mono">Порожньо. Додай, що підключив клієнту, — або напиши Джері: «підключив їм E-chat, 500 грн/міс з карти клієнта 4521».</p> : (
         <div className="svc-list">
-          {list.map((a) => {
+          <div className="svc-row svc-cap" aria-hidden><span /><span>Сервіс</span><span>Наступна оплата</span><span>Хто платить · карта</span><span>На кого акаунт</span><span className="svc-price">Ціна</span></div>
+          {[...list].sort((x, y) => (x.status === "off" ? 1 : 0) - (y.status === "off" ? 1 : 0) || (x.next_pay ?? "9").localeCompare(y.next_pay ?? "9")).map((a) => {
             const d = a.next_pay && a.status !== "off" ? daysTo(a.next_pay) : null;
+            const free = a.period === "free";
             return (
-              <Pop key={a.id} className="pop-trigger svc-row" wide title={a.service} trigger={<>
-                <span className="grow svc-name"><b>{a.service}</b>{a.purpose && <span className="mono">{a.purpose}</span>}</span>
-                {price(a) && <span>{price(a)}</span>}
-                {d != null && <span className={`tag ${d <= 3 ? "bad" : d <= 14 ? "warn" : ""}`}>{d <= 14 ? dueText(d) : fmtDate(a.next_pay)}</span>}
-                {a.status !== "active" && <span className="tag">{ACCESS_STATUS[a.status]}</span>}
+              <Pop key={a.id} className={`pop-trigger svc-row${a.status === "off" ? " svc-off" : ""}`} wide title={a.service} trigger={<>
+                <BrandDot text={a.service} size={22} />
+                <span className="svc-name"><b>{a.service}{a.status !== "active" && <span className="tag" style={{ marginLeft: "0.5rem" }}>{ACCESS_STATUS[a.status]}</span>}</b>{a.purpose && <span className="mono">{a.purpose}</span>}</span>
+                <span className="svc-cell">
+                  {free ? <span className="mono">не треба</span> : a.next_pay ? <>
+                    <b>{fmtDate(a.next_pay)}</b>
+                    {d != null && <span className={`tag ${d <= 3 ? "bad" : d <= 14 ? "warn" : ""}`}>{dueText(d)}</span>}
+                  </> : <span className="svc-miss">вкажи дату</span>}
+                </span>
+                <span className="svc-cell svc-col">
+                  <span className={`svc-payer ${a.payer}`}>{a.payer === "mine" ? "Я" : "Клієнт"}</span>
+                  {a.pay_method ? <span className="mono">{a.pay_method}</span> : <span className="svc-miss">чия карта?</span>}
+                </span>
+                <span className="svc-cell">{a.account_holder || <span className="svc-miss">не вказано</span>}</span>
+                <span className="svc-price">{price(a) || <span className="svc-miss">ціна?</span>}</span>
               </>}>
                 <Details a={a} clientId={clientId} />
               </Pop>
