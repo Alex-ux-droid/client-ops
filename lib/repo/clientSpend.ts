@@ -5,7 +5,7 @@ import { addMonths, listAccess, nextPayOf, type Access } from "./access";
 
 export const SPEND_CAT = { ads: "Реклама", hosting: "Сервери й база", connectors: "Звʼязок і месенджери", software: "Софт і сервіси", other: "Інше" } as const;
 export type SpendCat = keyof typeof SPEND_CAT;
-export type SpendRow = { cat: SpendCat; name: string; amount: number; currency: string; kind: "paid" | "plan" | "meta"; note: string };
+export type SpendRow = { key: string; cat: SpendCat; name: string; amount: number; currency: string; kind: "paid" | "plan" | "meta"; note: string };
 
 export function guessCat(a: Pick<Access, "service" | "purpose"> & { category?: string }): SpendCat {
   if (a.category && a.category in SPEND_CAT) return a.category as SpendCat;
@@ -30,11 +30,11 @@ function dueDates(a: Access, from: string, to: string): string[] {
   return out;
 }
 
-export function clientSpend(clientId: number, from: string, to: string): SpendRow[] {
+export function clientSpend(clientId: number, from: string, to: string, only?: string[]): SpendRow[] {
   const rows: SpendRow[] = [];
   const meta = db().prepare(`SELECT a.name, a.currency, SUM(d.spend) v FROM meta_daily d JOIN meta_accounts a ON a.account_id = d.account_id
     WHERE a.client_id = ? AND d.date BETWEEN ? AND ? GROUP BY a.account_id HAVING v > 0`).all(clientId, from, to) as { name: string; currency: string; v: number }[];
-  for (const m of meta) rows.push({ cat: "ads", name: `Meta Ads${meta.length > 1 && m.name ? ` · ${m.name}` : ""}`, amount: Math.round(m.v * 100) / 100, currency: m.currency || "USD", kind: "meta", note: "з рекламного кабінету" });
+  for (const m of meta) rows.push({ key: "meta", cat: "ads", name: `Meta Ads${meta.length > 1 && m.name ? ` · ${m.name}` : ""}`, amount: Math.round(m.v * 100) / 100, currency: m.currency || "USD", kind: "meta", note: "з рекламного кабінету" });
   for (const a of listAccess(clientId)) {
     const cat = guessCat(a);
     const logs = db().prepare("SELECT day, amount, currency, months, discount FROM client_access_log WHERE access_id = ? AND amount IS NOT NULL AND amount > 0 AND day BETWEEN ? AND ?").all(a.id, from, to) as { day: string; amount: number; currency: string; months: number | null; discount: number | null }[];
@@ -42,7 +42,7 @@ export function clientSpend(clientId: number, from: string, to: string): SpendRo
       for (const l of logs) {
         const bits = [l.months && l.months > 1 ? `за ${l.months} міс.` : "", l.discount ? `знижка ${l.discount.toLocaleString("uk-UA")} ${l.currency || a.currency}` : ""].filter(Boolean);
         if (a.payer === "mine") bits.push("з моєї карти");
-        rows.push({ cat, name: a.service, amount: Math.round(l.amount * 100) / 100, currency: l.currency || a.currency, kind: "paid", note: bits.join(", ") });
+        rows.push({ key: `a${a.id}`, cat, name: a.service, amount: Math.round(l.amount * 100) / 100, currency: l.currency || a.currency, kind: "paid", note: bits.join(", ") });
       }
       continue;
     }
@@ -50,10 +50,10 @@ export function clientSpend(clientId: number, from: string, to: string): SpendRo
     const np = nextPayOf(a);
     if (np && np > to) continue;
     const due = a.period === "once" ? (a.connected_at && a.connected_at >= from && a.connected_at <= to && a.cost ? [a.connected_at] : []) : dueDates(a, from, to);
-    if (due.length && a.cost) rows.push({ cat, name: a.service, amount: Math.round(a.cost * due.length * 100) / 100, currency: a.currency, kind: "plan", note: [a.period === "quarter" ? "раз на 3 міс." : due.length > 1 ? `${due.length} × ${a.cost}` : "", a.payer === "mine" ? "з моєї карти" : ""].filter(Boolean).join(", ") });
+    if (due.length && a.cost) rows.push({ key: `a${a.id}`, cat, name: a.service, amount: Math.round(a.cost * due.length * 100) / 100, currency: a.currency, kind: "plan", note: [a.period === "quarter" ? "раз на 3 міс." : due.length > 1 ? `${due.length} × ${a.cost}` : "", a.payer === "mine" ? "з моєї карти" : ""].filter(Boolean).join(", ") });
   }
   const order = Object.keys(SPEND_CAT);
-  return rows.sort((x, y) => order.indexOf(x.cat) - order.indexOf(y.cat) || y.amount - x.amount);
+  return rows.filter((r) => !only?.length || only.includes(r.key)).sort((x, y) => order.indexOf(x.cat) - order.indexOf(y.cat) || y.amount - x.amount);
 }
 
 export const totals = (rows: SpendRow[]) => {
@@ -97,3 +97,6 @@ export function spendPresets() {
     { label: "7 днів", from: week, to: today },
   ];
 }
+
+// Рекламні кабінети Meta клієнта (рядок «Meta Ads» у таблиці сервісів)
+export const metaAccounts = (clientId: number) => db().prepare("SELECT account_id, name, currency, account_status FROM meta_accounts WHERE client_id = ?").all(clientId) as { account_id: string; name: string; currency: string; account_status: number | null }[];

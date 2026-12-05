@@ -1,22 +1,24 @@
 import { notFound } from "next/navigation";
 import { getClientRow } from "@/lib/repo/clients";
-import { SPEND_CAT, clientSpend, spendPeriod, totals, type SpendCat } from "@/lib/repo/clientSpend";
+import { SPEND_CAT, clientSpend, reportText, spendPeriod, totals, type SpendCat } from "@/lib/repo/clientSpend";
+import MdCopy from "@/components/MdCopy";
 import { fmtDate } from "@/lib/dates";
 import PrintButton from "./PrintButton";
 
 // Звіт витрат клієнту для друку / «Зберегти як PDF»
-export default async function SpendReport({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pf?: string; pt?: string }> }) {
+export default async function SpendReport({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pf?: string; pt?: string; s?: string | string[] }> }) {
   const id = Number((await params).id);
   const c = getClientRow(id) as { name?: string } | undefined;
   if (!c) notFound();
   const sp = await searchParams;
   const { from, to } = spendPeriod(sp.pf, sp.pt);
-  const rows = clientSpend(id, from, to);
+  const only = sp.s ? (Array.isArray(sp.s) ? sp.s : [sp.s]) : undefined;
+  const rows = clientSpend(id, from, to, only);
   const t = totals(rows);
   const money = (m: Record<string, number>) => Object.entries(m).map(([cur, v]) => `${v.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${cur}`).join(" + ") || "0";
   return (
     <div className="spend-print">
-      <div className="no-print" style={{ marginBottom: "1rem" }}><PrintButton /></div>
+      <div className="no-print stack" style={{ marginBottom: "1.5rem", gap: "0.75rem" }}><div className="inline"><PrintButton /><span className="mono">або скопіюй текст у месенджер:</span></div><MdCopy label="Текст для клієнта" text={reportText(c.name ?? "", from, to, rows)} /></div>
       <h1>Звіт про витрати</h1>
       <p className="spend-print-sub">{c.name} · {fmtDate(from)} – {fmtDate(to)}</p>
       {(Object.keys(SPEND_CAT) as SpendCat[]).filter((k) => rows.some((r) => r.cat === k)).map((k) => {

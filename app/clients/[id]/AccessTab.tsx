@@ -5,9 +5,7 @@ import { accessCheckedAction, accessDeleteAction, accessLogAction, accessPayActi
 import { ACCESS_OWNERS, ACCESS_PAYER, ACCESS_PERIOD, ACCESS_STATUS, accessLog, listAccess, monthlyCost, nextPayOf, PERIOD_MONTHS, type Access } from "@/lib/repo/access";
 import { fmtDate } from "@/lib/dates";
 import { BrandDot } from "@/components/Brand";
-import MdCopy from "@/components/MdCopy";
-import { SPEND_CAT, clientSpend, reportText, spendPeriod, spendPresets, totals, type SpendCat } from "@/lib/repo/clientSpend";
-import { getClientRow } from "@/lib/repo/clients";
+import { SPEND_CAT, clientSpend, metaAccounts, spendPeriod, spendPresets, totals, type SpendCat } from "@/lib/repo/clientSpend";
 
 // Сервіси й доступи клієнта — мінімально: «+ Сервіс», що скоро платити, список; деталі, журнал і правка — по кліку.
 // Паролів і повних номерів карт тут нема — система їх не приймає.
@@ -20,32 +18,69 @@ const dueText = (d: number) => (d < 0 ? `прострочено ${-d} дн.` : d
 export default function AccessTab({ clientId, err, pf, pt }: { clientId: number; err?: string; pf?: string; pt?: string }) {
   const list = listAccess(clientId);
   const m = monthlyCost(list);
-  const soon = list.map((a) => ({ ...a, next_pay: a.status !== "off" ? nextPayOf(a) : null })).filter((a) => a.next_pay && daysTo(a.next_pay) <= 14).sort((a, b) => a.next_pay!.localeCompare(b.next_pay!));
+  const { from, to } = spendPeriod(pf, pt);
+  const rows = clientSpend(clientId, from, to);
+  const t = totals(rows);
+  const cats = (Object.keys(SPEND_CAT) as SpendCat[]).filter((c) => rows.some((r) => r.cat === c));
+  const spentOf = (key: string) => Object.entries(totals(rows.filter((r) => r.key === key))).map(([c, v]) => `${v.toLocaleString("uk-UA")} ${c}`).join(" + ");
+  const planned = (key: string) => rows.some((r) => r.key === key && r.kind === "plan");
+  const meta = metaAccounts(clientId);
   const total = [sum(m.client) && `клієнт ${sum(m.client)}`, sum(m.mine) && `мої ${sum(m.mine)}`].filter(Boolean).join(" · ");
+  const href = (f: string, t2: string) => `/clients/${clientId}?tab=access&pf=${f}&pt=${t2}`;
+  const services = [...list].sort((x, y) => (x.status === "off" ? 1 : 0) - (y.status === "off" ? 1 : 0) || (nextPayOf(x) ?? "9").localeCompare(nextPayOf(y) ?? "9"));
   return (
-    <div className="stack" style={{ gap: "0.75rem" }}>
+    <div className="stack" style={{ gap: "0.875rem" }}>
       {err && <div className="mx-warn">{err}</div>}
-      <Spend clientId={clientId} pf={pf} pt={pt} />
-      <h2 className="svc-h">Підключені сервіси</h2>
-      <div className="inline" style={{ flexWrap: "wrap" }}>
-        <Pop className="pop-trigger pop-inline" closeOnSubmit title="Новий сервіс" trigger={<span className="btn small">+ Сервіс</span>}><AccessForm clientId={clientId} /></Pop>
-        <span className="grow" />
-        {total && <span className="mono">на місяць: {total}</span>}
-      </div>
-      {soon.length > 0 && (
-        <div className="svc-soon">
-          {soon.map((a) => <span key={a.id} className={daysTo(a.next_pay!) <= 3 ? "bad" : ""}><b>{a.service}</b> · {fmtDate(a.next_pay)} · {dueText(daysTo(a.next_pay!))}{a.cost != null ? ` · ${a.cost.toLocaleString("uk-UA")} ${a.currency}` : ""}</span>)}
+      <div className="spend-head">
+        <div className="spend-per">
+          {spendPresets().map((p) => <a key={p.label} href={href(p.from, p.to)} className={`pill-btn${p.from === from && p.to === to ? " on" : ""}`}>{p.label}</a>)}
+          <form className="spend-dates">
+            <input type="hidden" name="tab" value="access" />
+            <input type="date" name="pf" defaultValue={from} aria-label="З" /><span>–</span><input type="date" name="pt" defaultValue={to} aria-label="По" />
+            <button className="ghost small">Показати</button>
+          </form>
         </div>
-      )}
-      {list.length === 0 ? <p className="mono">Порожньо. Додай, що підключив клієнту, — або напиши Джері: «підключив їм E-chat, 500 грн/міс з карти клієнта 4521».</p> : (
-        <div className="svc-list">
-          <div className="svc-row svc-cap" aria-hidden><span /><span>Сервіс</span><span>Наступна оплата</span><span>Хто платить · карта</span><span>На кого акаунт</span><span className="svc-price">Ціна</span></div>
-          {[...list].sort((x, y) => (x.status === "off" ? 1 : 0) - (y.status === "off" ? 1 : 0) || (x.next_pay ?? "9").localeCompare(y.next_pay ?? "9")).map((a) => {
-            const np = a.status !== "off" ? nextPayOf(a) : null;
-            const d = np ? daysTo(np) : null;
-            const free = a.period === "free";
-            return (
-              <Pop key={a.id} className={`pop-trigger svc-row${a.status === "off" ? " svc-off" : ""}`} wide title={a.service} trigger={<>
+        <span className="grow" />
+        <Pop className="pop-trigger pop-inline" closeOnSubmit title="Новий сервіс" trigger={<span className="btn small ghost">+ Сервіс</span>}><AccessForm clientId={clientId} /></Pop>
+        <button className="small" form="spend-rep">Звіт клієнту</button>
+      </div>
+      <div className="spend-total">
+        <div><span className="mono">Витрачено за {fmtDate(from)} – {fmtDate(to)}</span><b>{rows.length ? Object.entries(t).map(([c, v]) => `${v.toLocaleString("uk-UA")} ${c}`).join(" + ") : "0"}</b></div>
+        {cats.map((c) => <div key={c}><span className="mono">{SPEND_CAT[c]}</span><b>{Object.entries(totals(rows.filter((r) => r.cat === c))).map(([cur, v]) => `${v.toLocaleString("uk-UA")} ${cur}`).join(" + ")}</b></div>)}
+        {total && <div><span className="mono">Підписки на місяць</span><b style={{ fontSize: "0.9375rem" }}>{total}</b></div>}
+      </div>
+
+      <form id="spend-rep" action={`/clients/${clientId}/spend`} target="_blank"><input type="hidden" name="pf" value={from} /><input type="hidden" name="pt" value={to} /></form>
+      <div className="svc-list">
+        <div className="svc-line svc-cap-line" aria-hidden><span className="svc-chk" /><div className="svc-row svc-cap"><span /><span>Сервіс</span><span>Наступна оплата</span><span>Хто платить · карта · акаунт</span><span className="svc-price">Ціна</span><span className="svc-price">За період</span></div></div>
+        {meta.length > 0 && (
+          <div className="svc-line">
+            <label className="svc-chk" title="У звіт"><input type="checkbox" name="s" value="meta" form="spend-rep" defaultChecked /></label>
+            <Pop className="pop-trigger svc-row" wide title="Meta Ads" trigger={<>
+              <BrandDot text="Meta" size={22} />
+              <span className="svc-name"><b>Meta Ads</b><span className="mono">Реклама · {meta.map((x) => x.name || x.account_id).join(", ")}</span></span>
+              <span className="svc-cell" data-l="Оплата"><span className="mono">списує сам кабінет</span></span>
+              <span className="svc-cell svc-col" data-l="Платить"><span className="svc-payer client">Клієнт</span><span className="mono">карта в кабінеті Meta</span></span>
+              <span className="svc-price"><span className="mono">за рекламу</span></span>
+              <span className="svc-price svc-spent">{spentOf("meta") || "—"}</span>
+            </>}>
+              <div className="stack" style={{ gap: "0.75rem" }}>
+                <p style={{ margin: 0 }}>Скільки витратили на рекламу — береться з рекламного кабінету автоматично, нічого вписувати не треба.</p>
+                <p className="mono" style={{ margin: 0 }}>За {fmtDate(from)} – {fmtDate(to)}: <b>{spentOf("meta") || "0"}</b></p>
+                <a className="btn small" href={`/clients/${clientId}?tab=meta`}>Відкрити Meta Ads →</a>
+              </div>
+            </Pop>
+          </div>
+        )}
+        {services.map((a) => {
+          const np = a.status !== "off" ? nextPayOf(a) : null;
+          const d = np ? daysTo(np) : null;
+          const free = a.period === "free";
+          const sp = spentOf(`a${a.id}`);
+          return (
+            <div key={a.id} className={`svc-line${a.status === "off" ? " svc-off" : ""}`}>
+              <label className="svc-chk" title="У звіт"><input type="checkbox" name="s" value={`a${a.id}`} form="spend-rep" defaultChecked /></label>
+              <Pop className="pop-trigger svc-row" wide title={a.service} trigger={<>
                 <BrandDot text={a.service} size={22} />
                 <span className="svc-name"><b>{a.service}{a.status !== "active" && <span className="tag" style={{ marginLeft: "0.5rem" }}>{ACCESS_STATUS[a.status]}</span>}</b>{a.purpose && <span className="mono">{a.purpose}</span>}</span>
                 <span className="svc-cell" data-l="Оплата">
@@ -55,73 +90,21 @@ export default function AccessTab({ clientId, err, pf, pt }: { clientId: number;
                   </> : <span className="svc-miss">вкажи дату</span>}
                 </span>
                 <span className="svc-cell svc-col" data-l="Платить">
-                  <span className={`svc-payer ${a.payer}`}>{a.payer === "mine" ? "Я" : "Клієнт"}</span>
-                  {a.pay_method ? <span className="mono">{a.pay_method}</span> : <span className="svc-miss">чия карта?</span>}
+                  <span className="inline" style={{ gap: "0.375rem" }}><span className={`svc-payer ${a.payer}`}>{a.payer === "mine" ? "Я" : "Клієнт"}</span>{a.pay_method ? <span className="mono">{a.pay_method}</span> : <span className="svc-miss">чия карта?</span>}</span>
+                  <span className="mono svc-holder">акаунт: {a.account_holder || <span className="svc-miss">не вказано</span>}</span>
                 </span>
-                <span className="svc-cell" data-l="Акаунт на">{a.account_holder || <span className="svc-miss">не вказано</span>}</span>
                 <span className="svc-price">{price(a) || <span className="svc-miss">ціна?</span>}</span>
+                <span className="svc-price svc-spent" title={planned(`a${a.id}`) ? "Оплата мала бути, але не відмічена — рахуємо за тарифом" : undefined}>{sp ? <>{sp}{planned(`a${a.id}`) && <small className="svc-miss"> за тарифом</small>}</> : "—"}</span>
               </>}>
                 <Details a={a} clientId={clientId} />
               </Pop>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// Витрати клієнта за період: категорії, рядки, разом, звіт
-function Spend({ clientId, pf, pt }: { clientId: number; pf?: string; pt?: string }) {
-  const { from, to } = spendPeriod(pf, pt);
-  const rows = clientSpend(clientId, from, to);
-  const t = totals(rows);
-  const name = (getClientRow(clientId) as { name?: string } | undefined)?.name ?? "";
-  const cats = (Object.keys(SPEND_CAT) as SpendCat[]).filter((c) => rows.some((r) => r.cat === c));
-  const href = (f: string, t2: string) => `/clients/${clientId}?tab=access&pf=${f}&pt=${t2}`;
-  return (
-    <section className="card stack spend" style={{ gap: "0.875rem" }}>
-      <div className="spend-head">
-        <h2>Витрати клієнта</h2>
-        <div className="spend-per">
-          {spendPresets().map((p) => <a key={p.label} href={href(p.from, p.to)} className={`pill-btn${p.from === from && p.to === to ? " on" : ""}`}>{p.label}</a>)}
-          <form className="spend-dates">
-            <input type="hidden" name="tab" value="access" />
-            <input type="date" name="pf" defaultValue={from} aria-label="З" /><span>–</span><input type="date" name="pt" defaultValue={to} aria-label="По" />
-            <button className="ghost small">Показати</button>
-          </form>
-        </div>
-      </div>
-      <div className="spend-total">
-        <div><span className="mono">Разом за {fmtDate(from)} – {fmtDate(to)}</span><b>{rows.length ? Object.entries(t).map(([c, v]) => `${v.toLocaleString("uk-UA")} ${c}`).join(" + ") : "0"}</b></div>
-        {cats.map((c) => {
-          const ct = totals(rows.filter((r) => r.cat === c));
-          return <div key={c}><span className="mono">{SPEND_CAT[c]}</span><b>{Object.entries(ct).map(([cur, v]) => `${v.toLocaleString("uk-UA")} ${cur}`).join(" + ")}</b></div>;
-        })}
-      </div>
-      {rows.length > 0 ? (
-        <div className="spend-rows">
-          {rows.map((r, i) => (
-            <div key={i} className="spend-row">
-              <BrandDot text={r.name} size={18} />
-              <span className="grow"><b>{r.name}</b> <span className="mono">{SPEND_CAT[r.cat]}{r.note ? ` · ${r.note}` : ""}</span></span>
-              {r.kind === "plan" && <span className="tag warn" title="Дата оплати припала на період, але в журналі сервісу оплату не відмічено">за тарифом</span>}
-              {r.kind === "meta" && <span className="tag">з кабінету</span>}
-              <b className="spend-sum">{r.amount.toLocaleString("uk-UA")} {r.currency}</b>
             </div>
-          ))}
-        </div>
-      ) : <p className="mono">За цей період витрат нема. Реклама Meta підтягується сама, сервіси — з цін і дат оплати нижче.</p>}
-      <div className="inline" style={{ flexWrap: "wrap" }}>
-        <Pop className="pop-trigger pop-inline" wide title="Звіт клієнту" trigger={<span className="btn small">Звіт клієнту</span>}>
-          <div className="stack" style={{ gap: "0.75rem" }}>
-            <MdCopy label="Текст для месенджера" text={reportText(name, from, to, rows)} />
-            <a className="btn small" href={`/clients/${clientId}/spend?pf=${from}&pt=${to}`} target="_blank" rel="noreferrer">Відкрити для друку / PDF ↗</a>
-          </div>
-        </Pop>
-        <span className="mono">«За тарифом» — оплата мала бути, але не відмічена в журналі сервісу.</span>
+          );
+        })}
+        {!services.length && !meta.length && <p className="mono" style={{ padding: "1rem" }}>Порожньо. Додай, що підключив клієнту, — або напиши Джері: «підключив їм E-chat, 500 грн/міс з карти клієнта 4521».</p>}
       </div>
-    </section>
+      <span className="mono">Галочки — що піде у звіт клієнту (зняв — не піде). «За тарифом» — оплата мала бути, але не відмічена кнопкою «Оплатили».</span>
+    </div>
   );
 }
 
