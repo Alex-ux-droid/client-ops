@@ -4,11 +4,11 @@ import { db } from "../db";
 export const ACCESS_OWNERS = { client: "акаунт клієнта", mine: "мій акаунт", shared: "спільний" } as const;
 export type AccessOwner = keyof typeof ACCESS_OWNERS;
 export const ACCESS_STATUS = { active: "працює", trial: "пробний", paused: "на паузі", off: "відключено" } as const;
-export const ACCESS_PERIOD = { month: "щомісяця", year: "щороку", once: "разово", free: "безкоштовно" } as const;
+export const ACCESS_PERIOD = { month: "щомісяця", quarter: "раз на 3 місяці", year: "щороку", once: "разово", free: "безкоштовно" } as const;
 export const ACCESS_PAYER = { client: "з рахунку клієнта", mine: "з мого рахунку" } as const;
 export type Access = { id: number; client_id: number; service: string; login: string; url: string; vault_name: string; vault_url: string; owner: AccessOwner; twofa: string; note: string; checked_at: string | null; created_at: string; updated_at: string;
-  purpose: string; account_holder: string; connected_at: string | null; status: keyof typeof ACCESS_STATUS; cost: number | null; currency: string; period: keyof typeof ACCESS_PERIOD; payer: keyof typeof ACCESS_PAYER; pay_method: string; next_pay: string | null };
-export type AccessLog = { id: number; access_id: number; day: string; text: string; amount: number | null; currency: string };
+  purpose: string; account_holder: string; connected_at: string | null; status: keyof typeof ACCESS_STATUS; cost: number | null; currency: string; period: keyof typeof ACCESS_PERIOD; payer: keyof typeof ACCESS_PAYER; pay_method: string; next_pay: string | null; category: string };
+export type AccessLog = { id: number; access_id: number; day: string; text: string; amount: number | null; currency: string; months: number | null; discount: number | null };
 
 // Повний номер карти (13–19 цифр, з пробілами/дефісами) не зберігаємо — лише останні 4
 export const looksLikeCard = (...vals: string[]) => vals.some((v) => /(?:\d[ -]?){13,19}/.test(v));
@@ -35,7 +35,7 @@ export const getAccess = (id: number) => db().prepare("SELECT * FROM client_acce
 export const accessCount = (clientId: number) => (db().prepare("SELECT COUNT(*) n FROM client_access WHERE client_id = ?").get(clientId) as { n: number }).n;
 
 type Input = { service: string; login?: string; url?: string; vault_name?: string; vault_url?: string; owner?: string; twofa?: string; note?: string;
-  purpose?: string; account_holder?: string; connected_at?: string; status?: string; cost?: number | string | null; currency?: string; period?: string; payer?: string; pay_method?: string; next_pay?: string };
+  purpose?: string; account_holder?: string; connected_at?: string; status?: string; cost?: number | string | null; currency?: string; period?: string; payer?: string; pay_method?: string; next_pay?: string; category?: string };
 const day = (v?: string) => (/^\d{4}-\d{2}-\d{2}$/.test((v ?? "").trim()) ? v!.trim() : null);
 const money = (v: unknown) => { const n = Number(String(v ?? "").replace(",", ".").replace(/[^\d.]/g, "")); return String(v ?? "").trim() && Number.isFinite(n) ? n : null; };
 const clean = (i: Input) => ({
@@ -46,8 +46,9 @@ const clean = (i: Input) => ({
   status: i.status && i.status in ACCESS_STATUS ? i.status : "active", cost: money(i.cost), currency: (i.currency ?? "UAH").trim().toUpperCase().slice(0, 5) || "UAH",
   period: i.period && i.period in ACCESS_PERIOD ? i.period : "month", payer: i.payer && i.payer in ACCESS_PAYER ? i.payer : "client",
   pay_method: (i.pay_method ?? "").trim().slice(0, 200), next_pay: day(i.next_pay),
+  category: ["ads", "hosting", "connectors", "software", "other"].includes(i.category ?? "") ? i.category! : "",
 });
-const FIELDS = ["service", "login", "url", "vault_name", "vault_url", "owner", "twofa", "note", "purpose", "account_holder", "connected_at", "status", "cost", "currency", "period", "payer", "pay_method", "next_pay"] as const;
+const FIELDS = ["service", "login", "url", "vault_name", "vault_url", "owner", "twofa", "note", "purpose", "account_holder", "connected_at", "status", "cost", "currency", "period", "payer", "pay_method", "next_pay", "category"] as const;
 
 export function saveAccess(clientId: number, input: Input, id?: number | null): number {
   const v = clean(input);
@@ -73,6 +74,39 @@ export function addAccessLog(accessId: number, e: { day?: string; text: string; 
   const today = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).slice(0, 10);
   return Number(db().prepare("INSERT INTO client_access_log (access_id, day, text, amount, currency) VALUES (?, ?, ?, ?, ?)").run(accessId, day(e.day) ?? today, text, money(e.amount), money(e.amount) != null ? (e.currency || a.currency || "UAH").toUpperCase().slice(0, 5) : "").lastInsertRowid);
 }
+// Місяців у періоді оплати сервісу
+export const PERIOD_MONTHS: Record<string, number> = { month: 1, quarter: 3, year: 12 };
+export const addMonths = (d: string, n: number) => { const [y, m, dd] = d.split("-").map(Number); const x = new Date(Date.UTC(y, m - 1 + n, 1)); const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate(); x.setUTCDate(Math.min(dd, last)); return x.toISOString().slice(0, 10); };
+// Ціна за місяць (для знижки): month — cost, quarter — cost/3, year — cost/12
+const perMonth = (a: Access) => (a.cost == null ? null : a.cost / (PERIOD_MONTHS[a.period] ?? 1));
+
+// «Оплатили»: запис у журнал (за N міс., сума, знижка проти помісячної ціни) + наступна оплата = дата + N міс.
+export function payAccess(accessId: number, e: { day?: string; months?: number; amount?: number | string | null; note?: string }) {
+  const a = getAccess(accessId);
+  if (!a) throw new Error("Сервісу нема");
+  const today = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).slice(0, 10);
+  const d = day(e.day) ?? today;
+  const months = Math.max(1, Math.min(36, Math.round(e.months || PERIOD_MONTHS[a.period] || 1)));
+  const pm = perMonth(a);
+  const amount = money(e.amount) ?? (pm != null ? Math.round(pm * months * 100) / 100 : null);
+  const disc = pm != null && amount != null ? Math.round((pm * months - amount) * 100) / 100 : null;
+  const note = (e.note ?? "").trim().slice(0, 200);
+  if (looksLikeSecret(note) || looksLikeCard(note)) throw new Error("Без паролів і повних номерів карт — лише останні 4 цифри");
+  const text = `Оплачено за ${months} міс.${disc && disc > 0 ? `, знижка ${disc} ${a.currency}` : ""}${note ? ` · ${note}` : ""}`;
+  db().prepare("INSERT INTO client_access_log (access_id, day, text, amount, currency, months, discount) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run(a.id, d, text, amount, amount != null ? a.currency : "", months, disc && disc > 0 ? disc : null);
+  const next = addMonths(d, months);
+  if (!a.next_pay || a.next_pay < next) db().prepare("UPDATE client_access SET next_pay = ?, updated_at = datetime('now') WHERE id = ?").run(next, a.id);
+}
+
+// Наступна оплата: вказана, або остання оплата + (оплачених місяців | період сервісу)
+export function nextPayOf(a: Access): string | null {
+  if (a.next_pay) return a.next_pay;
+  if (a.period === "free" || a.period === "once") return null;
+  const l = db().prepare("SELECT day, months FROM client_access_log WHERE access_id = ? AND amount > 0 ORDER BY day DESC, id DESC LIMIT 1").get(a.id) as { day: string; months: number | null } | undefined;
+  return l ? addMonths(l.day, l.months || PERIOD_MONTHS[a.period] || 1) : null;
+}
+
 export const deleteAccessLog = (id: number) => db().prepare("DELETE FROM client_access_log WHERE id = ?").run(id);
 
 // Скільки на місяць іде на сервіси (річні — /12), окремо клієнта і мої, по валютах
@@ -80,7 +114,7 @@ export function monthlyCost(list: Access[]): { client: Record<string, number>; m
   const out = { client: {} as Record<string, number>, mine: {} as Record<string, number> };
   for (const a of list) {
     if (a.cost == null || a.status === "off" || a.period === "once" || a.period === "free") continue;
-    const m = a.period === "year" ? a.cost / 12 : a.cost;
+    const m = a.period === "year" ? a.cost / 12 : a.period === "quarter" ? a.cost / 3 : a.cost;
     const b = out[a.payer === "mine" ? "mine" : "client"];
     b[a.currency] = Math.round(((b[a.currency] ?? 0) + m) * 100) / 100;
   }
@@ -91,5 +125,5 @@ export const deleteAccess = (id: number) => db().prepare("DELETE FROM client_acc
 // Сервіси, за які плачу я (Гроші → очікувані витрати): працюють, мають ціну, не разові
 export function myPaidServices(): (Access & { client_name: string; monthly: number })[] {
   const rows = db().prepare("SELECT a.*, c.name client_name FROM client_access a JOIN clients c ON c.id = a.client_id WHERE a.payer = 'mine' AND a.status != 'off' AND a.cost > 0 AND a.period IN ('month', 'year') ORDER BY a.next_pay IS NULL, a.next_pay").all() as (Access & { client_name: string })[];
-  return rows.map((a) => ({ ...a, monthly: Math.round((a.period === "year" ? (a.cost ?? 0) / 12 : a.cost ?? 0) * 100) / 100 }));
+  return rows.map((a) => ({ ...a, monthly: Math.round((a.period === "year" ? (a.cost ?? 0) / 12 : a.period === "quarter" ? (a.cost ?? 0) / 3 : a.cost ?? 0) * 100) / 100 }));
 }

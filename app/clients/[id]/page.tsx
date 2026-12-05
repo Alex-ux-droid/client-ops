@@ -33,7 +33,7 @@ import ServiceTab from "./ServiceTab";
 import { HistoryTab, MaterialsTab, MoneyTab, PlaybooksTab, TasksTab } from "./tabs";
 
 
-export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; new?: string; m?: string; err?: string; sent?: string; edit?: string; saved?: string; q?: string; n?: string; mv?: string; sv?: string; p?: string; sp?: string; pulled?: string; c?: string; lv?: string; cmp?: string; sel?: string; form?: string; mp?: string; cv?: string; cm?: string; ak?: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; new?: string; m?: string; err?: string; sent?: string; edit?: string; saved?: string; q?: string; n?: string; mv?: string; sv?: string; p?: string; sp?: string; pulled?: string; c?: string; lv?: string; cmp?: string; sel?: string; form?: string; mp?: string; cv?: string; cm?: string; ak?: string; pf?: string; pt?: string }> }) {
   const id = Number((await params).id);
   const c = getClientRow(id);
   if (!c) notFound();
@@ -156,7 +156,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
       {tab === "tasks" && <TasksTab id={id} />}
       {tab === "history" && <HistoryTab id={id} />}
       {tab === "money" && <MoneyTab id={id} fee={c.fee_monthly} payDay={c.pay_day} paidTotal={paidTotal} />}
-      {tab === "access" && <AccessTab clientId={id} err={sp.err} />}
+      {tab === "access" && <AccessTab clientId={id} err={sp.err} pf={sp.pf} pt={sp.pt} />}
       {tab === "files" && <FilesTab clientId={id} driveUrl={c.drive_url} google={google} err={sp.err} />}
       {tab === "telegram" && <TelegramTab clientId={id} q={sp.q} n={sp.n} />}
       {tab === "mail" && <MailTab clientId={id} email={c.email} open={sp.m} err={sp.err} sent={sp.sent === "1"} />}
