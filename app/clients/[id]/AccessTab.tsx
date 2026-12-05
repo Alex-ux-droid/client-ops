@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import Pop from "@/components/Pop";
-import { accessCheckedAction, accessDeleteAction, accessLogAction, accessPayAction, accessSaveAction } from "@/app/actions";
+import { accessDeleteAction, accessLogAction, accessPayAction, accessSaveAction } from "@/app/actions";
 import { ACCESS_OWNERS, ACCESS_PAYER, ACCESS_PERIOD, ACCESS_STATUS, accessLog, listAccess, monthlyCost, nextPayOf, PERIOD_MONTHS, type Access } from "@/lib/repo/access";
 import { fmtDate } from "@/lib/dates";
 import { BrandDot } from "@/components/Brand";
@@ -41,7 +41,7 @@ export default function AccessTab({ clientId, err, pf, pt }: { clientId: number;
           </form>
         </div>
         <span className="grow" />
-        <Pop className="pop-trigger pop-inline" closeOnSubmit title="Новий сервіс" trigger={<span className="btn small ghost">+ Сервіс</span>}><AccessForm clientId={clientId} /></Pop>
+        <Pop className="pop-trigger pop-inline" closeOnSubmit wide title="Новий сервіс" trigger={<span className="btn small ghost">+ Сервіс</span>}><ServiceForm clientId={clientId} /></Pop>
         <button className="small" form="spend-rep">Звіт клієнту</button>
       </div>
       <div className="spend-total">
@@ -108,91 +108,87 @@ export default function AccessTab({ clientId, err, pf, pt }: { clientId: number;
   );
 }
 
+// Картка сервісу: зверху все про оплату (правиться тут же), далі історія оплат з «+ оплата», доступ — згорнуто
 function Details({ a, clientId }: { a: Access; clientId: number }) {
   const log = accessLog(a.id);
-  const rows: [string, React.ReactNode][] = [
-    ["Навіщо", a.purpose], ["Ціна", price(a) && `${price(a)} · ${ACCESS_PAYER[a.payer]}`], ["Чим платимо", a.pay_method],
-    ["Наступна оплата", nextPayOf(a) && fmtDate(nextPayOf(a))], ["На кого акаунт", a.account_holder], ["Підключено", a.connected_at && fmtDate(a.connected_at)],
-    ["Статус", ACCESS_STATUS[a.status]], ["Логін", a.login], ["Адреса", a.url && <a href={a.url} target="_blank" rel="noreferrer">{a.url} ↗</a>],
-    ["Bitwarden", a.vault_url ? <a href={a.vault_url} target="_blank" rel="noreferrer">{a.vault_name || "відкрити запис"} ↗</a> : a.vault_name], ["2FA", a.twofa], ["Нотатка", a.note],
-  ];
+  const np = nextPayOf(a);
   return (
-    <div className="stack" style={{ gap: "0.75rem" }}>
+    <div className="stack svc-card" style={{ gap: "1.25rem" }}>
+      <ServiceForm clientId={clientId} a={a} />
+
       {a.period !== "free" && (
-        <form action={accessPayAction} className="svc-pay">
-          <input type="hidden" name="access_id" value={a.id} />
-          <b>Оплатили</b>
-          <input type="date" name="day" defaultValue={today()} aria-label="Коли" />
-          <select name="months" defaultValue={String(PERIOD_MONTHS[a.period] ?? 1)} aria-label="За скільки місяців">{[1, 3, 6, 12].map((m) => <option key={m} value={m}>за {m} міс.</option>)}</select>
-          <input name="amount" inputMode="decimal" placeholder={a.cost != null ? `Сума (за тарифом ${a.cost} ${a.currency})` : `Сума, ${a.currency}`} aria-label="Сума" />
-          <input name="note" placeholder="Чим: карта клієнта •••• 4521" aria-label="Нотатка" />
-          <button className="small">Записати оплату</button>
-          <span className="mono">Знижку проти помісячної ціни й наступну дату оплати CRM порахує сама.</span>
-        </form>
+        <section className="stack" style={{ gap: "0.5rem" }}>
+          <div className="inline"><h4 className="svc-sec">Оплати</h4>{np && <span className="mono">наступна — {fmtDate(np)}</span>}</div>
+          <form action={accessPayAction} className="svc-payrow">
+            <input type="hidden" name="access_id" value={a.id} />
+            <label>Коли<input type="date" name="day" defaultValue={today()} /></label>
+            <label>За скільки<select name="months" defaultValue={String(PERIOD_MONTHS[a.period] ?? 1)}>{[1, 3, 6, 12].map((m) => <option key={m} value={m}>{m} міс.</option>)}</select></label>
+            <label>Сума, {a.currency}<input name="amount" inputMode="decimal" placeholder={a.cost != null ? String(a.cost) : ""} /></label>
+            <label>Карта<input name="note" defaultValue={a.pay_method} placeholder="Visa •••• 6002" /></label>
+            <button className="small">+ Оплата</button>
+          </form>
+          {log.length > 0 && (
+            <div className="svc-hist">
+              {log.map((l) => (
+                <div key={l.id} className="svc-hist-row">
+                  <span className="mono">{fmtDate(l.day)}</span>
+                  <span className="grow">{l.text}</span>
+                  {l.amount != null && <b>{l.amount.toLocaleString("uk-UA")} {l.currency}</b>}
+                  <form action={accessLogAction}><input type="hidden" name="access_id" value={a.id} /><input type="hidden" name="log_id" value={l.id} /><button className="ghost small" aria-label="Видалити запис" title="Видалити запис">×</button></form>
+                </div>
+              ))}
+            </div>
+          )}
+          <span className="mono" style={{ fontSize: "0.8125rem" }}>Сума порожня — візьметься ціна × місяці. Заплатили менше за кілька місяців — знижку й наступну дату CRM порахує сама.</span>
+        </section>
       )}
-      <dl className="acc-dl" style={{ margin: 0 }}>{rows.filter(([, v]) => v).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
-      <div className="svc-log">
-        <b className="mono">Журнал</b>
-        {log.map((l) => (
-          <div key={l.id} className="svc-log-i">
-            <span className="mono">{fmtDate(l.day)}</span><span className="grow">{l.text}</span>{l.amount != null && <b>{l.amount.toLocaleString("uk-UA")} {l.currency}</b>}
-            <form action={accessLogAction}><input type="hidden" name="access_id" value={a.id} /><input type="hidden" name="log_id" value={l.id} /><button className="ghost small" aria-label="Видалити запис">×</button></form>
-          </div>
-        ))}
-        <form action={accessLogAction} className="svc-log-add">
-          <input type="hidden" name="access_id" value={a.id} />
-          <input name="text" required placeholder="Інша подія: додав менеджера, змінили тариф…" aria-label="Що сталось" />
-          <input type="date" name="day" defaultValue={today()} aria-label="Дата" />
-          <input name="amount" inputMode="decimal" placeholder={`Сума, ${a.currency}`} aria-label="Сума" />
-          <button className="ghost small">Записати</button>
-        </form>
-      </div>
-      <details className="ct-more"><summary className="mono">Змінити</summary><AccessForm clientId={clientId} a={a} /></details>
-      <div className="inline">
-        <form action={accessCheckedAction}><input type="hidden" name="access_id" value={a.id} /><button className="ghost small">Доступ перевірено ✓</button></form>
-        <span className="grow" />
-        <form action={accessDeleteAction}><input type="hidden" name="access_id" value={a.id} /><button className="ghost small" style={{ color: "var(--bad)" }}>Видалити</button></form>
-      </div>
+
+      <form action={accessDeleteAction} style={{ alignSelf: "flex-end" }}><input type="hidden" name="access_id" value={a.id} /><button className="ghost small" style={{ color: "var(--bad)" }}>Видалити сервіс</button></form>
     </div>
   );
 }
 
-function AccessForm({ clientId, a }: { clientId: number; a?: Access }) {
+// Одна форма і для нового сервісу, і для правки: усі поля видно одразу
+function ServiceForm({ clientId, a }: { clientId: number; a?: Access }) {
   return (
-    <form action={accessSaveAction} className="svc-form">
+    <form action={accessSaveAction} className="stack svc-edit" style={{ gap: "0.875rem" }}>
       <input type="hidden" name="client_id" value={clientId} />
       {a && <input type="hidden" name="access_id" value={a.id} />}
-      <input name="service" required defaultValue={a?.service} placeholder="Сервіс: E-chat, Zadarma, домен…" aria-label="Сервіс" />
-      <input name="purpose" defaultValue={a?.purpose} placeholder="Навіщо (необовʼязково)" aria-label="Навіщо" />
-      <div className="svc-f3">
-        <input name="cost" inputMode="decimal" defaultValue={a?.cost ?? ""} placeholder="Ціна" aria-label="Ціна" />
-        <select name="currency" defaultValue={a?.currency ?? "UAH"} aria-label="Валюта">{["UAH", "USD", "EUR"].map((c) => <option key={c}>{c}</option>)}</select>
-        <select name="period" defaultValue={a?.period ?? "month"} aria-label="Як часто">{Object.entries(ACCESS_PERIOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+      <div className="svc-grid">
+        <label className="svc-wide">Сервіс<input name="service" required defaultValue={a?.service} placeholder="E-chat, Zadarma, домен…" /></label>
+        <label className="svc-wide">Навіщо<input name="purpose" defaultValue={a?.purpose} placeholder="Конектор месенджерів у CRM" /></label>
+        <label>Ціна<input name="cost" inputMode="decimal" defaultValue={a?.cost ?? ""} placeholder="29.99" /></label>
+        <label>Валюта<select name="currency" defaultValue={a?.currency ?? "USD"}>{["USD", "UAH", "EUR"].map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label>Як часто<select name="period" defaultValue={a?.period ?? "month"}>{Object.entries(ACCESS_PERIOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label>Наступна оплата<input type="date" name="next_pay" defaultValue={a?.next_pay ?? ""} /></label>
+        <fieldset className="svc-who">
+          <legend>Хто платить</legend>
+          <label><input type="radio" name="payer" value="client" defaultChecked={(a?.payer ?? "client") === "client"} /><span>Клієнт</span></label>
+          <label><input type="radio" name="payer" value="mine" defaultChecked={a?.payer === "mine"} /><span>Я</span></label>
+        </fieldset>
+        <label>Чия карта<input name="pay_method" defaultValue={a?.pay_method} placeholder="Карта клієнта Моно •••• 4521" /></label>
+        <label>Акаунт на кого<input name="account_holder" defaultValue={a?.account_holder} placeholder="директор / я / менеджер Оля" /></label>
+        <label>Категорія<select name="category" defaultValue={a?.category ?? ""}><option value="">вгадати з назви</option>{Object.entries(SPEND_CAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label>Статус<select name="status" defaultValue={a?.status ?? "active"}>{Object.entries(ACCESS_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label>Підключено<input type="date" name="connected_at" defaultValue={a?.connected_at ?? (a ? "" : today())} /></label>
       </div>
-      <select name="category" defaultValue={a?.category ?? ""} aria-label="Категорія"><option value="">Категорія: вгадати з назви</option>{Object.entries(SPEND_CAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-      <label className="svc-lbl">Наступна оплата / закінчується<input type="date" name="next_pay" defaultValue={a?.next_pay ?? ""} /></label>
-      <details>
-        <summary className="mono">Хто платить, на кого акаунт, доступ</summary>
-        <div className="svc-form" style={{ marginTop: "0.5rem" }}>
-          <select name="payer" defaultValue={a?.payer ?? "client"} aria-label="Хто платить">{Object.entries(ACCESS_PAYER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <input name="pay_method" defaultValue={a?.pay_method} placeholder="Чим: карта клієнта Моно •••• 4521 (лише 4 цифри)" aria-label="Чим платимо" />
-          <input name="account_holder" defaultValue={a?.account_holder} placeholder="На кого акаунт: Оля, директор, я" aria-label="На кого акаунт" />
-          <div className="svc-f3">
-            <select name="status" defaultValue={a?.status ?? "active"} aria-label="Статус">{Object.entries(ACCESS_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-            <select name="owner" defaultValue={a?.owner ?? "client"} aria-label="Чий акаунт">{Object.entries(ACCESS_OWNERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-            <input type="date" name="connected_at" defaultValue={a?.connected_at ?? (a ? "" : today())} aria-label="Підключено" title="Підключено" />
-          </div>
-          <input name="login" defaultValue={a?.login} autoCapitalize="off" placeholder="Логін / email (не пароль)" aria-label="Логін" />
-          <input name="url" defaultValue={a?.url} inputMode="url" autoCapitalize="off" placeholder="Адреса входу" aria-label="Адреса входу" />
-          <input name="vault_name" defaultValue={a?.vault_name} placeholder="Запис у Bitwarden: Аквавіта — E-chat" aria-label="Bitwarden" />
-          <input name="vault_url" defaultValue={a?.vault_url} inputMode="url" autoCapitalize="off" placeholder="Посилання на запис Bitwarden" aria-label="Посилання Bitwarden" />
-          <input name="twofa" defaultValue={a?.twofa} placeholder="Де 2FA" aria-label="2FA" />
-          <input name="note" defaultValue={a?.note} placeholder="Нотатка" aria-label="Нотатка" />
-          {!a && <input name="first_paid" inputMode="decimal" placeholder="Вже сплатили зараз (сума — піде в журнал)" aria-label="Вже сплатили" />}
-          <span className="mono">Паролі — лише в Bitwarden. <Link href="/kb?q=Bitwarden">Як →</Link></span>
+      <details className="svc-access">
+        <summary>Доступ: логін, Bitwarden, 2FA{a?.login ? ` · ${a.login}` : ""}</summary>
+        <div className="svc-grid" style={{ marginTop: "0.75rem" }}>
+          <label>Логін / email<input name="login" defaultValue={a?.login} autoCapitalize="off" placeholder="не пароль" /></label>
+          <label>Адреса входу<input name="url" defaultValue={a?.url} inputMode="url" autoCapitalize="off" /></label>
+          <label>Запис у Bitwarden<input name="vault_name" defaultValue={a?.vault_name} placeholder="Аквавіта — E-chat" /></label>
+          <label>Посилання на запис<input name="vault_url" defaultValue={a?.vault_url} inputMode="url" autoCapitalize="off" /></label>
+          <label>Де 2FA<input name="twofa" defaultValue={a?.twofa} /></label>
+          <label>Чий акаунт<select name="owner" defaultValue={a?.owner ?? "client"}>{Object.entries(ACCESS_OWNERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          {a?.url && <a className="mono" href={a.url} target="_blank" rel="noreferrer">Відкрити {a.url} ↗</a>}
+          {a?.vault_url && <a className="mono" href={a.vault_url} target="_blank" rel="noreferrer">Відкрити запис у Bitwarden ↗</a>}
         </div>
+        <span className="mono" style={{ fontSize: "0.8125rem" }}>Паролі — лише в Bitwarden. <Link href="/kb?q=Bitwarden">Як →</Link></span>
       </details>
-      <div><button className="small">{a ? "Зберегти" : "Додати"}</button></div>
+      <label>Нотатка<input name="note" defaultValue={a?.note} /></label>
+      {!a && <label>Вже сплатили зараз (сума)<input name="first_paid" inputMode="decimal" placeholder="необовʼязково" /></label>}
+      <div><button className="small">{a ? "Зберегти" : "Додати сервіс"}</button></div>
     </form>
   );
 }
