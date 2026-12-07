@@ -1,4 +1,5 @@
 // Продукти: паспорт для Джері і промптів, промпти для Claude Code, розбір витяжки [CLIENT-OPS:ПРОДУКТ], прийом подій програм.
+import { db } from "./db";
 import { repoOf } from "./github";
 import { radarAccepted } from "./repo/creativeCenter";
 import Anthropic from "@anthropic-ai/sdk";
@@ -480,6 +481,15 @@ export async function appWebhook(productId: number, raw: string, h: Headers): Pr
       if (!pe) { try { const { explainErrors } = await import("./appErrorText"); await explainErrors(productId); } catch { /* нема ключа — нижче запасний текст */ } pe = plainError(summary); }
       // Баг у коді, який Claude лагодить сам: Саші не пишемо «зʼявилась» — прийде одразу «✅ Вирішено» (autoFix.ts). Саша, 02.12
       if (pe?.who !== "you" && pe?.who !== "nobody" && autoOn("auto_fix") && repoOf(p.repo_url)) return;
+      // Мовчать заявки Meta: дивимось, чи реклама клієнта взагалі крутиться (витрати за вчора+сьогодні з кабінету)
+      if (pe && /заявки з лід-форм Meta/i.test(pe.title)) {
+        const ids = productClients(productId).map((c) => c.client_id);
+        const row = ids.length ? db().prepare(`SELECT COUNT(DISTINCT a.account_id) n, COALESCE(SUM(d.spend), 0) v, MAX(a.currency) cur FROM meta_accounts a LEFT JOIN meta_daily d ON d.account_id = a.account_id AND d.date >= date('now', '-1 day')
+          WHERE a.client_id IN (${ids.map(() => "?").join(",")})`).get(...ids) as { n: number; v: number; cur: string | null } : undefined;
+        if (row?.n) pe = row.v < 0.01
+          ? { ...pe, impact: "Реклама за вчора й сьогодні не витратила ні копійки — тому й заявок нема. Найчастіше: не оплачений кабінет або кампанії на паузі.", action: "Перевір оплату / баланс у рекламному кабінеті клієнта (або чи не на паузі кампанії). Оплатять — заявки підуть самі.", who: "you" }
+          : { ...pe, impact: `Реклама крутиться (${Math.round(row.v * 100) / 100} ${row.cur ?? ""} за вчора й сьогодні), а заявки в CRM не доходять — схоже, злетіла передача заявок.`, action: "Глянь, чи є нові заявки в кабінеті Meta. Є — скажи Claude в чаті «заявки не доходять у CRM».", who: "you" };
+      }
       const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       const base = host.includes("sslip.io") ? "https://ops.alexbentsa.com" : `${h.get("x-forwarded-proto") ?? "https"}://${host}`;
       const head = inc.kind === "back" ? `🔁 Повернулась проблема (виправляли ${(inc.inc.fixed_at ?? "").slice(8, 10)}.${(inc.inc.fixed_at ?? "").slice(5, 7)})` : "⚠️ Нова проблема";

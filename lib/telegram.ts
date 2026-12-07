@@ -27,6 +27,7 @@ type TgMsg = {
   voice?: { file_id: string; duration?: number }; audio?: { file_id: string; duration?: number; file_name?: string }; video_note?: { file_id: string; duration?: number };
   photo?: TgFileRaw[]; document?: TgFileRaw; video?: TgFileRaw; sticker?: { emoji?: string };
   new_chat_title?: string;
+  reply_to_message?: { message_id: number; text?: string; caption?: string; from?: TgUser };
 };
 export type TgUpdate = {
   update_id: number; message?: TgMsg; edited_message?: TgMsg;
@@ -37,7 +38,28 @@ export type TgUpdate = {
 export async function tg<T = unknown>(method: string, body: Record<string, unknown> = {}): Promise<T> {
   const token = tgToken();
   if (!token) throw new Error("Telegram-бот не підключений");
-  return tgCall<T>(token, method, body);
+  const { _noLog, ...rest } = body;
+  const res = await tgCall<T>(token, method, rest);
+  // Що бот сам написав Саші (сповіщення, зведення) — щоб Джері розумів, на що Саша відповідає
+  if (!_noLog && method === "sendMessage" && typeof rest.text === "string" && String(rest.chat_id) === getSetting("tg.owner_id")) rememberOwnerOut(rest.text);
+  return res;
+}
+
+// Останні 5 повідомлень бота Саші (живуть 2 год) — контекст для Джері, коли Саша пише «там клієнт не проплатив»
+function rememberOwnerOut(text: string) {
+  try {
+    const now = Date.now();
+    const list = (JSON.parse(getSetting("tg.owner_recent") || "[]") as { at: number; text: string }[]).filter((x) => now - x.at < 2 * 3600e3);
+    list.push({ at: now, text: text.slice(0, 800) });
+    setSetting("tg.owner_recent", JSON.stringify(list.slice(-5)));
+  } catch { /* не критично */ }
+}
+function ownerRecent(): string {
+  try {
+    const now = Date.now();
+    const list = (JSON.parse(getSetting("tg.owner_recent") || "[]") as { at: number; text: string }[]).filter((x) => now - x.at < 2 * 3600e3);
+    return list.map((x) => `[${Math.round((now - x.at) / 60000)} хв тому] ${x.text}`).join("\n---\n");
+  } catch { return ""; }
 }
 // Виклик Bot API з будь-яким токеном (наш Джері або бот клієнта для заявок)
 export async function tgCall<T = unknown>(token: string, method: string, body: Record<string, unknown> = {}): Promise<T> {
@@ -316,8 +338,16 @@ async function handlePrivate(m: TgMsg, fromOwner: boolean): Promise<void> {
       if (!msg) { await tg("sendMessage", { chat_id: m.chat.id, text: "Голосові поки не розбираю — підключи ElevenLabs у Налаштуваннях 🙏" }); return; }
     }
     if (!msg) return;
-    const { reply } = await runAgent(null, msg, "Telegram, особистий чат з ботом (відповідь іде в Telegram — без markdown)");
-    for (let i = 0; i < reply.length; i += 4000) await tg("sendMessage", { chat_id: m.chat.id, text: reply.slice(i, i + 4000) });
+    // Контекст: на що Саша відповів свайпом, і що бот сам йому писав останні 2 год (сповіщення про помилки, зведення)
+    const quoted = m.reply_to_message?.text || m.reply_to_message?.caption || "";
+    const recent = ownerRecent();
+    const ctx = [
+      quoted && `Саша відповідає саме на це повідомлення бота:\n«${quoted.slice(0, 1500)}»`,
+      !quoted && recent && `Останні повідомлення, які бот сам надіслав Саші (найімовірніше, Саша відповідає на останнє):\n${recent}`,
+    ].filter(Boolean).join("\n\n");
+    const full = ctx ? `${ctx}\n\nПовідомлення Саші: ${msg}` : msg;
+    const { reply } = await runAgent(null, full, "Telegram, особистий чат з ботом (відповідь іде в Telegram — без markdown). Якщо Саша відповідає на сповіщення — говори саме про той проєкт/клієнта, що в сповіщенні.");
+    for (let i = 0; i < reply.length; i += 4000) await tg("sendMessage", { chat_id: m.chat.id, text: reply.slice(i, i + 4000), _noLog: true });
   } catch (e) {
     logError("telegram-private", e);
     await tg("sendMessage", { chat_id: m.chat.id, text: `Щось не вийшло: ${e instanceof Error ? e.message : "помилка"}` }).catch(() => {});
