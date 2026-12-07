@@ -191,9 +191,11 @@ export async function syncLeads(opts: { manual?: boolean } = {}): Promise<{ adde
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     // у журнал — тільки нова помилка (а не щохвилини та сама), і пауза 15 хв перед наступною спробою
-    if (!opts.manual && getSetting("leads.last_error") !== msg) logError("leads", e);
+    // ліміт запитів Meta — тимчасове, саме минає: не шумимо в журнал, чекаємо довше
+    const limited = msg.startsWith("Meta просить зачекати");
+    if (!limited && !opts.manual && getSetting("leads.last_error") !== msg) logError("leads", e);
     setSetting("leads.last_error", msg);
-    pauseUntil = Date.now() + 15 * 60_000;
+    pauseUntil = Date.now() + (limited ? 30 : 15) * 60_000;
     return { added, error: msg };
   } finally {
     running = false;
