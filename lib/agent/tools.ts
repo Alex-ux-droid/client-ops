@@ -29,7 +29,7 @@ import { badAdsForClient, monthlyForClient } from "../repo/meta";
 import { accountsForClient, ACCOUNT_STATUS, listAccounts, adsetsForClient, breakdowns, campaignsWithStats, dailySeries, getAnalysis, kyivDay, metaAlerts, topAds, totals } from "../repo/meta";
 import { label as cutLabel } from "../metaInsights";
 import { listChangelog } from "../repo/changelog";
-import { ACCESS_OWNERS, ACCESS_PAYER, ACCESS_PERIOD, ACCESS_STATUS, accessLog, addAccessLog, getAccess, listAccess, monthlyCost, saveAccess } from "../repo/access";
+import { ACCESS_OWNERS, ACCESS_PAYER, ACCESS_PERIOD, ACCESS_STATUS, accessLog, addAccessLog, getAccess, listAccess, monthlyCost, nextPayOf, payAccess, saveAccess } from "../repo/access";
 import { addTip, reactedTips, TIP_TOPICS, tipStats, topicScores } from "../repo/tips";
 import { addCriterion, addOption, createLab, getLab, getOption, isLabCategory, LAB_CATEGORIES, listLab, setLabMode, setScore, updateLab, updateOption } from "../repo/lab";
 import { addTool, enableService, findToolByName, listFolders, listServices, listTools, removeService, saveFolder, updateService } from "../repo/services";
@@ -184,6 +184,9 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "service_usage", description: "Хто скільки їсть платного сервісу (поки ElevenLabs — голос і розшифровка дзвінків): тариф, використано/ліміт, дата оновлення, розбивка по ключах (кожен ключ привʼязаний до проєкту/клієнта) і звіти самих проєктів по функціях (розшифровка дзвінків, озвучка…) за поточний період. Питання «хто їсть ElevenLabs / куди йдуть кредити» — відповідай з цього, не вгадуй.", input_schema: obj({ service: { type: "string", enum: ["elevenlabs"] } }) },
   { name: "client_access", description: "Сервіси й доступи клієнта (картка → «Сервіси й доступи»): що підключено (CRM, E-chat, телефонія, домен…), навіщо, статус, на кого акаунт, ціна й періодичність, хто платить і чим (карта лише •••• 4 цифри), наступна оплата, журнал дій і оплат, логін, де 2FA, запис у Bitwarden; плюс скільки на місяць іде з рахунку клієнта і з Сашиного. Паролів тут нема — вони тільки в Bitwarden у Саші. Відповідай «де лежить доступ», пароль ніколи не проси і не приймай.", input_schema: obj({ client_id: int("ID клієнта") }, ["client_id"]) },
   { name: "access_save", description: "Додати або змінити сервіс клієнта (access_id — щоб змінити; спершу глянь client_access, чи такий уже є). Коли Саша каже «підключив клієнту X, стільки-то з такої карти, акаунт на такого-то» — записуй сюди: сервіс, навіщо, дата підключення, на кого акаунт, ціна/валюта/періодичність, хто платить, чим (карта ЛИШЕ останні 4 цифри, напр. «карта клієнта Моно •••• 4521»), наступна оплата, логін, запис у Bitwarden, де 2FA. Новий сервіс сам отримує в журнал «Підключено» (first_paid — сума, якщо вже сплатили). Якщо Саша надіслав пароль чи повний номер карти — НЕ записуй, порадь Bitwarden і видалити повідомлення.", input_schema: obj({ client_id: int("ID клієнта"), access_id: int("ID запису, якщо змінюємо"), service: str("Сервіс"), purpose: str("Навіщо"), status: { type: "string", enum: Object.keys(ACCESS_STATUS) }, connected_at: str("Дата підключення YYYY-MM-DD"), account_holder: str("На кого акаунт"), cost: { type: "number", description: "Ціна" }, currency: { type: "string", enum: ["UAH", "USD", "EUR"] }, period: { type: "string", enum: Object.keys(ACCESS_PERIOD) }, payer: { type: "string", enum: Object.keys(ACCESS_PAYER) }, pay_method: str("Чим платимо (лише 4 останні цифри карти)"), next_pay: str("Наступна оплата YYYY-MM-DD"), first_paid: { type: "number", description: "Для нового: скільки вже сплатили (піде в журнал)" }, login: str("Логін або email (не пароль)"), url: str("Адреса входу"), vault_name: str("Назва запису в Bitwarden"), vault_url: str("Посилання на запис у веб-сейфі"), owner: { type: "string", enum: Object.keys(ACCESS_OWNERS) }, twofa: str("Де 2FA"), note: str("Нотатка") }, ["client_id", "service"]) },
+  { name: "access_pay", description: "Відмітити оплату сервісу клієнта (access_id з client_access). months — за скільки місяців заплатили (1/3/6/12; за замовчуванням період сервісу), amount — скільки фактично (менше за ціну×місяці = знижка, порахується сама). Наступна дата оплати ставиться автоматично: дата оплати + months. Для оплат використовуй це, а не access_log.", input_schema: obj({ access_id: int("ID сервісу"), day: str("Дата оплати YYYY-MM-DD, за замовчуванням сьогодні"), months: { type: "number", description: "За скільки місяців" }, amount: { type: "number", description: "Скільки заплатили" }, note: str("Нотатка (номер рахунку тощо, без повних номерів карт)") }, ["access_id"]) },
+  { name: "client_spend", description: "Витрати клієнта за період — те саме, що «Звіт клієнту» у вкладці «Сервіси й доступи»: реклама Meta (з кампаніями), сервіси (оплачені в періоді або «за тарифом»), категорії, разом по валютах і готовий текст звіту для месенджера. Період: from/to (YYYY-MM-DD) або preset this_month/last_month/week (за замовчуванням цей місяць). only — ключі рядків (meta, a<ID сервісу>), щоб звітувати лише вибране.", input_schema: obj({ client_id: int("ID клієнта"), from: str("З YYYY-MM-DD"), to: str("По YYYY-MM-DD"), preset: { type: "string", enum: ["this_month", "last_month", "week"] }, only: { type: "array", items: { type: "string" }, description: "Ключі рядків" } }, ["client_id"]) },
+  { name: "incidents", description: "Помилки програм (сторінка «Помилки» /errors): відкриті й за 7 днів — що зламалось простими словами, у якій програмі, статус (Нова / Claude лагодить / Виправлено), хто має діяти (ти / Claude / ніхто), що зробив Claude, скільки разів, вартість лагодження. Питання «що зламалось / що з помилками / чому не працює CRM» — відповідай з цього, не вгадуй.", input_schema: obj({ product_id: int("Лише одна програма (необовʼязково)") }) },
   { name: "access_log", description: "Запис у журнал сервісу клієнта: що зробили або скільки заплатили («оплатив за грудень», «додав менеджера Олю», «перейшли на тариф Pro»). access_id — з client_access. Якщо це оплата — передай amount; next_pay — оновити дату наступної оплати.", input_schema: obj({ access_id: int("ID сервісу"), text: str("Що сталось"), day: str("Дата YYYY-MM-DD, за замовчуванням сьогодні"), amount: { type: "number", description: "Сума, якщо платили" }, currency: { type: "string", enum: ["UAH", "USD", "EUR"] }, next_pay: str("Нова дата наступної оплати YYYY-MM-DD") }, ["access_id", "text"]) },
   { name: "tip_add", description: "Записати пораду в базу «Поради від Джері» (Саша побачить її під час роботи). Коли в розмові виникло щось корисне про бізнес, маркетинг, рекламу, продажі, переговори, термін чи факт — або Саша попросив «запамʼятай як пораду». Коротко: заголовок до 60 символів, текст 2–4 речення, тільки перевірені факти.", input_schema: obj({ topic: { type: "string", enum: Object.keys(TIP_TOPICS) }, title: str("Заголовок"), body: str("Текст поради: думка + як застосувати") }, ["topic", "title", "body"]) },
   { name: "tips_stats", description: "Поради дня: скільки показано, як Саша реагує по темах (знав / нове / не цікаво / детальніше) і які саме поради зачепили чи були відомі. Дивись, щоб розуміти його рівень і інтереси.", input_schema: obj({}) },
@@ -1463,7 +1466,7 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
     case "client_access":
     {
       const list = listAccess(need(id(input.client_id), "client_id обов'язковий"));
-      return { monthly: monthlyCost(list), services: list.map((a) => ({ id: a.id, service: a.service, purpose: a.purpose, status: ACCESS_STATUS[a.status], connected: a.connected_at, holder: a.account_holder, price: a.cost != null ? `${a.cost} ${a.currency} ${ACCESS_PERIOD[a.period]}` : a.period === "free" ? "безкоштовно" : "", payer: ACCESS_PAYER[a.payer], pay_method: a.pay_method, next_pay: a.next_pay, login: a.login, url: a.url, bitwarden: a.vault_name, bitwarden_link: a.vault_url, owner: ACCESS_OWNERS[a.owner], twofa: a.twofa, note: a.note, checked: a.checked_at?.slice(0, 10) ?? "ніколи", stale: a.stale, log: accessLog(a.id).slice(0, 10).map((l) => `${l.day}: ${l.text}${l.amount != null ? ` (${l.amount} ${l.currency})` : ""}`) })) };
+      return { monthly: monthlyCost(list), services: list.map((a) => ({ id: a.id, service: a.service, purpose: a.purpose, status: ACCESS_STATUS[a.status], connected: a.connected_at, holder: a.account_holder, price: a.cost != null ? `${a.cost} ${a.currency} ${ACCESS_PERIOD[a.period]}` : a.period === "free" ? "безкоштовно" : "", payer: ACCESS_PAYER[a.payer], category: a.category, pay_method: a.pay_method, next_pay: nextPayOf(a), login: a.login, url: a.url, bitwarden: a.vault_name, bitwarden_link: a.vault_url, owner: ACCESS_OWNERS[a.owner], twofa: a.twofa, note: a.note, checked: a.checked_at?.slice(0, 10) ?? "ніколи", stale: a.stale, log: accessLog(a.id).slice(0, 10).map((l) => `${l.day}: ${l.text}${l.amount != null ? ` (${l.amount} ${l.currency})` : ""}`) })) };
     }
 
     case "access_save": {
@@ -1477,6 +1480,38 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
       if (!aid) addAccessLog(saved, { day: s(input.connected_at), text: "Підключено", amount: input.first_paid != null ? String(input.first_paid) : null, currency: s(input.currency) });
       act("access", `Доступ: ${pick("service")}`, `/clients/${cid}?tab=access`);
       return { ok: true, access_id: saved };
+    }
+
+    case "access_pay": {
+      const a = need(getAccess(need(id(input.access_id), "access_id обов'язковий")), "Сервісу нема");
+      payAccess(a.id, { day: s(input.day), months: input.months != null ? Number(input.months) : undefined, amount: input.amount != null ? Number(input.amount) : null, note: s(input.note) });
+      const after = need(getAccess(a.id), "Сервісу нема");
+      act("access", `Оплата сервісу ${a.service}`, `/clients/${a.client_id}?tab=access`);
+      return { ok: true, next_pay: nextPayOf(after), last: accessLog(a.id)[0] };
+    }
+
+    case "client_spend": {
+      const cid = need(id(input.client_id), "client_id обов'язковий");
+      const c = need(getClientRow(cid), `Клієнта ${cid} нема`);
+      const { clientSpend, reportText, spendPeriod, spendPresets, totals } = await import("../repo/clientSpend");
+      const pr = spendPresets();
+      const pre = ({ this_month: pr[0], last_month: pr[1], week: pr[2] } as Record<string, { from: string; to: string }>)[s(input.preset)];
+      const { from, to } = pre ?? spendPeriod(s(input.from), s(input.to));
+      const only = Array.isArray(input.only) && input.only.length ? (input.only as unknown[]).map(String) : undefined;
+      const rows = clientSpend(cid, from, to, only);
+      return { from, to, rows, totals: totals(rows), report_text: reportText(c.name, from, to, rows), print: `https://ops.alexbentsa.com/clients/${cid}/spend?pf=${from}&pt=${to}` };
+    }
+
+    case "incidents": {
+      const { weekIncidents, INC_STATUS } = await import("../repo/incidents");
+      const { plainError, WHO } = await import("../appErrorText");
+      const pid = id(input.product_id);
+      const list = weekIncidents().filter((i) => !pid || i.product_id === pid).sort((a, b) => (a.status === "fixed" ? 1 : 0) - (b.status === "fixed" ? 1 : 0) || b.last_at.localeCompare(a.last_at)).slice(0, 40);
+      return {
+        open: list.filter((i) => i.status !== "fixed").length,
+        items: list.map((i) => { const p = plainError(i.summary); return { id: i.id, program: i.product_name, title: p?.title ?? i.summary.slice(0, 160), impact: p?.impact || undefined, action: p?.action, who: p ? WHO[p.who] : undefined, status: INC_STATUS[i.status], needs_you: !!i.needs_owner, times: i.hits, first: i.first_at, last: i.last_at, claude_note: i.fix_note || undefined, cost_usd: i.cost_usd ?? undefined, issue: i.issue_url || undefined }; }),
+        page: "https://ops.alexbentsa.com/errors",
+      };
     }
 
     case "access_log": {
