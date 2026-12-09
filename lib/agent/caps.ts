@@ -9,7 +9,7 @@ export const CAPS = [
   { key: "write", label: "Створювати і змінювати", desc: "клієнти, задачі, історія, гроші, ідеї, матеріали, послуги, плейбуки", tools: ["create_client", "update_client", "create_task", "update_task", "task_subtasks", "complete_task", "reopen_task", "log_work", "confirm_queue", "client_metrics", "playbook_apply", "add_idea", "set_idea", "add_material", "add_payment", "set_payment", "add_expense", "set_service", "checklist", "attach_playbook", "detach_playbook", "save_playbook", "set_folder"] },
   { key: "delete", label: "Видаляти", desc: "задачі, записи, послуги, клієнтів (клієнта — тільки з точною назвою)", tools: ["delete_task", "delete_record", "delete_client", "remove_service"] },
   { key: "memory", label: "Памʼять", desc: "сам запамʼятовує і переписує, що знає про тебе і роботу", tools: ["memory_add", "memory_rewrite", "client_memory"] },
-  { key: "files", label: "Робити файли (PDF)", desc: "звіти, інструкції, оновлення — PDF на А4", tools: ["make_pdf"] },
+  { key: "files", label: "Робити файли (PDF, Excel)", desc: "звіти, інструкції, оновлення — PDF на А4; таблиці — Excel (.xlsx)", tools: ["make_pdf", "make_xlsx"] },
   { key: "telegram_send", label: "Писати тобі в Telegram", desc: "надіслати повідомлення або файл з будь-якої розмови", tools: ["telegram_send"] },
   { key: "groups", label: "Писати в групи клієнтів", desc: "повідомлення і файли (звіти, PDF) у Telegram-групу клієнта — тільки коли ти прямо попросив", tools: ["telegram_group_send"] },
   { key: "client_msg", label: "Повідомлення клієнтам", desc: "кнопка «Повідомлення клієнту» у задачі: чернетка по шаблону (Налаштування → Повідомлення) з цифр і стану задачі; ≈1–3 цента за чернетку", tools: ["message_templates", "comm_profile"] },
