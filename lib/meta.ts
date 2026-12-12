@@ -1,6 +1,8 @@
 // Meta Ads — тільки читання (Marketing API, без бібліотек). Токен системного користувача з Business Manager (ads_read).
 // Цифри тягнемо самі за розкладом (вебхуків на витрати в Meta нема).
-import { logError } from "./log";
+import { logError as logErrorRaw } from "./log";
+// ліміт запитів Meta минає сам — не шумимо в журнал (наступний синк через 2 год)
+const logError = (label: string, e: unknown) => { if (!/ліміт запитів/.test(String(e))) logErrorRaw(label, e); };
 import { autoOn } from "./agent/caps";
 import { saveAdTotals, saveAdDaily, saveAdExtra, saveAdsetExtra, saveMonthly, type AdExtra, type AdsetExtra } from "./repo/meta";
 import { autoLinkFromServices, getAnalysis, kyivDay, totals, saveSync, setSyncResult, upsertAccount, listAccounts, type Breakdown, type MetaAd, type MetaAdset, type MetaCampaign } from "./repo/meta";
