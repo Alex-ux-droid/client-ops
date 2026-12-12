@@ -35,6 +35,7 @@ export const CAPS = [
 
 export const AUTO = [
   { key: "digest", label: "Ранкове зведення в Telegram", desc: "що горить, сьогодні, гроші, проблеми реклами (без ШІ, безкоштовно)", setting: "tg.digest" },
+  { key: "meta_guard", label: "Щоранку пауза дорогих оголошень", desc: "о 9:00 дивиться кабінети клієнтів (кампанії на ліди): оголошення без лідів або з лідом у 2,5 раза дорожчим ставить на паузу (до 3 на кабінет, останнє в групі не чіпає) і пише тобі з кнопкою «Повернути»; а коли кабінет з боргом знову активний (оплатили) — одразу пише з кнопкою «Зупинити кампанії». Нічого не вмикає і не піднімає бюджет", setting: "auto.meta_guard" },
   { key: "meta_analysis", label: "Тижневий розбір реклами від Джері", desc: "раз на тиждень на клієнта, дивиться креативи — коштує кредитів API", setting: "auto.meta_analysis" },
   { key: "backup", label: "Бекап бази на Google Диск", desc: "копія поза сервером: щоночі о 04:00 Київ, 30 копій (окремо від копій на самому сервері о 03:30)", setting: "auto.backup" },
   { key: "tg_files", label: "Фото і файли з Telegram на Диск", desc: "копія в папку клієнта → «Telegram»", setting: "auto.tg_files" },
@@ -72,7 +73,7 @@ export const AUTO = [
 // Групи для сторінки «Можливості» (03.12, Саша: «страшно заходити»)
 export const AUTO_GROUPS: { title: string; keys: readonly string[] }[] = [
   { title: "Повідомлення мені в Telegram", keys: ["digest", "crm_notify", "product_alerts", "startup_issues", "release_notes", "svc_alerts", "confirm_tg", "startup_monitor"] },
-  { title: "Реклама і заявки", keys: ["leads", "leads_remind", "meta_analysis", "weekly_report", "competitor_watch", "crm_sync"] },
+  { title: "Реклама і заявки", keys: ["leads", "leads_remind", "meta_guard", "meta_analysis", "weekly_report", "competitor_watch", "crm_sync"] },
   { title: "Клієнти і групи", keys: ["tg_files", "comm_profile", "promises", "confirm_queue", "confirm_live", "invoices", "content_publish", "content_review"] },
   { title: "Джері сам", keys: ["context", "client_memory", "reflect", "tips", "tips_gen", "dict_fix", "live_dictation", "ai_radar", "connect_guide"] },
   { title: "Система", keys: ["backup", "auto_fix"] },

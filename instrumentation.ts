@@ -30,6 +30,7 @@ export async function register() {
   const { autoFixTick } = await import("./lib/autoFix");
   const { elevenAlertTick } = await import("./lib/svcElevenLabs");
   const { releaseDigestTick } = await import("./lib/releaseNote");
+  const { metaGuardTick } = await import("./lib/metaGuard");
   const tick = async () => {
     await digestTick().catch((e) => logError("digest", e));
     await backupTick().catch((e) => logError("backup", e));
@@ -38,6 +39,7 @@ export async function register() {
     await monitorTick().catch((e) => logError("startup-monitor", e));
     await tipsTick().catch((e) => logError("tips", e));
     await leadsTick().catch((e) => logError("leads", e));
+    await metaGuardTick().catch((e) => logError("meta-guard", e));
     await weeklyReportTick().catch((e) => logError("weekly-report", e));
     await crmTick().catch((e) => logError("crm", e));
     await radarTick().catch((e) => logError("ai-radar", e));
