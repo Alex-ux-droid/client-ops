@@ -202,6 +202,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "org_get", description: "Розвиток організації Саші (вкладка «Розвиток»): хто ми, позиціонування, що надаємо, підхід, куди рухаємось, головне зараз; план (зараз/далі/потім), рішення, уроки, ідеї; наші продукти.", input_schema: obj({}) },
   { name: "org_update", description: "Переписати розділи розвитку організації (передавай тільки те, що міняєш, повним текстом): who, positioning, services, approach, direction, focus.", input_schema: obj({ who: str("Хто ми і для кого"), positioning: str("Позиціонування"), services: str("Що надаємо, по рядку"), approach: str("Наш підхід"), direction: str("Куди рухаємось"), focus: str("Головне зараз") }) },
   { name: "org_item", description: "Запис у розвиток організації. action add | move | delete. kind: plan (horizon now|next|later|done) | decision | lesson | idea. move — змінити horizon.", input_schema: obj({ action: { type: "string", enum: ["add", "move", "delete"] }, item_id: int("Для move/delete"), kind: { type: "string", enum: ["plan", "decision", "lesson", "idea"] }, horizon: { type: "string", enum: ["now", "next", "later", "done"] }, title: str("Коротко"), body: str("Деталі"), product_id: int("Привʼязка до продукту") }, ["action"]) },
+  { name: "crm_activity", description: "Що відбувалось у CRM клієнта подіями (сирі дані, не підсумок): стрічка подій за N днів — новий лід, зміна статусу, продаж, відмова, розбір дзвінка, правка ліда — з часом за Києвом, ім'ям ліда, статусом і менеджером; плюс останні дії менеджерів (остання зміна статусу, останній перший контакт, останній дзвінок-спроба). Питання «коли востаннє обробляли ліда / що робила менеджерка / що було сьогодні в CRM / по конкретному ліду» — відповідай з цього. crm_id — історія одного ліда.", input_schema: obj({ client_id: int("ID клієнта"), days: int("За скільки днів (1–30, за замовчуванням 3)"), crm_id: int("Один лід (необовʼязково)") }, ["client_id"]) },
   { name: "crm_sales", description: "Продажі клієнта з його CRM (усі джерела, не тільки реклама; тільки читання): ліди, продажі, сума, середній чек, конверсія лід→продаж, швидкість першого контакту, ліди без контакту, джерела, менеджери, причини відмов; «реклама → продажі» по кожному оголошенню Meta за весь час (витрати, ліди, продажі, ціна продажу, ROAS); точка нуль (до нас); останні угоди. Оптимізуй рекламу під продажі, а не під дешеві ліди.", input_schema: obj({ client_id: int("ID клієнта"), days: int("Період у днях, за замовчуванням 30") }, ["client_id"]) },
   { name: "meta_diagnose", description: "Діагностика реклами клієнта «де губляться ліди»: get — останній розбір (і факти); run — новий розбір моделлю (≈1–3 цента, до хвилини); facts — тільки факти по кроках воронки без ШІ. Використовуй ПЕРШИМ на питання «чому мало лідів / що з рекламою».", input_schema: obj({ client_id: int("ID клієнта"), action: { type: "string", enum: ["get", "run", "facts"] } }, ["client_id"]) },
   { name: "meta_ads", description: "Живі цифри Meta Ads клієнта (оновлюються самі кожні 2 год, тільки читання): підсумок за N днів і попередні N днів (витрати, покази, кліки, ліди, ціна ліда, CTR), по днях, кампанії з бюджетами і статусами, топ креативів за 30 днів (відео: хук/утримання; покупки і ROAS, якщо є піксель; ціна ліда 7д проти попередніх 7 — вигорання), групи з фазою навчання і таргетингом, відхилені оголошення, 12 місяців по місяцях, тривоги. Змінювати рекламу — інструментом meta_manage (якщо увімкнено).", input_schema: obj({ client_id: int("ID клієнта"), days: int("Період у днях, за замовчуванням 7") }, ["client_id"]) },
@@ -1252,6 +1253,36 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
       const it = need(r.getOrgItem(need(id(input.item_id), "item_id обовʼязковий")), "Запису нема");
       if (input.action === "delete") r.deleteOrgItem(it.id); else r.updateOrgItem(it.id, { horizon: s(input.horizon) });
       return { ok: true };
+    }
+
+    case "crm_activity": {
+      const cid = need(id(input.client_id), "client_id обов'язковий");
+      const { getCrmLink, crmLeads } = await import("../repo/crm");
+      const { STATUS_UA } = await import("../crm");
+      const link = getCrmLink(cid);
+      if (!link) return { note: "CRM до клієнта не підключена (картка клієнта → Продажі)." };
+      const { db } = await import("../db");
+      const days = Math.min(30, Math.max(1, Math.trunc(n(input.days)) || 3));
+      const since = new Date(Date.now() - days * 86400_000).toISOString();
+      const one = id(input.crm_id);
+      const kyiv = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("uk-UA", { timeZone: "Europe/Kyiv", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" }) : null);
+      const leads = new Map(crmLeads(cid).map((l) => [l.crm_id, l]));
+      const EV: Record<string, string> = { "lead.created": "новий лід", "lead.status_changed": "зміна статусу", "lead.updated": "правка ліда", "deal.won": "продаж", "deal.paid": "оплата", "deal.lost": "відмова", "call.analyzed": "розбір дзвінка", test: "тест" };
+      const rows = db().prepare(`SELECT event, crm_id, summary, occurred_at FROM crm_events WHERE client_id = ? AND occurred_at >= ?${one ? " AND crm_id = ?" : ""} AND event <> 'test' ORDER BY occurred_at DESC LIMIT 150`).all(...(one ? [cid, since, one] : [cid, since])) as { event: string; crm_id: number | null; summary: string; occurred_at: string }[];
+      const all = [...leads.values()];
+      const maxBy = <T,>(xs: T[], f: (x: T) => string | null) => xs.filter((x) => f(x)).sort((a, b) => f(b)!.localeCompare(f(a)!))[0];
+      const lastStatus = rows.find((r) => r.event !== "lead.created" && r.event !== "lead.updated" && r.event !== "call.analyzed");
+      const lastContact = maxBy(all, (l) => l.first_contact_at);
+      const L = (crmId: number | null) => { const l = crmId ? leads.get(crmId) : undefined; return l ? { crm_id: l.crm_id, name: l.name, status: STATUS_UA[l.status] ?? l.status, manager: l.manager || "не призначено" } : { crm_id: crmId }; };
+      return {
+        now_kyiv: kyiv(new Date().toISOString()), period_days: days,
+        data_fresh: { last_webhook_event: kyiv(link.last_event_at), last_pull: kyiv(link.last_pull_at) },
+        last_status_change_by_team: lastStatus ? { at: kyiv(lastStatus.occurred_at), what: EV[lastStatus.event] ?? lastStatus.event, summary: lastStatus.summary, lead: L(lastStatus.crm_id) } : null,
+        last_first_contact: lastContact ? { at: kyiv(lastContact.first_contact_at), lead: L(lastContact.crm_id), call_attempts: lastContact.call_attempts } : null,
+        events: rows.map((r) => ({ at: kyiv(r.occurred_at), what: EV[r.event] ?? r.event, summary: r.summary, lead: L(r.crm_id) })),
+        lead: one ? (() => { const l = leads.get(one); return l ? { ...L(one), phone: l.phone, created: kyiv(l.created_at), first_contact: kyiv(l.first_contact_at), call_attempts: l.call_attempts, updated: kyiv(l.updated_at), lost_reason: l.lost_reason || undefined, ad: l.ad_name || undefined } : null; })() : undefined,
+        limits: "CRM шле події: нові ліди, зміни статусу, продажі/відмови, правки ліда, розбори дзвінків. Окремі дзвінки й коментарі менеджера сюди не приходять — видно лише перший контакт і кількість спроб з підтягування кожні 30 хв. Хто саме натиснув — не передається; видно відповідального менеджера ліда.",
+      };
     }
 
     case "crm_sales": {
