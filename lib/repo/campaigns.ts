@@ -33,12 +33,13 @@ export type Campaign = {
   id: number; client_id: number; name: string; objective: string; status: string; budget_level: string; budget_type: string; budget: number | null;
   start_date: string; end_date: string; idea: string; target_cpl: number | null; special_category: string; notes: string; meta_campaign_id: string;
   drive_folder_id: string; drive_folder_name: string; plan_json: string;
+  meta_account_id: string; meta_page_id: string; meta_pushed_at: string;
   created_at: string; updated_at: string;
 };
 export type AdSet = {
   id: number; campaign_id: number; name: string; conversion: string; form: string; url: string; budget: number | null; locations: string;
   age_min: number; age_max: number; gender: string; languages: string; interests: string; exclusions: string; audiences: string;
-  advantage: number; placements: string; notes: string; sort: number; meta_adset_id: string; created_at: string;
+  advantage: number; placements: string; notes: string; sort: number; meta_adset_id: string; meta_form_id: string; created_at: string;
 };
 export type Ad = {
   id: number; adset_id: number; name: string; angle: string; format: string; file_id: number | null; media_url: string; creative_id: number | null;
@@ -52,8 +53,8 @@ export type Variants = { primary?: string[]; headline?: string[]; description?: 
 export const adCode = (a: { id: number }) => `AD-${a.id}`;
 export const variantsOf = (a: Ad): Variants => { try { return JSON.parse(a.variants_json || "{}") as Variants; } catch { return {}; } };
 
-const C_FIELDS = ["name", "objective", "status", "budget_level", "budget_type", "budget", "start_date", "end_date", "idea", "target_cpl", "special_category", "notes", "meta_campaign_id", "drive_folder_id", "drive_folder_name", "plan_json"] as const;
-const S_FIELDS = ["name", "conversion", "form", "url", "budget", "locations", "age_min", "age_max", "gender", "languages", "interests", "exclusions", "audiences", "advantage", "placements", "notes", "sort", "meta_adset_id"] as const;
+const C_FIELDS = ["name", "objective", "status", "budget_level", "budget_type", "budget", "start_date", "end_date", "idea", "target_cpl", "special_category", "notes", "meta_campaign_id", "drive_folder_id", "drive_folder_name", "plan_json", "meta_account_id", "meta_page_id", "meta_pushed_at"] as const;
+const S_FIELDS = ["name", "conversion", "form", "url", "budget", "locations", "age_min", "age_max", "gender", "languages", "interests", "exclusions", "audiences", "advantage", "placements", "notes", "sort", "meta_adset_id", "meta_form_id"] as const;
 const A_FIELDS = ["name", "angle", "format", "creative_prompt", "overlay", "tool", "files_json", "cards_json", "form_id", "file_id", "media_url", "creative_id", "primary_text", "headline", "description", "variants_json", "cta", "url", "utm", "status", "notes", "sort", "meta_ad_id"] as const;
 
 function patchSql<T extends string>(table: string, fields: readonly T[], id: number, patch: Partial<Record<T, unknown>>, touch = false) {

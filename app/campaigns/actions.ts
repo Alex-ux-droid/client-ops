@@ -58,7 +58,7 @@ export async function deleteCampaignAction(fd: FormData) {
 export async function duplicateCampaignAction(fd: FormData) {
   await requireUser();
   const c = getCampaign(Number(fd.get("campaign_id"))); if (!c) return;
-  const { id: _i, client_id: _c, created_at: _a, updated_at: _u, meta_campaign_id: _m, ...rest } = c;
+  const { id: _i, client_id: _c, created_at: _a, updated_at: _u, meta_campaign_id: _m, meta_pushed_at: _p, ...rest } = c;
   const nid = addCampaign(c.client_id, { ...rest, name: `${c.name} (копія)`, status: "draft" });
   const { listAdsets } = await import("@/lib/repo/campaigns");
   for (const s of listAdsets(c.id)) copyAdset(s, nid);
@@ -273,4 +273,51 @@ export async function genFormAction(clientId: number, adId: number | null, wish:
     const id = await genForm({ clientId, adId: adId ?? undefined, wish });
     back(clientId); return { ok: true as const, id };
   } catch (e) { return { ok: false as const, error: llmErrorText(e) }; }
+}
+
+// ---------- Meta: відправити на паузі / увімкнути (✓ у Telegram) / пауза
+const metaOff = () => (!capOn("meta_manage") ? "Вимкнено: Налаштування → Можливості → «Керування рекламою Meta»" : "");
+const errOf = (e: unknown) => (e instanceof Error ? e.message : "помилка").slice(0, 600);
+export async function saveMetaTargetAction(fd: FormData) {
+  await requireUser();
+  const c = getCampaign(Number(fd.get("campaign_id"))); if (!c) return;
+  updateCampaign(c.id, { meta_account_id: str(fd, "meta_account_id"), meta_page_id: str(fd, "meta_page_id") });
+  back(c.client_id); redirect(href(c.client_id, c.id, "p"));
+}
+export async function pushToMetaAction(fd: FormData) {
+  await requireUser();
+  const c = getCampaign(Number(fd.get("campaign_id"))); if (!c) return;
+  let msg = metaOff();
+  if (!msg) {
+    try {
+      const { pushCampaign } = await import("@/lib/metaPush");
+      const r = await pushCampaign(c.id);
+      msg = `✓ У Meta на паузі: ${r.created.join(", ") || "нового нема"}${r.warnings.length ? `. Увага: ${r.warnings.join("; ")}` : ""}`;
+    } catch (e) { msg = `Не відправилось: ${errOf(e)}`; }
+  }
+  back(c.client_id); redirect(`${href(c.client_id, c.id, "p")}&err=${encodeURIComponent(msg)}`);
+}
+export async function metaCampaignOpAction(fd: FormData) {
+  await requireUser();
+  const c = getCampaign(Number(fd.get("campaign_id"))); if (!c?.meta_campaign_id) return;
+  const op = str(fd, "op");
+  let msg = metaOff();
+  if (!msg) {
+    try {
+      const mp = await import("@/lib/metaPush");
+      if (op === "on") msg = `✓ ${await mp.requestActivate(c.meta_campaign_id, "ui")}`;
+      else if (op === "pause") { msg = `✓ ${await mp.pauseObject(c.meta_campaign_id)}`; updateCampaign(c.id, { status: "paused" }); }
+    } catch (e) { msg = `Не вийшло: ${errOf(e)}`; }
+  }
+  back(c.client_id); redirect(`${href(c.client_id, c.id, "p")}&err=${encodeURIComponent(msg)}`);
+}
+export async function saveMetaFormAction(fd: FormData) {
+  await requireUser();
+  const s = getAdset(Number(fd.get("adset_id"))); if (!s) return;
+  const c = getCampaign(s.campaign_id); if (!c) return;
+  let msg = "";
+  if (fd.get("refresh") && c.meta_page_id) {
+    try { const { refreshForms } = await import("@/lib/metaPush"); msg = `✓ Лід-форм на сторінці: ${await refreshForms(c.meta_page_id)}`; } catch (e) { msg = `Форми не оновились: ${errOf(e)}`; }
+  } else updateAdset(s.id, { meta_form_id: str(fd, "meta_form_id") });
+  back(c.client_id); redirect(`${href(c.client_id, c.id, `s${s.id}`)}${msg ? `&err=${encodeURIComponent(msg)}` : ""}`);
 }

@@ -239,6 +239,10 @@ export async function handleUpdate(u: TgUpdate): Promise<void> {
     const { payCallback } = await import("./digest");
     return payCallback(u.callback_query);
   }
+  if (u.callback_query?.data?.startsWith("mt:")) {
+    const { metaChangeCallback } = await import("./metaPush");
+    return metaChangeCallback(u.callback_query);
+  }
   if (u.callback_query?.data?.startsWith("cf:")) {
     const { confirmCallback } = await import("./confirmQueue");
     return confirmCallback(u.callback_query);

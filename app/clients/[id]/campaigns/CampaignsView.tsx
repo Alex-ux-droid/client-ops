@@ -3,7 +3,7 @@
 import Link from "next/link";
 import {
   adOpAction, addAdsetAction, attachFormAction, adsetOpAction, createCampaignAction, deleteCampaignAction, deleteNoteAction, duplicateCampaignAction,
-  mediaFromMetaAction, noteAction, saveAdAction, saveAdsetAction, saveCampaignAction, saveCardAction, savePlanAction,
+  mediaFromMetaAction, metaCampaignOpAction, noteAction, pushToMetaAction, saveAdAction, saveAdsetAction, saveCampaignAction, saveCardAction, saveMetaFormAction, saveMetaTargetAction, savePlanAction,
 } from "@/app/campaigns/actions";
 import EditBlock from "@/components/EditBlock";
 import Icon from "@/components/Icon";
@@ -22,6 +22,8 @@ import { listPages } from "@/lib/repo/leads";
 import { getFile } from "@/lib/repo/files";
 import { logoSrc } from "@/lib/repo/logos";
 import { adsForClient, adTotalsForClient, campaignsWithStats, kyivDay } from "@/lib/repo/meta";
+import { accountsOfClient, formsOfPage, pagesOfClient, pushProblems } from "@/lib/metaPush";
+import { capOn } from "@/lib/agent/caps";
 import { CardStrip, CopyBtn, CopyField, FolderButton, GenForm, PrevCarousel, GenCopy, GenDraft, GenTargeting, GenWish, MediaUpload, UseVariant } from "./CampaignClient";
 
 const lbl = (m: Record<string, string>, k: string) => m[k] ?? k;
@@ -246,6 +248,7 @@ function CampaignPanel({ c, checks, hid }: { c: Campaign; checks: ReturnType<typ
         <CopyField label="Розклад" value={c.start_date ? `${c.start_date}${c.end_date ? ` → ${c.end_date}` : " (без кінця)"}` : ""} />
         {c.idea && <div className="kp-idea"><b>Ідея</b><p>{c.idea}</p></div>}
       </Section>
+      <MetaPush c={c} hid={hid} />
       <Section title="Усі назви — по черзі в Ads Manager">
         <CopyField label="Кампанія" value={c.name} />
         {listAdsets(c.id).map((st) => (
@@ -260,6 +263,51 @@ function CampaignPanel({ c, checks, hid }: { c: Campaign; checks: ReturnType<typ
           : <p className="mono" style={{ margin: 0 }}>✓ Усе заповнено — можна переносити в Ads Manager.</p>}
       </Section>
     </div>
+  );
+}
+
+// Meta: відправити кампанію з конструктора в кабінет НА ПАУЗІ; увімкнути — тільки ✓ у Telegram
+function MetaPush({ c, hid }: { c: Campaign; hid: React.ReactNode }) {
+  if (!capOn("meta_manage")) return null;
+  const accs = accountsOfClient(c.client_id), pages = pagesOfClient(c.client_id);
+  const problems = pushProblems(c);
+  const unsent = listAdsets(c.id).some((s) => !s.meta_adset_id || listAds(s.id).some((a) => !a.meta_ad_id));
+  return (
+    <Section title="Meta · запуск з Client Ops">
+      <form action={saveMetaTargetAction} className="kp-row2" style={{ alignItems: "end" }}>
+        {hid}
+        <label className="cg-f"><span>Кабінет</span><select name="meta_account_id" defaultValue={c.meta_account_id || (accs.length === 1 ? accs[0].account_id : "")}><option value="">— обери —</option>{accs.map((a) => <option key={a.account_id} value={a.account_id}>{a.name} · {a.currency}</option>)}</select></label>
+        <label className="cg-f"><span>Сторінка</span><select name="meta_page_id" defaultValue={c.meta_page_id || (pages.length === 1 ? pages[0].page_id : "")}><option value="">— обери —</option>{pages.map((p) => <option key={p.page_id} value={p.page_id}>{p.name}</option>)}</select></label>
+        <div><SubmitButton className="small ghost">Зберегти</SubmitButton></div>
+      </form>
+      {!accs.length && <p className="mono" style={{ margin: 0 }}>Кабінет не привʼязаний до клієнта: Налаштування → Конектори → Meta.</p>}
+      {c.meta_campaign_id && <p className="mono" style={{ margin: 0 }}>У Meta: кампанія {c.meta_campaign_id}{c.meta_pushed_at ? ` · відправлено ${fmtDate(c.meta_pushed_at.slice(0, 10))}` : ""}</p>}
+      {unsent && (problems.length
+        ? <ul className="kp-checks">{problems.map((x, i) => <li key={i} className="bad">{x}</li>)}</ul>
+        : <form action={pushToMetaAction}>{hid}<SubmitButton className="small">{c.meta_campaign_id ? "Докласти нове в Meta (на паузі)" : "Відправити в Meta (на паузі)"}</SubmitButton></form>)}
+      {c.meta_campaign_id && (
+        <div className="inline" style={{ gap: "0.5rem" }}>
+          <form action={metaCampaignOpAction}>{hid}<input type="hidden" name="op" value="on" /><SubmitButton className="small">Увімкнути (✓ у Telegram)</SubmitButton></form>
+          <form action={metaCampaignOpAction}>{hid}<input type="hidden" name="op" value="pause" /><SubmitButton className="small ghost">Пауза</SubmitButton></form>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function MetaFormPick({ c, s }: { c: Campaign; s: AdSet }) {
+  if (!capOn("meta_manage") || !c.meta_page_id) return null;
+  const forms = formsOfPage(c.meta_page_id);
+  const hid = <input type="hidden" name="adset_id" value={s.id} />;
+  return (
+    <Section title="Лід-форма Meta для запуску">
+      <form action={saveMetaFormAction} className="kp-row2" style={{ alignItems: "end" }}>
+        {hid}
+        <label className="cg-f"><span>Форма на сторінці</span><select name="meta_form_id" defaultValue={s.meta_form_id}><option value="">— обери —</option>{forms.map((f) => <option key={f.form_id} value={f.form_id}>{f.name}{f.status && f.status !== "ACTIVE" ? ` · ${f.status}` : ""}</option>)}</select></label>
+        <div><SubmitButton className="small ghost">Зберегти</SubmitButton></div>
+      </form>
+      <form action={saveMetaFormAction}>{hid}<input type="hidden" name="refresh" value="1" /><button className="ghost small">Оновити список форм з Meta</button></form>
+    </Section>
   );
 }
 
@@ -322,6 +370,7 @@ function AdsetPanel({ c, s, ads }: { c: Campaign; s: AdSet; ads: Ad[] }) {
         {s.form && <CopyField label="Нотатка про форму" value={s.form} multiline />}
         <div><CopyBtn text={adsetTargeting(s)} label="⧉ Весь таргетинг текстом" small /></div>
       </Section>
+      {c.objective === "leads" && s.conversion === "form" && <MetaFormPick c={c} s={s} />}
       <Section title="Джері"><GenTargeting adsetId={s.id} /></Section>
       <Section title={`Оголошення в групі · ${ads.length}`}>
         <div className="kp-ad-list">
