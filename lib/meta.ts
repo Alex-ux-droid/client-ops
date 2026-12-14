@@ -21,8 +21,18 @@ export async function metaGet<T>(path: string, params: Record<string, string> = 
   const token = tokenOverride ?? metaToken();
   if (!token) throw new Error("Meta не підключена");
   const url = path.startsWith("http") ? path : `${BASE()}/${VERSION()}/${path}?${new URLSearchParams({ ...params, access_token: token })}`;
-  const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
-  const d = (await r.json().catch(() => ({}))) as T & { error?: { message: string; code?: number; error_subcode?: number } };
+  type Body = T & { error?: { message: string; code?: number; error_subcode?: number; is_transient?: boolean } };
+  let r!: Response, d!: Body;
+  // тимчасові збої Meta (code 1/2, is_transient, 5xx): 3 спроби, далі тихо «зачекай» — наступний синк через 2 год
+  for (let i = 0; i < 3; i++) {
+    r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    d = (await r.json().catch(() => ({}))) as Body;
+    const c = d.error?.code;
+    const transient = !!d.error && (c === 1 || c === 2 || d.error.is_transient || /temporarily unavailable/i.test(d.error.message ?? "")) || r.status >= 500;
+    if (!transient) break;
+    if (i === 2) throw new Error("Meta тимчасово недоступна (ліміт запитів / збій на їхньому боці) — спробую пізніше");
+    await new Promise((res) => setTimeout(res, 2000 * (i + 1)));
+  }
   if (!r.ok || d.error) {
     const e = d.error;
     // 190 — токен не працює; підкод каже чому (463 — закінчився строк, 460 — змінили пароль, 467 — сесію скинули)
