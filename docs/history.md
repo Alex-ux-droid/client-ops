@@ -185,3 +185,11 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - Доставка: `.github/workflows/ios.yml` на зміни `mobile/**` у main. Та сама `expo.version` і вже є готова збірка → `eas update` (OTA). Нова версія (нативні пакети/плагіни/іконка — тоді піднімати `version` в app.json) → збірка EAS через `expect` (сертифікат Apple EAS створює лише інтерактивно; ASC-ключ з `EXPO_ASC_*`) → `scripts/asc-app-id.mjs` шукає app id → `eas submit` у TestFlight. `eas init --force` + `scripts/link-project.mjs` на кожному запуску (EAS_NO_VCS=1). Без секретів workflow тихо пропускається.
 - Секрети: EXPO_TOKEN, ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID, APPLE_TEAM_ID. Додаток в App Store Connect Саша створює вручну (API Apple цього не вміє), bundle id `com.alexbentsa.clientops`.
 - Далі (етап 2): пуші, заявки, пульс реклами, картка клієнта, Джері.
+
+## Аудит клієнта (14.12)
+Вкладка «Аудит» у картці клієнта (`sections.ts`: у головних для лідів і коли аудит уже є, інакше під «Ще»). Перший клієнт — Амонте (дизайнерська сантехніка, нема сайту).
+- Дані: міграція 208, `audits` (один робочий аудит на клієнта — останній; `data` JSON, `summary` JSON) + `audit_photos`. Шаблон (поля картки, кошики have/add/improve/replace, напрямки з питаннями-підказками) — `lib/audit.ts`, нормалізація `normAudit`, текст для Джері `auditText`. Репо `lib/repo/audits.ts`.
+- Фото: `<папка бази>/audit-photos/<client>-<id>.jpg` (sharp: поворот EXIF, ≤2000px, JPEG 82). Лежать поруч із базою, щоб пережити деплой; у бекап бази не входять.
+- API (вхід: кука / Bearer AGENT_TOKEN / Device-ключ iPhone): `GET|PUT /api/audit/[clientId]` (GET віддає ще й `template` — iPhone будує екран з нього), `POST /api/audit/[clientId]/photos` (multipart `file`, `caption`, `area`), `GET|PATCH|DELETE /api/audit/photo/[id]` (`?w=` прев'ю), `POST /api/audit/[clientId]/summary` (підсумок, `lib/auditSummary.ts` через `askJson`), `?make=tasks` — задачі з підсумку.
+- UI `AuditClient.tsx` (стилі `au-*`): автозбереження через 0,8 с + при закритті вкладки, камера `capture="environment"`, голос у нотатках/побажаннях (`VoiceTextarea`).
+- Джері: інструмент `audit` (get/add/profile/wish/proposal/summary), тумблер `audit` у CAPS, короткий аудит у контексті клієнта (`clientSnapshot`).

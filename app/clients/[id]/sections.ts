@@ -12,6 +12,7 @@ import { chatsForClient } from "@/lib/repo/telegram";
 import { SERVICES, type ServiceType } from "@/lib/services";
 import { accountsForClient } from "@/lib/repo/meta";
 import { listCompetitors } from "@/lib/repo/competitors";
+import { hasAudit } from "@/lib/repo/audits";
 const competitorsCount = (id: number) => listCompetitors(id).length;
 
 // hidden — розділ без даних: не показуємо, поки Саша не ввімкне «+ Розділ» (settings client.tabs.<id>) або не відкриє його
@@ -41,6 +42,8 @@ export function clientSections(c: ClientRow, services: ClientService[]): Section
   const list: Section[] = [
     { k: "overview", label: "Огляд", ico: "home", group: "" },
     { k: "strategy", label: "Стратегія", ico: "zap", group: "" },
+    // Аудит (14.12): у головних для лідів і поки йде аудит; для решти — під «Ще»
+    { k: "audit", label: "Аудит", ico: "compass", group: "" },
     { k: "sales", label: "Продажі", ico: "wallet", group: "", hidden: off("sales") && !getCrmLink(c.id) && !services.some((s) => s.type === "crm") },
     { k: "content", label: "Контент", ico: "sparkles", group: "" },
     { k: "brand", label: "Бренд", ico: "palette", group: "", hidden: off("brand") || hide("brand", has("SELECT 1 FROM brand WHERE client_id = ? AND (positioning || audience || offer || promise || tone || rules || notes) <> ''", c.id) || has("SELECT 1 FROM brand_colors WHERE client_id = ?", c.id) || has("SELECT 1 FROM brand_assets WHERE client_id = ?", c.id)) },
@@ -60,5 +63,6 @@ export function clientSections(c: ClientRow, services: ClientService[]): Section
   ];
   // Файли і старі Матеріали — тільки через «+ Розділ» (22.11: Саша ними не користується; матеріали тепер у «Контенті»)
   // Головне: Огляд, Стратегія, Продажі, послуги, Telegram, Задачі; решта — «Ще»
-  return list.map((x) => ({ ...x, more: !(MAIN.has(x.k) || x.svc) }));
+  const auditMain = c.status === "lead" || hasAudit(c.id);
+  return list.map((x) => ({ ...x, more: !(MAIN.has(x.k) || x.svc || (x.k === "audit" && auditMain)) }));
 }
