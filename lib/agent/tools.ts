@@ -134,6 +134,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "drive_save_files", description: "Покласти файли в папку клієнта на Google Диску: фото/файли з Telegram-групи (tg_message_ids — file_id з telegram_messages, або last_files — N останніх) і креативи Meta (meta_ad_ids; карусель — усі картки, відео — обкладинка). folder — підпапка клієнта: creatives (за замовчуванням), data, portfolio, docs, website, telegram; subfolder — своя вкладена, напр. «Листопад» або «ProVector грант». prefix — додати до назв файлів. Якщо в клієнта нема папки — спершу drive_create_folders.", input_schema: obj({ client_id: int("ID клієнта"), folder: { type: "string", enum: ["creatives", "data", "portfolio", "docs", "website", "telegram"] }, subfolder: str("Вкладена папка (необовʼязково)"), tg_message_ids: { type: "array", items: { type: "integer" }, description: "file_id з telegram_messages" }, last_files: int("Скільки останніх файлів з групи"), meta_ad_ids: { type: "array", items: { type: "string" }, description: "ad_id креативів Meta" }, prefix: str("Префікс до назв файлів") }, ["client_id"]) },
   { name: "drive_create_folders", description: "Створити на Google Диску папку клієнта з підпапками (креативи, дані, портфоліо, документи, сайт) і прив'язати до картки.", input_schema: obj({ client_id: int("ID клієнта") }, ["client_id"]) },
   { name: "journal_add", description: "Записати в «Журнал системи» для розробника (Claude Code): чого система не вміє, а треба (request), глюк (bug) чи незручність/нюанс (note). Пиши як готове ТЗ: що потрібно, навіщо, на якому прикладі видно, як перевірити.", input_schema: obj({ kind: { type: "string", enum: ["request", "bug", "note"] }, title: str("Коротко, до 100 символів"), body: str("ТЗ: що, навіщо, приклад, як перевірити"), context: str("Де виникло: сторінка / клієнт") }, ["kind", "title", "body"]) },
+  { name: "mcp_calls", description: "Журнал Claude-конектора (MCP, /mcp): що Claude з чату робив у Client Ops — час, tool, параметри, результат, статус (ok | error | preview — показав превʼю без виконання | denied — ліміт). Для «що робив конектор», «чому не вийшло». Фільтри tool, status; stats true — зведення по tools за days днів.", input_schema: obj({ tool: str("Тільки цей tool"), status: { type: "string", enum: ["ok", "error", "preview", "denied"] }, limit: int("Скільки останніх, до 200"), stats: { type: "boolean" }, days: int("Для stats, за замовчуванням 7") }) },
   { name: "delete_task", description: "Видалити задачу назавжди (якщо треба просто прибрати з планів).", input_schema: obj({ task_id: int("ID задачі") }, ["task_id"]) },
   { name: "reopen_task", description: "Повернути закриту задачу в роботу.", input_schema: obj({ task_id: int("ID задачі") }, ["task_id"]) },
   { name: "remove_service", description: "Прибрати послугу з картки клієнта (вкладка зникне, її поля видаляться). Якщо просто закінчили роботу — краще set_service зі status done.", input_schema: obj({ client_id: int("ID клієнта"), type: { type: "string", enum: [...SERVICE_TYPES] } }, ["client_id", "type"]) },
@@ -1184,6 +1185,13 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
       addDevEntry({ kind: kind as "request" | "bug" | "note", source: "assistant", title: need(s(input.title), "title обов'язковий"), body: s(input.body), context: s(input.context) });
       act("journal", `У журнал: ${s(input.title).slice(0, 60)}`, "/journal");
       return { ok: true };
+    }
+
+    case "mcp_calls": {
+      const { listMcpCalls, mcpCallStats } = await import("../repo/mcpCalls");
+      if (input.stats === true) return mcpCallStats(Math.min(90, n(input.days) || 7));
+      return listMcpCalls({ tool: s(input.tool) || undefined, status: s(input.status) || undefined, limit: Math.min(200, n(input.limit) || 30) })
+        .map((c) => ({ at: c.at, tool: c.tool, status: c.status, ms: c.ms, params: c.params.slice(0, 600), result: c.result.slice(0, 600) }));
     }
 
     case "delete_task": {

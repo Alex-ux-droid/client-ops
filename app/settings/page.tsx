@@ -36,7 +36,7 @@ import { listTools } from "@/lib/repo/services";
 import { TOOL_CATEGORY_LABEL, type ToolCategory } from "@/lib/services";
 import { agentConfig, agentMemory, EFFORT_LABEL, EFFORTS, KNOWN_MODELS, MEMORY_MAX } from "@/lib/agent/config";
 import { currency, CURRENCIES } from "@/lib/config";
-import { AGENT_TOKEN_DAYS, agentTokenExpires, getApiKey, hasAgentToken, maskKey } from "@/lib/secrets";
+import { AGENT_TOKEN_DAYS, agentTokenExpires, getApiKey, hasAgentToken, hasMcpToken, maskKey } from "@/lib/secrets";
 import { systemInfo } from "@/lib/system";
 import VoiceTextarea from "@/components/VoiceTextarea";
 import LeadsSync from "@/components/LeadsSync";
@@ -763,6 +763,11 @@ function Access() {
         <div className="mono" style={{ color: "var(--dim)" }}>Окремий ключ, щоб Claude, який будує систему, міг заходити сюди і перевіряти, як усе працює. Пароль входу йому не потрібен. Вимкнути можна будь-коли.</div>
         <AgentAccess active={hasAgentToken()} />
         {agentTokenExpires() && <div className="mono">Діє до {new Date(agentTokenExpires()!).toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv" })} ({AGENT_TOKEN_DAYS} днів від створення). Потім — згенерувати новий.</div>}
+      </div>
+      <div className="card stack">
+        <h2>Конектор для Claude (MCP)</h2>
+        <div className="mono" style={{ color: "var(--dim)" }}>Щоб Claude в чаті (claude.ai, телефон, Desktop) керував Client Ops. У claude.ai: Налаштування → Конектори → «Додати свій конектор», адреса https://ops.alexbentsa.com/mcp, у заголовках Authorization: Bearer і цей ключ. Видалення, бюджети й повідомлення клієнтам — тільки з підтвердженням; кожен виклик у журналі (Джері: «що робив конектор»). Вимкнути — кнопкою тут або тумблером у Можливостях.</div>
+        <AgentAccess active={hasMcpToken()} kind="mcp" />
       </div>
     </div>
   );

@@ -15,7 +15,7 @@ import { sendDigest } from "@/lib/digest";
 import { backupToDrive } from "@/lib/backup";
 import { linkChat } from "@/lib/repo/telegram";
 import { connectMeta, disconnectMeta, linkAndSync, syncAll } from "@/lib/meta";
-import { createAgentToken, getApiKey, revokeAgentToken, saveApiKey, setEnvVar } from "@/lib/secrets";
+import { createAgentToken, createMcpToken, getApiKey, revokeAgentToken, revokeMcpToken, saveApiKey, setEnvVar } from "@/lib/secrets";
 
 const back = (msg: string, ok = false, tab = "") => redirect(`/settings?${tab ? `tab=${tab}&` : ""}msg=${encodeURIComponent(msg)}${ok ? "&ok=1" : ""}`);
 
@@ -67,6 +67,18 @@ export async function revokeAgentTokenAction() {
   await requireUser();
   revokeAgentToken();
   back("Доступ Claude вимкнено.", true, "access");
+}
+
+// Ключ Claude-конектора (MCP) — теж показується один раз
+export async function createMcpTokenAction(): Promise<string> {
+  await requireUser();
+  return createMcpToken();
+}
+
+export async function revokeMcpTokenAction() {
+  await requireUser();
+  revokeMcpToken();
+  back("Конектор для Claude вимкнено.", true, "access");
 }
 
 export async function saveGeneralAction(fd: FormData) {
