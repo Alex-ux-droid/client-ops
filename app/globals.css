@@ -3307,3 +3307,84 @@ a.sv-tile:hover { border-color: var(--line-strong); box-shadow: 0 4px 16px rgba(
 .pop-hidden { display: none !important; }
 .spend-sub td { padding-left: 1rem; color: var(--muted); font-size: 0.875rem; }
 .pop .spend-print { padding: 0; max-width: none; }
+
+/* ---------- Аудит клієнта (AuditClient.tsx), префікс au- ---------- */
+.au { display: flex; flex-direction: column; gap: 0.875rem; padding-bottom: 5rem; }
+.au-bar { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 0.625rem 0; background: var(--bg); }
+.au-bar-btns { display: flex; gap: 0.375rem; flex-wrap: wrap; }
+.au-save { font-size: 0.8125rem; color: var(--muted); }
+.au-save.saving { color: var(--warn); }
+.au-save.error { color: var(--bad); }
+.au-save.saved { color: var(--ok); }
+.au-err { border-color: var(--bad); }
+.au-h { font-size: 1.125rem; font-weight: 600; margin: 0.75rem 0 0; display: flex; gap: 0.5rem; align-items: center; }
+.au-cnt { font-size: 0.8125rem; font-weight: 500; color: var(--muted); margin-left: auto; }
+.au-h .au-cnt { margin-left: 0; }
+.au-muted { color: var(--muted); font-size: 0.875rem; margin: 0 0 0.75rem; }
+.au-sec > summary { list-style: none; cursor: pointer; display: flex; gap: 0.5rem; align-items: center; min-height: 2rem; }
+.au-sec > summary::-webkit-details-marker { display: none; }
+.au-sec > summary b { font-weight: 600; font-size: 1rem; }
+.au-sec[open] > summary { margin-bottom: 0.875rem; }
+.au-sum { display: flex; gap: 0.25rem; flex-wrap: wrap; margin-left: auto; }
+.au-prof { margin-bottom: 0.25rem; }
+.au-areas { display: grid; gap: 0.75rem; }
+@media (min-width: 900px) { .au-bar { position: sticky; top: 0; z-index: 5; } }
+@media (min-width: 1100px) { .au-areas { grid-template-columns: 1fr 1fr; align-items: start; } }
+.au-b-have { color: var(--ok); background: var(--ok-soft); }
+.au-b-add { color: var(--link); background: var(--accent-soft); }
+.au-b-improve { color: var(--warn); background: var(--warn-soft); }
+.au-b-replace { color: var(--bad); background: var(--bad-soft); }
+.au-items { display: flex; flex-direction: column; gap: 0.625rem; margin-bottom: 1rem; }
+.au-bucket ul { list-style: none; margin: 0.375rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.au-bucket li { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; padding: 0.375rem 0 0.375rem 0.625rem; border-left: 2px solid var(--line-strong); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.au-bucket li button { flex: none; padding: 0.25rem; border-color: transparent; color: var(--dim); }
+.au-add { display: flex; flex-direction: column; gap: 0.5rem; }
+.au-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; }
+.au-pick button { padding: 0.5rem 0.25rem; font-size: 0.8125rem; font-weight: 600; border: 1px solid transparent; border-radius: 8px; opacity: 0.55; }
+.au-pick button:hover { opacity: 0.85; }
+.au-pick button.au-b-have:hover { background: var(--ok-soft); border-color: transparent; }
+.au-pick button.au-b-add:hover { background: var(--accent-soft); border-color: transparent; }
+.au-pick button.au-b-improve:hover { background: var(--warn-soft); border-color: transparent; }
+.au-pick button.au-b-replace:hover { background: var(--bad-soft); border-color: transparent; }
+.au-pick button.on { opacity: 1; border-color: currentColor; }
+.au-qs { border-top: 1px solid var(--line); padding-top: 0.75rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.625rem; }
+.au-qs-h { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.au-q-t { font-size: 0.875rem; margin-bottom: 0.25rem; }
+.au-q input { padding: 0.5rem 0.75rem; }
+.au-area-ph { display: flex; gap: 0.375rem; flex-wrap: wrap; align-items: center; margin-top: 0.75rem; }
+.au-area-ph img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; display: block; }
+.au-phbtns { display: inline-flex; gap: 0.375rem; }
+.au-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 0.5rem; }
+.au-chips button { padding: 0.4375rem 0.75rem; font-size: 0.875rem; font-weight: 500; border-radius: 999px; background: transparent; color: var(--muted); border-color: var(--line-strong); }
+.au-chips button:hover { background: var(--bg-hover); border-color: var(--line-strong); color: var(--text); }
+.au-chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.au-wishes .field:last-child { margin-bottom: 0; }
+.au-props ol { margin: 0 0 0.75rem; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.375rem; }
+.au-props li > *, .au-prop-add > * { vertical-align: middle; }
+.au-props li { display: list-item; }
+.au-props li, .au-prop-add { font-size: 0.9375rem; }
+.au-props li input:first-child { width: calc(100% - 11rem); }
+.au-props .au-price { width: 8rem; margin-left: 0.375rem; }
+.au-props li button { margin-left: 0.25rem; padding: 0.375rem; border-color: transparent; color: var(--dim); }
+.au-prop-add { display: flex; gap: 0.375rem; }
+.au-prop-add input:first-child { flex: 1; min-width: 0; }
+.au-prop-add .au-price { margin-left: 0; flex: none; }
+.au-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem; }
+.au-photo { display: flex; flex-direction: column; gap: 0.375rem; }
+.au-photo img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; background: var(--bg-hover); }
+.au-photo input, .au-photo select { padding: 0.4375rem 0.625rem; font-size: 0.875rem; }
+.au-photo select { padding-right: 2rem; background-position: right 0.625rem center; }
+.au-summary ul { margin: 0.375rem 0 0.75rem; padding-left: 1.25rem; }
+.au-summary li { margin-bottom: 0.25rem; }
+.au-sum-text { margin: 0 0 0.875rem; line-height: 1.55; white-space: pre-wrap; }
+.au-sum-block b { font-size: 0.875rem; }
+.au-sum-btns { margin-top: 0.75rem; flex-wrap: wrap; }
+@media (max-width: 699px) {
+  .au-prof { grid-template-columns: 1fr 1fr; gap: 0 0.625rem; }
+  .au-prof label { font-size: 0.8125rem; min-height: 2.2em; display: flex; align-items: flex-end; }
+  .au-props li input:first-child { width: 100%; }
+  .au-props .au-price { margin: 0.25rem 0 0; }
+  .au-prop-add { flex-wrap: wrap; }
+  .au-prop-add input:first-child { flex-basis: 100%; }
+  .au-prop-add .au-price { flex: 1; }
+}

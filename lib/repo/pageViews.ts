@@ -25,7 +25,7 @@ const PAGES: Record<string, string> = {
   "/clients/:id": "Клієнт", "/products/:id": "Проєкт", "/startups/:id": "Стартап",
 };
 const CLIENT_TABS: Record<string, string> = {
-  overview: "Огляд", strategy: "Стратегія", sales: "Продажі", content: "Контент", brand: "Бренд", competitors: "Конкуренти", telegram: "Telegram", mail: "Пошта",
+  overview: "Огляд", strategy: "Стратегія", audit: "Аудит", sales: "Продажі", content: "Контент", brand: "Бренд", competitors: "Конкуренти", telegram: "Telegram", mail: "Пошта",
   tasks: "Задачі", history: "Історія", money: "Гроші", files: "Файли", access: "Доступи", materials: "Матеріали (старі)", playbooks: "Плейбуки", setup: "Налаштування клієнта",
   meta_ads: "Meta", google_ads: "Google Ads", tiktok_ads: "TikTok", website: "Сайт", crm: "CRM", telephony: "Телефонія", sales_training: "Навчання", automation: "Автоматизація",
 };

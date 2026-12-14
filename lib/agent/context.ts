@@ -4,6 +4,8 @@
 import { listMeetings } from "../repo/meetings";
 import { brandMd } from "../brand";
 import { competitorsSnapshot } from "../competitors";
+import { latestAudit } from "../repo/audits";
+import { auditText } from "../audit";
 import { campaignsSnapshot } from "../campaigns";
 import { earnText, getClientRow } from "../repo/clients";
 import { fmtMetric, listMetrics, metricName, metricValue } from "../repo/metrics";
@@ -78,6 +80,8 @@ export function clientSnapshot(clientId: number): string {
   if (bmd) out.push(`БРЕНДБУК (розділ «Бренд»; тексти, креативи і пропозиції — в цьому стилі):\n${bmd.slice(0, 2500)}`);
   const comps = competitorsSnapshot(clientId);
   if (comps) out.push(`КОНКУРЕНТИ (розділ «Конкуренти», деталі — competitors):\n${comps}`);
+  const au = latestAudit(clientId);
+  if (au) { const t = auditText(au.data); if (t) out.push(`АУДИТ КЛІЄНТА (вкладка «Аудит», оновлено ${au.updated_at.slice(0, 10)}; деталі, фото, підсумок — audit get):\n${t.slice(0, 2500)}${t.length > 2500 ? "\n…" : ""}`); }
   const camps = campaignsSnapshot(clientId);
   if (camps) out.push(`${camps}\n(деталі й тексти — ad_campaign get; уроки враховуй у всіх нових текстах і кампаніях)`);
   const meets = listMeetings(clientId, 5).filter((m) => m.status === "new");
