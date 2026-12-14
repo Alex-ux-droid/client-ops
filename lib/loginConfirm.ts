@@ -6,7 +6,7 @@ import { logError } from "./log";
 import { getSetting } from "./repo/settings";
 import { tg, tgOwner } from "./telegram";
 
-type Pending = { remember: boolean; ip: string; ua: string; created: number; status: "wait" | "ok" | "no" };
+type Pending = { remember: boolean; device?: boolean; ip: string; ua: string; created: number; status: "wait" | "ok" | "no" };
 const g = globalThis as unknown as { __loginWait?: Map<string, Pending> };
 const store = () => (g.__loginWait ??= new Map());
 const TTL = 5 * 60_000;
@@ -14,7 +14,7 @@ const TTL = 5 * 60_000;
 export const tgConfirmOn = () => getSetting("auth.tg_confirm") !== "off" && !!tgOwner() && !!process.env.TELEGRAM_BOT_TOKEN;
 
 // null — підтвердження недоступне (тоді вхід паролем)
-export async function startConfirm(p: { remember: boolean; ip: string; ua: string }): Promise<string | null> {
+export async function startConfirm(p: { remember: boolean; device?: boolean; ip: string; ua: string }): Promise<string | null> {
   if (!tgConfirmOn()) return null;
   const m = store();
   for (const [k, v] of m) if (Date.now() - v.created > TTL) m.delete(k);
@@ -24,7 +24,7 @@ export async function startConfirm(p: { remember: boolean; ip: string; ua: strin
   try {
     await tg("sendMessage", {
       chat_id: tgOwner(),
-      text: `🔐 Вхід у Client Ops о ${when}\nIP: ${p.ip}\nПристрій: ${p.ua.slice(0, 120) || "—"}\n${p.remember ? "Запамʼятати на 7 днів" : "Без запамʼятовування"}\n\nЦе ти?`,
+      text: `🔐 Вхід у Client Ops о ${when}\nIP: ${p.ip}\nПристрій: ${p.ua.slice(0, 120) || "—"}\n${p.device ? "📱 iPhone-додаток: ключ пристрою на 180 днів" : p.remember ? "Запамʼятати на 7 днів" : "Без запамʼятовування"}\n\nЦе ти?`,
       reply_markup: { inline_keyboard: [[{ text: "✅ Це я", callback_data: `lg:${id}:y` }, { text: "⛔ Не я", callback_data: `lg:${id}:n` }]] },
     });
     return id;

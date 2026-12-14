@@ -1,0 +1,7 @@
+node_modules/
+.expo/
+ios/
+android/
+asc-key.p8
+*.p8
+expo-env.d.ts

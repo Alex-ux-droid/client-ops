@@ -1,0 +1,20 @@
+{
+  "cli": { "version": ">= 18.0.0", "appVersionSource": "remote" },
+  "build": {
+    "production": {
+      "channel": "production",
+      "autoIncrement": true,
+      "ios": { "resourceClass": "default" }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascApiKeyPath": "./asc-key.p8",
+        "ascApiKeyIssuerId": "SET_IN_CI",
+        "ascApiKeyId": "SET_IN_CI",
+        "ascAppId": "SET_IN_CI"
+      }
+    }
+  }
+}
