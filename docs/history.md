@@ -193,3 +193,9 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - API (вхід: кука / Bearer AGENT_TOKEN / Device-ключ iPhone): `GET|PUT /api/audit/[clientId]` (GET віддає ще й `template` — iPhone будує екран з нього), `POST /api/audit/[clientId]/photos` (multipart `file`, `caption`, `area`), `GET|PATCH|DELETE /api/audit/photo/[id]` (`?w=` прев'ю), `POST /api/audit/[clientId]/summary` (підсумок, `lib/auditSummary.ts` через `askJson`), `?make=tasks` — задачі з підсумку.
 - UI `AuditClient.tsx` (стилі `au-*`): автозбереження через 0,8 с + при закритті вкладки, камера `capture="environment"`, голос у нотатках/побажаннях (`VoiceTextarea`).
 - Джері: інструмент `audit` (get/add/profile/wish/proposal/summary), тумблер `audit` у CAPS, короткий аудит у контексті клієнта (`clientSnapshot`).
+
+## Джері — головний вхід: intake (14.12)
+Саша: «мені легше написати Claude в чаті, ніж формами чи Джері». Мета — Саша говорить, система записує.
+- Інструмент `intake` (`lib/agent/tools.ts`, тумблер `write`): один виклик = клієнт за id/назвою (точний збіг → частковий від 3 літер → кілька схожих = помилка з кандидатами → нема = новий лід), поля картки через спільний `clientFields()` (needs/notes/contacts/client_vision/my_vision/partners ДОПИСУЮТЬСЯ), аудит (profile, items area/bucket, wishes, apps, proposals — без дублів за нормалізованим текстом; порожні поля аудиту niche/decision/locations/contact підтягуються з картки), задачі без дублів з відкритими. Повертає saved/skipped/missing.
+- SYSTEM (`run.ts`): маршрут «вільний текст про клієнта → одразу intake, потім 1–2 речення + одне питання про missing». MAX_STEPS 15 → 25.
+- Далі: той самий Джері в Telegram (особисті вже йдуть у Джері) і в iPhone-додатку; модель Джері — Налаштування.

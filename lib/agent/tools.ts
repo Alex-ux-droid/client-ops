@@ -98,6 +98,19 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "get_client", description: "Повна картка клієнта: поля, відкриті задачі, історія робіт, матеріали (назви), реклама, оплати, плейбуки.", input_schema: obj({ client_id: int("ID клієнта") }, ["client_id"]) },
   { name: "create_client", description: "Створити клієнта або ліда.", input_schema: obj(CLIENT_PROPS, ["name"]) },
   { name: "update_client", description: "Змінити поля клієнта. Передавай тільки те, що змінюється. Текстові поля замінюються повністю — якщо доповнюєш, передай старий текст + нове.", input_schema: obj({ client_id: int("ID клієнта"), ...CLIENT_PROPS }, ["client_id"]) },
+  { name: "intake", description: "ГОЛОВНИЙ інструмент для вільного тексту про клієнта (зустріч, дзвінок, аудит, нотатки, голос: «Амонте, 2 точки, власник Віталій, хочуть сайт»). ОДИН виклик: знаходить клієнта за client_id або назвою (нема — створює ліда), дописує поля картки (needs/notes/contacts/бачення ДОПИСУЮТЬСЯ, не затираються), аудит (картка бізнесу, пункти є/додати/покращити/замінити, побажання, програми, пропозиції — без дублів), задачі (без дублів з відкритими). Клади ВСЕ, що прозвучало, у відповідні місця; не вигадуй того, чого не було. Відповідь: що записано, що пропущено як дубль, чого бракує (missing) — скажи Саші одним рядком.", input_schema: obj({
+    client_id: int("ID клієнта, якщо відомий"),
+    name: str("Назва клієнта (якщо client_id нема): знайду або створю"),
+    client: { type: "object", description: "Поля картки клієнта (як у update_client)", properties: CLIENT_PROPS },
+    audit: { type: "object", description: "Що записати в аудит", properties: {
+      profile: { type: "object", description: "Картка бізнесу: niche, years, employees, sku, locations, avg_check, orders, clients_from, audience, decision, budget, contact — текстом", additionalProperties: { type: "string" } },
+      items: { type: "array", items: { type: "object", properties: { area: { type: "string", enum: ["site", "ads", "social", "sales", "phone", "stock", "team", "goals"] }, bucket: { type: "string", enum: ["have", "add", "improve", "replace"], description: "have — є і працює, add — нема/додати, improve — є, але слабко, replace — замінити" }, text: str("Коротко, одна думка") }, required: ["area", "bucket", "text"] } },
+      wishes: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: ["site", "system", "other"] }, text: str("Побажання клієнта") }, required: ["kind", "text"] } },
+      apps: { type: "array", items: { type: "string" }, description: "Програми, якими користуються (Excel, 1С, KeyCRM, Viber…)" },
+      proposals: { type: "array", items: { type: "object", properties: { text: str("Що пропонуємо"), price: str("Ціна"), area: str("Напрямок") }, required: ["text"] } },
+    } },
+    tasks: { type: "array", items: { type: "object", properties: { title: str("Коротка назва"), due_date: str("YYYY-MM-DD"), details: str("Деталі"), priority: { type: "string", enum: ["high", "normal", "low"] } }, required: ["title"] } },
+  }) },
   { name: "list_tasks", description: "Задачі. view: overdue, today, week (наступні дні тижня), later, all (всі відкриті), done (останні закриті).", input_schema: obj({ view: { type: "string", enum: ["overdue", "today", "week", "later", "all", "done"] }, client_id: int("Фільтр по клієнту, необов'язково") }, ["view"]) },
   { name: "create_task", description: "Створити задачу. Назва — коротко (до 80 символів). Кроки — в subtasks (галочки), «як зробити» / інструкція — в details, посилання на документи/чати/конкретні файли — в links (папку клієнта на Диску НЕ додавай: вікно задачі саме показує потрібну підпапку — «Креативи» для задач з креативами тощо). ФОРМАТ details (markdown). Робота з кількох етапів = ПОКРОКОВА задача: кожен «## …» стає окремою вкладкою з власним прогресом, тож перший — «## Огляд» (суть, бюджет, структура таблицею), далі «## Крок 1. Назва (≈15 хв)», «## Крок 2…» — по одному кроку на кожну окрему роботу (окремий рекламний набір, форма, кампанія — окремий крок, не змішуй), останній — «## Після запуску» (що й коли перевірити). У кожному кроці конкретні дії по порядку — чекбоксами «- [ ] дія» (Саша відмічає прямо у вкладці, це і є підзадачі кроку); тому subtasks для покрокової задачі НЕ створюй або 2–4 віхи максимум. Усередині кроку: ### підрозділ; короткі пункти «- **Мітка:** значення»; 1. кроки по порядку; таблиця | колонка | колонка | для порівнянь і груп; > для важливого/попередження (1–2 рядки). КОЖЕН текст, який Саша буде копіювати і вставляти (основний текст оголошення, заголовок, опис, кнопка, повідомлення клієнту, питання лідформи, промпт) — окремим блоком ```Підпис (напр. Власна справа — основний текст)\nсам текст\n``` — у ньому тільки готовий текст, без пояснень. Без води і довгих абзаців.", input_schema: obj({ title: str("Що зробити, коротко"), client_id: int("ID клієнта, якщо стосується клієнта"), due_date: str("Дедлайн YYYY-MM-DD"), due_time: str("Час дедлайну HH:MM (Київ), якщо є — напр. «до 19:00»"), details: str("Інструкція / деталі, markdown"), priority: { type: "string", enum: ["high", "normal", "low"] }, subtasks: { type: "array", items: { type: "string" }, description: "Підзадачі-кроки (галочки)" }, startup_id: int("Стартап, якщо задача його"), milestone_id: int("Етап плану стартапу"), links: { type: "array", items: obj({ url: str("https://…"), title: str("Назва") }, ["url"]), description: "Посилання і файли" } }, ["title"]) },
   { name: "update_task", description: "Змінити задачу: назву, інструкцію (details замінює повністю), дедлайн, пріоритет, статус; додати підзадачі і посилання. Якщо Саша просить «оформи/розсортуй інструкцію» — перепиши details у цьому форматі. ФОРМАТ details (markdown). Робота з кількох етапів = ПОКРОКОВА задача: кожен «## …» стає окремою вкладкою з власним прогресом, тож перший — «## Огляд» (суть, бюджет, структура таблицею), далі «## Крок 1. Назва (≈15 хв)», «## Крок 2…» — по одному кроку на кожну окрему роботу (окремий рекламний набір, форма, кампанія — окремий крок, не змішуй), останній — «## Після запуску» (що й коли перевірити). У кожному кроці конкретні дії по порядку — чекбоксами «- [ ] дія» (Саша відмічає прямо у вкладці, це і є підзадачі кроку); тому subtasks для покрокової задачі НЕ створюй або 2–4 віхи максимум. Усередині кроку: ### підрозділ; короткі пункти «- **Мітка:** значення»; 1. кроки по порядку; таблиця | колонка | колонка | для порівнянь і груп; > для важливого/попередження (1–2 рядки). КОЖЕН текст, який Саша буде копіювати і вставляти (основний текст оголошення, заголовок, опис, кнопка, повідомлення клієнту, питання лідформи, промпт) — окремим блоком ```Підпис (напр. Власна справа — основний текст)\nсам текст\n``` — у ньому тільки готовий текст, без пояснень. Без води і довгих абзаців.", input_schema: obj({ task_id: int("ID задачі"), title: str("Назва"), details: str("Інструкція, markdown — замінює стару"), due_date: str("YYYY-MM-DD"), due_time: str("Час HH:MM (Київ); порожньо — прибрати"), priority: { type: "string", enum: ["high", "normal", "low"] }, status: { type: "string", enum: ["todo", "doing"] }, add_subtasks: { type: "array", items: { type: "string" } }, add_links: { type: "array", items: obj({ url: str("https://…"), title: str("Назва") }, ["url"]) } }, ["task_id"]) },
@@ -156,7 +169,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "meetings", description: "Зустрічі з клієнтом — тези, які Саша записав під час зустрічі (кнопка «Зустріч» у картці). action list (client_id; нерозібрані позначені) | get (meeting_id — повний текст) | done (meeting_id — позначити розібраною після того, як розклав по памʼяті/задачах). Розбір: домовленості, гроші, терміни → client_memory; нові кроки → create_task без дублів; ідеї → ідеї клієнта.", input_schema: obj({ action: { type: "string", enum: ["list", "get", "done"] }, client_id: int("ID клієнта"), meeting_id: int("ID зустрічі") }, ["action"]) },
   { name: "brand", description: "Брендбук клієнта (розділ «Бренд» у картці): позиціонування, для кого, що рекламуємо, головне обіцяння, тон, можна/не можна, візуальний стиль, кольори (HEX з роллю), шрифти, файли (логотипи, гайдлайни). action get | save (поля positioning/audience/offer/promise/tone/rules/notes — ПОВНИЙ текст поля) | add_color (hex, name, role primary|secondary|accent|background|text) | add_font (name, role headings|body|accent, url) | import (text — витяжка [CLIENT-OPS:БРЕНД] або опис бренду) | prompt (промпт для Claude: зробити дизайн-систему). Креативи і пропозиції роби в стилі брендбуку.", input_schema: obj({ action: { type: "string", enum: ["get", "save", "add_color", "add_font", "import", "prompt"] }, client_id: int("ID клієнта"), positioning: str("Позиціонування"), audience: str("Для кого"), offer: str("Що рекламуємо"), promise: str("Головне обіцяння"), tone: str("Тон"), rules: str("Можна / не можна"), notes: str("Візуальний стиль"), hex: str("#RRGGBB"), name: str("Назва кольору/шрифту"), role: str("Роль"), url: str("Посилання на шрифт"), text: str("Витяжка") }, ["action", "client_id"]) },
   { name: "ad_campaign", description: "Конструктор кампаній Meta (клієнт → Meta Ads → «Кампанії»): кампанія → групи (таргетинг, лід-форма) → оголошення (креатив, тексти, кнопка, посилання) + журнал уроків. Саша копіює звідти в Ads Manager; код AD-N у назві оголошення звʼязує з живими цифрами. action list (client_id) | get (campaign_id — уся структура, перевірки, журнал) | create (client_id, name, objective leads|sales|traffic|engagement|awareness|app, budget, budget_type daily|lifetime, target_cpl, idea; draft=true — одразу зібрати задум, групи і по 4 креативи-брифи з промптами; тексти НЕ пишуться до креативу) | update (campaign_id + поля кампанії: name, objective, status draft|ready|live|paused|done, budget, budget_type, target_cpl, idea, start_date) | adset (campaign_id для нової або adset_id для правки; name, conversion form|site|messenger|call, url, locations, age_min, age_max, gender all|male|female, interests — по рядку, exclusions, form) | ad (adset_id для нового або ad_id; angle, format feed|square|story|motion|video|carousel|wide, tool, overlay — текст на креативі, creative_prompt, primary_text, headline ≤40, description ≤30, cta, url, status) | gen_brief (ad_id, wish — бриф і промпт креативу) | gen_copy (ad_id, wish — тексти ПІСЛЯ того, як креатив завантажено; бачить картинку) | gen_plan (campaign_id, wish — задум: ціль, чому цікаво людям, навіщо нам, потенціал, ризики, KPI) | gen_targeting (adset_id, wish) | note (campaign_id, kind note|change|budget|win|lose|lesson|result, text, ad_id) — уроки йдуть у всі наступні генерації | forms (client_id — бібліотека лід-форм з цифрами по версіях) | form_get (form_id) | form_gen (client_id, ad_id — підключити до оголошення, wish) | form_attach (ad_id, form_id) | form_version (form_id, text — що змінили і чому → нова версія для тесту) | form_save (form_id + поля: name, intro_headline, intro_text, questions — по рядку, thanks_headline, thanks_text — правка без нової версії).", input_schema: obj({ action: { type: "string", enum: ["list", "get", "create", "update", "adset", "ad", "gen_brief", "gen_copy", "gen_plan", "gen_targeting", "note", "forms", "form_get", "form_gen", "form_attach", "form_version", "form_save"] }, client_id: int("ID клієнта"), campaign_id: int("ID кампанії"), adset_id: int("ID групи"), ad_id: int("ID оголошення"), name: str("Назва"), objective: str("Ціль"), status: str("Стан"), budget: { type: "number" }, budget_type: str("daily|lifetime"), target_cpl: { type: "number" }, idea: str("Ідея"), start_date: str("YYYY-MM-DD"), draft: { type: "boolean" }, conversion: str("form|site|messenger|call"), url: str("Посилання"), locations: str("Локації"), age_min: int("Вік від"), age_max: int("Вік до"), gender: str("all|male|female"), interests: str("Інтереси по рядку"), exclusions: str("Виключення"), form: str("Лід-форма"), angle: str("Кут"), format: str("Формат креативу"), tool: str("Чим робимо"), overlay: str("Текст на креативі"), creative_prompt: str("Промпт креативу"), primary_text: str("Основний текст"), headline: str("Заголовок"), description: str("Опис"), cta: str("Кнопка"), wish: str("Побажання"), kind: str("Тип запису"), text: str("Текст запису"), form_id: int("ID лід-форми"), intro_headline: str("Заголовок вступу форми"), intro_text: str("Опис вступу"), questions: str("Питання форми по рядку"), thanks_headline: str("Заголовок «Дякуємо»"), thanks_text: str("Опис «Дякуємо»") }, ["action"]) },
-  { name: "audit", description: "Аудит клієнта (вкладка «Аудит»: знайомство з новим клієнтом). action get (client_id) — картка бізнесу, програми, напрямки site|ads|social|sales|phone|stock|team|goals з кошиками have (є) / add (додати) / improve (покращити) / replace (замінити), відповіді на питання, побажання, мої пропозиції, фото, підсумок; add (client_id, area, bucket, text — дописати пункт); profile (client_id, field: niche|years|employees|sku|locations|avg_check|orders|clients_from|audience|decision|budget|contact, value); wish (client_id, kind site|system|other, text — дописується); proposal (client_id, text, price); summary (client_id — підсумок: висновок, слабкі місця, пропозиція, задачі; ≈2–5 центів).", input_schema: obj({ action: { type: "string", enum: ["get", "add", "profile", "wish", "proposal", "summary"] }, client_id: int("ID клієнта"), area: { type: "string", enum: ["site", "ads", "social", "sales", "phone", "stock", "team", "goals"] }, bucket: { type: "string", enum: ["have", "add", "improve", "replace"] }, field: str("Поле картки"), value: str("Значення поля"), kind: { type: "string", enum: ["site", "system", "other"] }, text: str("Текст"), price: str("Ціна пропозиції") }, ["action", "client_id"]) },
+  { name: "audit", description: "Аудит клієнта (вкладка «Аудит»: знайомство з новим клієнтом). Багато з вільного тексту одразу — краще intake. action get (client_id) — картка бізнесу, програми, напрямки site|ads|social|sales|phone|stock|team|goals з кошиками have (є) / add (додати) / improve (покращити) / replace (замінити), відповіді на питання, побажання, мої пропозиції, фото, підсумок; add (client_id, area, bucket, text — дописати пункт); profile (client_id, field: niche|years|employees|sku|locations|avg_check|orders|clients_from|audience|decision|budget|contact, value); wish (client_id, kind site|system|other, text — дописується); proposal (client_id, text, price); summary (client_id — підсумок: висновок, слабкі місця, пропозиція, задачі; ≈2–5 центів).", input_schema: obj({ action: { type: "string", enum: ["get", "add", "profile", "wish", "proposal", "summary"] }, client_id: int("ID клієнта"), area: { type: "string", enum: ["site", "ads", "social", "sales", "phone", "stock", "team", "goals"] }, bucket: { type: "string", enum: ["have", "add", "improve", "replace"] }, field: str("Поле картки"), value: str("Значення поля"), kind: { type: "string", enum: ["site", "system", "other"] }, text: str("Текст"), price: str("Ціна пропозиції") }, ["action", "client_id"]) },
   { name: "competitors", description: "Конкуренти клієнта (розділ «Конкуренти»): рівень, регіон, масштаб, що роблять, переваги/мінуси, цифри, загроза high|mid|low, «що з цим робимо», нагляд, журнал спостережень. action list (client_id; level — фільтр) | get (competitor_id — з журналом) | save (client_id, competitor_id для правки або нові поля: name, level, site, region, scale, what, for_whom, why, pros, cons, numbers, threat, action) | note (competitor_id, text, kind note|change|price|ad|content, url) | watch (competitor_id, on) | check (competitor_id — Джері дивиться сайт і новини, пише в журнал; 1–2 хв).", input_schema: obj({ action: { type: "string", enum: ["list", "get", "save", "note", "watch", "check"] }, client_id: int("ID клієнта"), competitor_id: int("ID конкурента"), level: str("Рівень"), name: str("Компанія"), site: str("Сайт"), region: str("Регіон"), scale: str("Масштаб"), what: str("Що роблять"), for_whom: str("Для кого"), why: str("Чому конкурент"), pros: str("Переваги"), cons: str("Мінуси"), numbers: str("Цифри/ціни"), threat: { type: "string", enum: ["high", "mid", "low", ""] }, text: str("Нотатка"), kind: str("Тип нотатки"), url: str("Посилання"), on: { type: "boolean" } }, ["action"]) },
   { name: "client_money", description: "Гроші клієнта: абонплата, день оплати, БОРГ (прострочені оплати з сумами і датами), очікувані, останні отримані. Для повідомлення клієнту про заборгованість — це + message_templates (шаблон «Оплата»).", input_schema: obj({ client_id: int("ID клієнта") }, ["client_id"]) },
   { name: "comm_profile", description: "Профіль спілкування з клієнтом (звертання, хто вирішує, тон, що цікавить, чого уникати). action get — прочитати; build — скласти заново з переписки групи; save — записати текст (коли Саша сам каже, як з клієнтом говорити).", input_schema: obj({ client_id: int("ID клієнта"), action: { type: "string", enum: ["get", "build", "save"] }, profile: str("Текст профілю для save") }, ["client_id", "action"]) },
@@ -237,6 +250,25 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "lab_finish", description: "Лабораторія: завершити сесію — зберегти вибір і висновок, закинути звіт у картку клієнта (матеріали + історія) і, якщо enable_service, поставити обраний інструмент у послугу клієнта. Тільки коли Саша каже завершити.", input_schema: obj({ lab_id: int("ID сесії"), chosen_option_id: int("ID обраного варіанта"), conclusion: str("Висновок (якщо міняєш)"), enable_service: { type: "boolean", description: "Поставити обраний варіант у послугу клієнта" } }, ["lab_id"]) },
 ];
 
+// Поля клієнта з вводу моделі → чистий ClientInput (спільне для create/update_client і intake)
+function clientFields(input: Input): Partial<ClientInput> {
+  const fields: Partial<ClientInput> = {};
+  for (const f of CLIENT_FIELDS) {
+    if (input[f] === undefined) continue;
+    if (f === "fee_monthly") fields.fee_monthly = n(input[f]);
+    else if (f === "locations") fields.locations = Math.max(Math.trunc(n(input[f])) || 1, 1);
+    else if (f === "work_since") fields.work_since = date(input[f]);
+    else if (f === "next_step_at") fields.next_step_at = date(input[f]);
+    else if (f === "share_percent") fields.share_percent = Math.min(Math.max(n(input[f]), 0), 100);
+    else if (f === "kind") { if (["client", "partner", "own_product"].includes(s(input[f]))) fields.kind = s(input[f]) as ClientInput["kind"]; }
+    else if (f === "revenue_model") { if (["retainer", "profit_share", "mixed", "project", "none"].includes(s(input[f]))) fields.revenue_model = s(input[f]) as ClientInput["revenue_model"]; }
+    else if (f === "pay_day") fields.pay_day = Math.min(Math.max(Math.trunc(n(input[f])) || 1, 1), 31);
+    else if (f === "status") { if (CLIENT_STATUSES.includes(s(input[f]) as never)) fields.status = s(input[f]) as ClientInput["status"]; }
+    else if (f === "stage") { if (LEAD_STAGES.includes(s(input[f]) as never)) fields.stage = s(input[f]) as ClientInput["stage"]; }
+    else (fields as Record<string, string>)[f] = s(input[f]);
+  }
+  return fields;
+}
 const clientName = (cid: number | null) => (cid ? getClientRow(cid)?.name ?? `#${cid}` : null);
 
 export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unknown> {
@@ -271,21 +303,7 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
 
     case "create_client":
     case "update_client": {
-      const fields: Partial<ClientInput> = {};
-      for (const f of CLIENT_FIELDS) {
-        if (input[f] === undefined) continue;
-        if (f === "fee_monthly") fields.fee_monthly = n(input[f]);
-        else if (f === "locations") fields.locations = Math.max(Math.trunc(n(input[f])) || 1, 1);
-        else if (f === "work_since") fields.work_since = date(input[f]);
-        else if (f === "next_step_at") fields.next_step_at = date(input[f]);
-        else if (f === "share_percent") fields.share_percent = Math.min(Math.max(n(input[f]), 0), 100);
-        else if (f === "kind") { if (["client", "partner", "own_product"].includes(s(input[f]))) fields.kind = s(input[f]) as ClientInput["kind"]; }
-        else if (f === "revenue_model") { if (["retainer", "profit_share", "mixed", "project", "none"].includes(s(input[f]))) fields.revenue_model = s(input[f]) as ClientInput["revenue_model"]; }
-        else if (f === "pay_day") fields.pay_day = Math.min(Math.max(Math.trunc(n(input[f])) || 1, 1), 31);
-        else if (f === "status") { if (CLIENT_STATUSES.includes(s(input[f]) as never)) fields.status = s(input[f]) as ClientInput["status"]; }
-        else if (f === "stage") { if (LEAD_STAGES.includes(s(input[f]) as never)) fields.stage = s(input[f]) as ClientInput["stage"]; }
-        else (fields as Record<string, string>)[f] = s(input[f]);
-      }
+      const fields = clientFields(input);
       if (name === "create_client") {
         need(fields.name, "name обов'язковий");
         const base = Object.fromEntries(CLIENT_FIELDS.map((f) => [f, ""])) as unknown as ClientInput;
@@ -298,6 +316,115 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
       updateClient(cid, fields);
       act("client", `Оновлено ${clientName(cid)}: ${Object.keys(fields).join(", ")}`, `/clients/${cid}`);
       return { ok: true };
+    }
+
+    case "intake": {
+      const { latestAudit, saveAuditData } = await import("../repo/audits");
+      const { normAudit, AREAS, PROFILE_FIELDS } = await import("../audit");
+      const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      const saved: string[] = [], skipped: string[] = [];
+      // 1. Хто клієнт: id → назва (точний збіг, потім частковий) → новий лід
+      let cid = id(input.client_id);
+      let created = false;
+      const cIn = (input.client && typeof input.client === "object" ? input.client : {}) as Input;
+      const nm = s(input.name) || s(cIn.name);
+      if (cid) need(getClientRow(cid), `Клієнта ${cid} нема`);
+      else {
+        const q = norm(need(nm, "Потрібен client_id або name"));
+        if (q.length < 2) return { error: "Назва клієнта закоротка — уточни в Саші" };
+        const all = listClients().filter((c) => !c.deleted_at);
+        const exact = all.filter((c) => norm(c.name) === q);
+        const part = exact.length || q.length < 3 ? exact : all.filter((c) => norm(c.name).includes(q) || q.includes(norm(c.name)));
+        if (part.length > 1) return { error: "Схожих клієнтів кілька — спитай Сашу, якого, і передай client_id", candidates: part.slice(0, 5).map((c) => ({ client_id: c.id, name: c.name, status: c.status })) };
+        if (part.length === 1) cid = part[0].id;
+      }
+      // 2. Картка: довгі тексти дописуємо, решту — замінюємо
+      const fields = clientFields(cIn);
+      if (!cid) {
+        const base = Object.fromEntries(CLIENT_FIELDS.map((f) => [f, ""])) as unknown as ClientInput;
+        cid = createClient({ ...base, status: "lead", stage: "new", fee_monthly: 0, pay_day: 1, locations: 1, work_since: null, ...fields, name: nm } as ClientInput);
+        created = true;
+        saved.push(`новий клієнт «${nm}»`);
+        act("client", `Створено: ${nm}`, `/clients/${cid}`);
+      } else {
+        delete fields.name;
+        const cur = getClientRow(cid)!;
+        for (const k of ["needs", "notes", "contacts", "client_vision", "my_vision", "partners"] as const) {
+          const add = fields[k];
+          if (add === undefined) continue;
+          const old = s(cur[k]);
+          if (!add || norm(old).includes(norm(add))) { delete fields[k]; continue; }
+          fields[k] = old ? `${old}\n${add}` : add;
+        }
+        for (const k of Object.keys(fields) as (keyof ClientInput)[]) if (fields[k] === cur[k]) delete fields[k];
+        if (Object.keys(fields).length) {
+          updateClient(cid, fields);
+          saved.push(`картка: ${Object.keys(fields).join(", ")}`);
+          act("client", `Оновлено ${clientName(cid)}: ${Object.keys(fields).join(", ")}`, `/clients/${cid}`);
+        }
+      }
+      const c = getClientRow(cid)!;
+      // 3. Аудит: картка бізнесу, пункти, побажання, програми, пропозиції — без дублів
+      const au = (input.audit && typeof input.audit === "object" ? input.audit : {}) as Input;
+      const d = latestAudit(cid)?.data ?? normAudit({});
+      let auditN = 0;
+      const prof = (au.profile && typeof au.profile === "object" ? au.profile : {}) as Record<string, unknown>;
+      // те, що вже є в картці клієнта, підтягуємо в порожні поля аудиту
+      const mirror: Record<string, string> = { niche: c.niche, decision: c.owner_name, contact: c.phone ? [c.owner_name, c.phone].filter(Boolean).join(", ") : "", locations: c.locations > 1 ? String(c.locations) : "" };
+      for (const f of PROFILE_FIELDS) {
+        const v = s(prof[f.k]) || (!d.profile[f.k] ? mirror[f.k] ?? "" : "");
+        if (v && d.profile[f.k] !== v) { d.profile[f.k] = v; auditN++; }
+      }
+      const areaKeys = AREAS.map((a) => a.k as string);
+      for (const it of (Array.isArray(au.items) ? au.items : []) as Input[]) {
+        const area = s(it.area), bucket = s(it.bucket) as "have" | "add" | "improve" | "replace", text = s(it.text);
+        if (!text || !areaKeys.includes(area) || !["have", "add", "improve", "replace"].includes(bucket)) continue;
+        const list = d.areas[area][bucket];
+        if (list.some((x) => norm(x) === norm(text))) { skipped.push(`аудит: ${text}`); continue; }
+        list.push(text); auditN++;
+      }
+      for (const w of (Array.isArray(au.wishes) ? au.wishes : []) as Input[]) {
+        const k = (["site", "system", "other"].includes(s(w.kind)) ? s(w.kind) : "other") as "site" | "system" | "other", text = s(w.text);
+        if (!text) continue;
+        if (norm(d.wishes[k]).includes(norm(text))) { skipped.push(`побажання: ${text}`); continue; }
+        d.wishes[k] = [d.wishes[k], text].filter(Boolean).join("\n"); auditN++;
+      }
+      for (const a of (Array.isArray(au.apps) ? au.apps : []).map(s).filter(Boolean)) if (!d.apps.some((x) => norm(x) === norm(a))) { d.apps.push(a); auditN++; }
+      for (const p of (Array.isArray(au.proposals) ? au.proposals : []) as Input[]) {
+        const text = s(p.text);
+        if (!text || d.proposals.some((x) => norm(x.text) === norm(text))) continue;
+        d.proposals.push({ text, price: s(p.price), area: s(p.area) }); auditN++;
+      }
+      if (auditN) {
+        saveAuditData(cid, d);
+        saved.push(`аудит: ${auditN} пункт(ів)`);
+        act("client", `Аудит ${c.name}: +${auditN}`, `/clients/${cid}?tab=audit`);
+      }
+      // 4. Задачі без дублів з відкритими
+      const open = listTasks("all", cid).filter((t) => t.status !== "done");
+      const taskIds: number[] = [];
+      for (const tk of (Array.isArray(input.tasks) ? input.tasks : []) as Input[]) {
+        const title = s(tk.title);
+        if (!title) continue;
+        if (open.some((t) => norm(t.title) === norm(title))) { skipped.push(`задача: ${title}`); continue; }
+        const due = date(tk.due_date);
+        const tid = createTask({ title, client_id: cid, due_date: due, details: s(tk.details), priority: (["high", "normal", "low"].includes(s(tk.priority)) ? s(tk.priority) : "normal") as TaskPriority });
+        taskIds.push(tid);
+        act("task", `Задача: ${title}${due ? ` · ${due}` : ""} · ${c.name}`, `/clients/${cid}?tab=tasks`);
+      }
+      if (taskIds.length) saved.push(`задач: ${taskIds.length}`);
+      // 5. Чого бракує — щоб Джері одним рядком спитав
+      const fin = latestAudit(cid)?.data ?? d;
+      const missing = [
+        !c.niche && "що продають",
+        !c.owner_name && "хто власник / приймає рішення",
+        !c.phone && !c.contacts && "контакт",
+        !c.city && "місто",
+        !fin.profile.avg_check && "середній чек",
+        !fin.profile.orders && "заявок/замовлень на місяць",
+        !fin.profile.budget && !c.budget && "бюджет",
+      ].filter(Boolean);
+      return { ok: true, client_id: cid, client: c.name, created, saved, skipped, missing, task_ids: taskIds, link: `/clients/${cid}`, audit_link: `/clients/${cid}?tab=audit` };
     }
 
     case "list_tasks": {
