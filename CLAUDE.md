@@ -61,9 +61,10 @@
 - **Google** `lib/google.ts`: Диск/Gmail/Календар без бібліотек; бекап `lib/backup.ts`. Тестовий режим OAuth → `invalid_grant` раз на ~7 днів (Саші — повідомлення в Telegram).
 - **Фон** `instrumentation.ts` (щохвилинний tick): зведення, бекап, синки, радар (раз на тиждень), housekeeping (кошик, пульс, чистка Підтверди). Кожна автоматика — тумблер у `AUTO`.
 - **Знання**: Розвиток `/kb` (план, інструкції, радар), Журнал `/journal` (`dev_log`, `logError`; не в меню — Налаштування → Система), Налаштування (Можливості, Витрати, «Користування» — трекер `page_views`/`ui_clicks`: що відкриває, на що тисне, чого не чіпав; Конектори). Перед чисткою інтерфейсу дивись «Користування».
+- **Claude-конектор MCP** `/mcp` (`lib/mcp/`, ключ `MCP_TOKEN`, тумблер `AUTO.mcp`): tools Джері + `record_*` (`lib/repo/records.ts`), небезпечне — превʼю без `confirm:true`, журнал `mcp_calls`, ліміт `MCP_RATE_LIMIT`. Новий tool Джері сам зʼявляється в MCP.
 - **iPhone-додаток** `mobile/` (Expo, нативний; API `/api/mobile/*`, ключ пристрою `Authorization: Device`, доставка `.github/workflows/ios.yml`: OTA або збірка → TestFlight; нативна зміна = підняти `version` в `mobile/app.json`).
 - **Поза меню (живі)**: Стартапи `/startups`, Ідеї `/ideas`, Плейбуки `/playbooks`, Креативи `/creatives`, Лабораторія `/lab` (архів).
-- **Публічні адреси** (пропущені в `proxy.ts` matcher): `api/telegram/webhook`, `api/leadbot/`, `api/report/`, `api/site/`, `api/crm/`, `api/app/`, `r/`. Нова публічна адреса — додати туди і мати свій підпис/секрет.
+- **Публічні адреси** (пропущені в `proxy.ts` matcher): `api/telegram/webhook`, `api/leadbot/`, `api/report/`, `api/site/`, `api/crm/`, `api/app/`, `r/`, `mcp`. Нова публічна адреса — додати туди і мати свій підпис/секрет.
 - **UI-правила**: довгий текст — у `Pop`, на екрані прев'ю; правка — `EditBlock` (блок + попап); списки — `ListPop` у `.qt-grid`; таблиці — тільки `DataTable`; логотипи — тільки Simple Icons (`Brand.tsx`). Перед новим CSS-класом — grep, класи спільні.
 - **Відкрите**: 8b — Google Cloud «Publish app»; бот підтримки клієнтів (заготовка `product_requests` source bot) — пізніше.
 - **Після аудиту 14.11 (до ~28.11)**: нових фіч не додаємо — тільки фікси, стиснення, автоматизація запису дій. Промпти для Claude — компактні, без того, що є в репо.

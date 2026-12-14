@@ -68,6 +68,7 @@ export const AUTO = [
   { key: "content_publish", label: "Публікація постів (автопостинг)", desc: "пости зі статусом «Заплановано» (після твого ✓ у Telegram) виходять в Instagram клієнта в свій час; без ✓ нічого не публікується", setting: "auto.content_publish" },
   { key: "content_review", label: "Тижневий розбір контенту", desc: "щопонеділка о 9:00 Джері розбирає цифри наших постів за 2 тижні: що зайшло, що ні, що змінити — коротко в Telegram; висновки йдуть в автоплан; коштує копійки", setting: "auto.content_review" },
   { key: "invoices", label: "Рахунки на місяць самі", desc: "1-го числа створює очікувані оплати всім активним клієнтам з абонплатою (на їхній день оплати), без дублів; клієнтам нічого не надсилає", setting: "auto.invoices" },
+  { key: "mcp", label: "Claude-конектор (MCP)", desc: "Claude в чаті (claude.ai, телефон, Desktop) керує Client Ops через https://ops.alexbentsa.com/mcp з ключем із Налаштування → Доступи; видалення, бюджети й повідомлення клієнтам — тільки з підтвердженням, кожен виклик у журналі; вимкнеш — конектор отримує відмову", setting: "auto.mcp" },
   { key: "reflect", label: "Самонавчання Джері", desc: "після кожної розмови оновлює памʼять — коштує трохи кредитів", setting: "auto.reflect" },
 ] as const;
 
@@ -77,7 +78,7 @@ export const AUTO_GROUPS: { title: string; keys: readonly string[] }[] = [
   { title: "Реклама і заявки", keys: ["leads", "leads_remind", "meta_guard", "meta_analysis", "weekly_report", "competitor_watch", "crm_sync"] },
   { title: "Клієнти і групи", keys: ["tg_files", "comm_profile", "promises", "confirm_queue", "confirm_live", "invoices", "content_publish", "content_review"] },
   { title: "Джері сам", keys: ["context", "client_memory", "reflect", "tips", "tips_gen", "dict_fix", "live_dictation", "ai_radar", "connect_guide"] },
-  { title: "Система", keys: ["backup", "auto_fix"] },
+  { title: "Система", keys: ["backup", "auto_fix", "mcp"] },
 ];
 /** Чи коштує гроші (з опису) */
 export const paid = (desc: string) => /цент|\$|кредит|токен|дорож/i.test(desc);

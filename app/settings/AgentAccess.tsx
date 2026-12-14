@@ -1,8 +1,10 @@
 "use client";
 import { useState } from "react";
-import { createAgentTokenAction, revokeAgentTokenAction } from "./actions";
+import { createAgentTokenAction, createMcpTokenAction, revokeAgentTokenAction, revokeMcpTokenAction } from "./actions";
 
-export default function AgentAccess({ active }: { active: boolean }) {
+export default function AgentAccess({ active, kind = "agent" }: { active: boolean; kind?: "agent" | "mcp" }) {
+  const create = kind === "mcp" ? createMcpTokenAction : createAgentTokenAction;
+  const revoke = kind === "mcp" ? revokeMcpTokenAction : revokeAgentTokenAction;
   const [token, setToken] = useState("");
   const [copied, setCopied] = useState(false);
   return (
@@ -17,11 +19,11 @@ export default function AgentAccess({ active }: { active: boolean }) {
           </button>
         </>
       ) : (
-        <button type="button" className="ghost" onClick={async () => setToken(await createAgentTokenAction())}>
+        <button type="button" className="ghost" onClick={async () => setToken(await create())}>
           {active ? "Створити новий ключ (старий перестане працювати)" : "Створити ключ доступу"}
         </button>
       )}
-      {(active || token) && <form action={revokeAgentTokenAction}><button className="ghost small">Вимкнути доступ</button></form>}
+      {(active || token) && <form action={revoke}><button className="ghost small">Вимкнути доступ</button></form>}
     </div>
   );
 }

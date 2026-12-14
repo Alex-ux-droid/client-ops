@@ -63,3 +63,16 @@ export function revokeAgentToken(): void {
   setEnvVar("AGENT_TOKEN", null);
   setEnvVar("AGENT_TOKEN_EXPIRES", null);
 }
+
+// Ключ Claude-конектора (MCP, /mcp): окремий від AGENT_TOKEN, без терміну — вимикається кнопкою або тумблером
+export function hasMcpToken(): boolean {
+  return (process.env.MCP_TOKEN?.length ?? 0) >= 32;
+}
+export function createMcpToken(): string {
+  const token = `co_mcp_${randomBytes(32).toString("hex")}`;
+  setEnvVar("MCP_TOKEN", token);
+  return token;
+}
+export function revokeMcpToken(): void {
+  setEnvVar("MCP_TOKEN", null);
+}
