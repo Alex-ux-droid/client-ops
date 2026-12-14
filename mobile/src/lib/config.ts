@@ -1,0 +1,2 @@
+// Адреса сервера Client Ops (той самий, що в браузері).
+export const API_URL = 'https://2-28-114-219.sslip.io';

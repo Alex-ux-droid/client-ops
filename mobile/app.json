@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Client Ops",
+    "slug": "client-ops",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "clientops",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.alexbentsa.clientops",
+      "supportsTablet": false,
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "runtimeVersion": { "policy": "appVersion" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        { "backgroundColor": "#04060a", "image": "./assets/splash.png", "imageWidth": 160 }
+      ]
+    ],
+    "experiments": { "typedRoutes": true, "reactCompiler": true }
+  }
+}

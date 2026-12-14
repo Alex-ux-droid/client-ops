@@ -1,0 +1,14 @@
+#!/usr/bin/expect -f
+# Перша (і кожна нова нативна) збірка iOS. Запускаємо EAS в інтерактивному режимі, бо сертифікат Apple
+# EAS вміє створити лише так; ключ App Store Connect береться зі змінних EXPO_ASC_*, на всі питання — відповідь за замовчуванням.
+set timeout 3600
+log_user 1
+spawn npx --yes eas-cli@latest build --platform ios --profile production --wait
+expect {
+  -re {\(Y/n\)} { send "y\r"; exp_continue }
+  -re {\(y/N\)} { send "\r"; exp_continue }
+  -re {›} { send "\r"; exp_continue }
+  eof
+}
+catch wait result
+exit [lindex $result 3]

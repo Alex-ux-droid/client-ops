@@ -67,9 +67,29 @@ export function agentTokenMatches(header: string | null | undefined): boolean {
   return timingSafeEqual(a, b);
 }
 
-// Сесія з куки або ключ Claude з заголовка
+// Ключ пристрою для iPhone-додатку: "d.термін.підпис", 180 днів, заголовок Authorization: Device <ключ>.
+// Видається після пароля + ✅ у Telegram (/api/mobile/login). «Вийти всюди» (SESSION_EPOCH) гасить і його.
+export const DEVICE_DAYS = 180;
+export function createDeviceToken(): string | null {
+  const key = secret();
+  if (!key) return null;
+  const expires = String(Date.now() + DEVICE_DAYS * 86400_000);
+  return `d.${expires}.${sign(`d.${expires}`, key)}`;
+}
+export function deviceTokenMatches(header: string | null | undefined): boolean {
+  const key = secret();
+  const m = header?.match(/^Device\s+(d\.\d+\.[\w-]+)$/);
+  if (!key || !m) return false;
+  const [, expires, sig] = m[1].split(".");
+  if (Number(expires) < Date.now() || Number(expires) > Date.now() + DEVICE_DAYS * 86400_000 + 3600_000) return false;
+  const a = Buffer.from(sig);
+  const b = Buffer.from(sign(`d.${expires}`, key));
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// Сесія з куки, ключ Claude або ключ iPhone-додатку з заголовка
 export function isAuthed(cookie: string | undefined, authorization: string | null | undefined): boolean {
-  return verifySession(cookie) || agentTokenMatches(authorization);
+  return verifySession(cookie) || agentTokenMatches(authorization) || deviceTokenMatches(authorization);
 }
 
 export function passwordMatches(input: string): boolean {

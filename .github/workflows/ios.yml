@@ -1,0 +1,70 @@
+# iPhone-додаток (mobile/): кожна зміна в main →
+#   • нативне не мінялось (та сама версія в app.json) → оновлення по повітрю (EAS Update), телефон підхопить сам;
+#   • нова версія або ще нема збірки → збірка в хмарі EAS → TestFlight.
+# Секрети репо: EXPO_TOKEN, ASC_KEY_P8 (вміст .p8), ASC_KEY_ID, ASC_ISSUER_ID, APPLE_TEAM_ID.
+name: iOS app
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto — як вирішить скрипт; build — примусова нова збірка в TestFlight"
+        default: auto
+concurrency: { group: ios-app, cancel-in-progress: false }
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults: { run: { working-directory: mobile } }
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_NO_VCS: "1"
+      EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/mobile/asc-key.p8
+      EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      EXPO_APPLE_TEAM_TYPE: INDIVIDUAL
+    steps:
+      - name: Перевірка секретів
+        working-directory: .
+        run: |
+          missing=""
+          for v in EXPO_TOKEN EXPO_ASC_KEY_ID EXPO_ASC_ISSUER_ID EXPO_APPLE_TEAM_ID; do [ -z "${!v}" ] && missing="$missing $v"; done
+          [ -z "${{ secrets.ASC_KEY_P8 }}" ] && missing="$missing ASC_KEY_P8"
+          if [ -n "$missing" ]; then echo "::warning::iOS: ще нема секретів:$missing — пропускаю"; echo "SKIP=1" >> $GITHUB_ENV; fi
+      - uses: actions/checkout@v4
+        if: env.SKIP != '1'
+      - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - name: Підготовка
+        if: env.SKIP != '1'
+        run: |
+          printf '%s\n' "${{ secrets.ASC_KEY_P8 }}" > asc-key.p8
+          npm ci
+          npx --yes eas-cli@latest init --non-interactive --force
+          node scripts/link-project.mjs
+      - name: Оновлення по повітрю чи нова збірка?
+        if: env.SKIP != '1'
+        id: plan
+        run: |
+          VER=$(node -p "require('./app.json').expo.version")
+          N=$(npx --yes eas-cli@latest build:list --platform ios --status finished --runtime-version "$VER" --limit 1 --json --non-interactive | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).length)}catch{console.log(0)}})')
+          if [ "$N" = "0" ] || [ "${{ github.event.inputs.mode }}" = "build" ]; then echo "do=build" >> $GITHUB_OUTPUT; else echo "do=update" >> $GITHUB_OUTPUT; fi
+          echo "Версія $VER, готових збірок: $N"
+      - name: Оновлення по повітрю
+        if: env.SKIP != '1' && steps.plan.outputs.do == 'update'
+        env: { MSG: "${{ github.event.head_commit.message || 'manual' }}" }
+        run: npx --yes eas-cli@latest update --channel production --platform ios --message "${MSG:0:200}" --non-interactive
+      - name: Збірка в хмарі EAS
+        if: env.SKIP != '1' && steps.plan.outputs.do == 'build'
+        run: |
+          sudo apt-get install -y -qq expect >/dev/null
+          expect scripts/eas-build.exp
+      - name: У TestFlight
+        if: env.SKIP != '1' && steps.plan.outputs.do == 'build'
+        run: |
+          node scripts/asc-app-id.mjs
+          npx --yes eas-cli@latest submit --platform ios --latest --profile production --non-interactive --wait
