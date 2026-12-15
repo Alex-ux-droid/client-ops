@@ -36,6 +36,8 @@ main() {
   # Залежності ставимо тільки коли змінились (npm ci стирає node_modules — це єдиний момент ризику)
   local deps=0
   run "git diff --quiet $old $new -- package.json package-lock.json" || deps=1
+  local mob=0
+  run "git diff --quiet $old $new -- mobile" || mob=1
   local migr=0
   run "git diff --quiet $old $new -- db/migrations" || migr=1
   run "git reset -q --hard origin/main"
@@ -56,6 +58,9 @@ main() {
     systemctl restart client-ops.service
     run "rm -rf .next-old"
     echo "$(date -Is) Оновлено до $new"
+    # iPhone: змінилась mobile/ → оновлення по повітрю з сервера (у фоні, лог — ota.log)
+    # (systemd-run — щоб процес жив після завершення цього таймера)
+    if [ "$mob" = 1 ]; then systemd-run --quiet --collect --uid="$APP_USER" --unit="client-ops-ota-$(date +%s)" bash "$APP_DIR/deploy/ota.sh" || echo "$(date -Is) iPhone OTA: не вдалось запустити"; fi
   else
     echo "$(date -Is) Збірка впала — працює стара версія $old"
     run "rm -rf .next-new && git reset -q --hard $old"

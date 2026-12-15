@@ -239,3 +239,7 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - `/api/mobile/menu` (`lib/mobileMenu.ts`): здоровʼя (коміт, бекап, помилки), «Підтверди», відкриті помилки, журнал полагодженого за 14 днів, changelog.
 - `lib/incidentTasks.ts` (тумблер `AUTO.inc_tasks`, щохвилини): інцидент зі stage `you` → задача high на сьогодні в першому клієнті з `product_clients` (звʼязок у settings `inc.task.<id>`); інцидент fixed → задача done. `clientIncidents()` → `errors` у картці проєкту.
 - Мобільне: `src/app/index.tsx` (4 блоки), `src/app/menu.tsx` (5-та вкладка), «+» вище (bottom 124).
+
+## iPhone OTA з сервера (15.12)
+- Бюджет GitHub Actions ($20/міс) вичерпано → рішення Саші: OTA без Actions. `deploy/deploy.sh` після успішного оновлення, якщо змінилась `mobile/`, запускає `systemd-run --uid=clientops deploy/ota.sh`: копія `mobile/` у `/var/lib/client-ops/ota` (node_modules кешується за package-lock), `eas init --force` + `link-project.mjs`, перевірка збірки під runtime (`version`), `eas update --channel production`. Журнал `/var/lib/client-ops/ota.log`, токен `EXPO_TOKEN` у .env (`lib/ota.ts`, картка в Налаштування → Доступи з кнопкою «Оновити iPhone зараз»).
+- `ios.yml` — тільки `workflow_dispatch` (нова збірка в TestFlight). Хмарний контейнер Claude не дістає api.expo.dev, тож публікувати звідти не можна.
