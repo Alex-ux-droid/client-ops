@@ -112,8 +112,8 @@ export default function Jerry() {
             {client ? `Пиши про ${client.name}: що сталося, що зробити, що з рекламою.` : 'Пиши або диктуй: «що горить сьогодні», «створи задачу…», «як реклама у ProVector».'}
           </Text>
         ) : msgs.map((m) => (
-          <View key={m.id} style={[s.bubble, m.role === 'user' ? [s.me, { backgroundColor: t.accent }] : [s.him, { backgroundColor: t.card }]]}>
-            <Rich text={m.content} color={m.role === 'user' ? t.onAccent : t.text} t={t} />
+          <View key={m.id} style={[s.bubble, m.role === 'user' ? [s.me, { backgroundColor: t.ink }] : [s.him, { backgroundColor: t.card }]]}>
+            <Rich text={m.content} color={m.role === 'user' ? t.onInk : t.text} t={t} />
             {m.actions?.length ? (
               <View style={s.acts}>
                 {m.actions.map((a, i) => (

@@ -7,7 +7,7 @@ export class SafeBox extends Component<{ children: ReactNode; name: string; onRe
   static getDerivedStateFromError(e: unknown) { return { err: e instanceof Error ? e.message : String(e) }; }
   // Де саме впало — перші компоненти зі стеку, щоб наступного разу полагодити одразу.
   componentDidCatch(_e: unknown, info: { componentStack?: string | null }) {
-    const where = (info.componentStack ?? '').split('\n').map((l) => l.trim().replace(/^in /, '').split(' ')[0]).filter(Boolean).slice(0, 4).join(' ← ');
+    const where = (info.componentStack ?? '').split('\n').map((l) => l.trim().replace(/^(in|at) /, '').split(' ')[0]).filter(Boolean).slice(0, 4).join(' ← ');
     if (where) this.setState((st) => ({ err: `${st.err} [${where}]` }));
   }
   render() {

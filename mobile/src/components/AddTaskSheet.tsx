@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from '@/lib/api';
-import { addTaskSheet, tasksChanged } from '@/lib/events';
+import { addTaskSheet, tasksChanged, useAddTaskSheet } from '@/lib/events';
 import { useTheme } from '@/lib/theme';
 const KIND_ORDER = ['client', 'partner', 'own_product'];
 
@@ -13,7 +13,7 @@ const WHEN = [{ l: 'Сьогодні', d: () => kyivDay(0) }, { l: 'Завтра
 
 export default function AddTaskSheet() {
   const t = useTheme();
-  const { open, clientId } = addTaskSheet.use();
+  const { open, clientId } = useAddTaskSheet();
   const [title, setTitle] = useState('');
   const [when, setWhen] = useState(0);
   const [client, setClient] = useState<number | null>(null);

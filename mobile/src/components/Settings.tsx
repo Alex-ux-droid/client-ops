@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Card } from '@/components/ui';
 import { api, saveToken } from '@/lib/api';
-import { settingsSheet } from '@/lib/events';
+import { settingsSheet, useSettingsSheet } from '@/lib/events';
 import { getThemePref, saveThemePref, type ThemePref } from '@/lib/prefs';
 import { useTheme } from '@/lib/theme';
 
@@ -15,7 +15,7 @@ const THEMES: { k: ThemePref; l: string }[] = [{ k: 'auto', l: 'Як у сист
 
 export default function Settings() {
   const t = useTheme();
-  const { open } = settingsSheet.use();
+  const { open } = useSettingsSheet();
   const [pref, setPref] = useState<ThemePref>('auto');
   const [push, setPush] = useState<{ key: string; label: string; on: boolean }[]>([]);
   useEffect(() => {
