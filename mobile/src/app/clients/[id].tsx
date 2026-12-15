@@ -6,11 +6,12 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card, Empty, Pill, Section, TaskRow, dueLabel, type Task } from '@/components/ui';
 import { api, useData } from '@/lib/api';
+import { KINDS } from '@/lib/kinds';
 import { tone, useTheme } from '@/lib/theme';
 
 type Ads = { today: number; leads7: number; leadsD: number | null; leadsTone: string; cpl: string | null; cplD: number | null; cplTone: string; spend7: string; clicks7: number; synced: string | null };
 type Client = {
-  id: number; name: string; niche: string; status: string; statusUa: string; earn: string; owner: string; city: string; phone: string; email: string;
+  id: number; name: string; niche: string; kind: string; status: string; statusUa: string; earn: string; owner: string; city: string; phone: string; email: string;
   flags: { text: string; level: string; reason: string }[]; main: { text: string; tone: string; title: string } | null;
   nextStep: string | null; nextStepAt: string | null; needs: string; myVision: string; clientVision: string; notes: string; memory: string;
   ads: Ads | null; crm: { leads: number; sales: number } | null; money: { received: string; debt: string | null };
@@ -34,6 +35,13 @@ export default function ClientCard() {
     setData((x) => x && { client: { ...x.client, tasks: x.client.tasks.map((f) => (f.id === task.id ? { ...f, status } : f)) } });
     await api('/api/mobile/tasks', { method: 'PATCH', body: { id: task.id, status } }).catch((e) => Alert.alert('Не вийшло', String(e.message)));
   };
+  // Категорія: клієнт / партнер / свій проєкт — тапом, одразу зберігається.
+  const setKind = async (kind: string) => {
+    if (!c || c.kind === kind) return;
+    Haptics.selectionAsync();
+    setData((x) => x && { client: { ...x.client, kind } });
+    await api('/api/mobile/clients/' + c.id, { method: 'PATCH', body: { kind } }).catch((e) => { Alert.alert('Не вийшло', String(e.message)); reload(); });
+  };
   const add = async () => {
     if (!title.trim()) return;
     try {
@@ -53,6 +61,16 @@ export default function ClientCard() {
             <Text style={[s.h1, { color: t.text }]}>{c.name}</Text>
             <Text style={{ color: t.dim, fontSize: 15, marginTop: 2 }}>{[c.statusUa, c.niche, c.city].filter(Boolean).join(' · ')}</Text>
             {c.earn ? <Text style={{ color: t.dim, fontSize: 14, marginTop: 2 }}>{c.earn}</Text> : null}
+            <View style={s.kinds}>
+              {KINDS.filter((k) => k.k !== 'personal').map((k) => {
+                const on = (c.kind || 'client') === k.k;
+                return (
+                  <Pressable key={k.k} onPress={() => setKind(k.k)} style={[s.kind, { backgroundColor: on ? k.color : t.chip }]}>
+                    <Text style={{ color: on ? '#fff' : t.dim, fontSize: 13, fontWeight: on ? '600' : '400' }}>{k.one}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
             <View style={s.btns}>
               <Btn icon="sparkles" text="Джері" onPress={() => router.navigate({ pathname: '/jerry', params: { client: String(c.id) } })} />
@@ -191,6 +209,8 @@ function Block({ l, v }: { l: string; v: string }): ReactNode {
 }
 
 const s = StyleSheet.create({
+  kinds: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  kind: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
   page: { padding: 16, paddingTop: 4, paddingBottom: 110 },
   h1: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   btns: { flexDirection: 'row', gap: 8, marginTop: 14 },

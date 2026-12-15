@@ -7,7 +7,7 @@ import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/ui';
 import { saveToken } from '@/lib/api';
 import { settingsSheet } from '@/lib/events';
-import { loadThemePref, saveThemePref, type ThemePref } from '@/lib/prefs';
+import { getThemePref, saveThemePref, type ThemePref } from '@/lib/prefs';
 import { useTheme } from '@/lib/theme';
 
 const THEMES: { k: ThemePref; l: string }[] = [{ k: 'auto', l: 'Як у системі' }, { k: 'dark', l: 'Темна' }, { k: 'light', l: 'Світла' }];
@@ -16,10 +16,10 @@ export default function Settings() {
   const t = useTheme();
   const { open } = settingsSheet.use();
   const [pref, setPref] = useState<ThemePref>('auto');
-  useEffect(() => { if (open) loadThemePref().then(setPref); }, [open]);
+  useEffect(() => { if (open) getThemePref().then(setPref); }, [open]);
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="formSheet" onRequestClose={settingsSheet.close}>
+    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={settingsSheet.close}>
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <View style={s.bar}>
           <Text style={{ color: t.text, fontSize: 17, fontWeight: '600' }}>Налаштування</Text>
@@ -38,7 +38,7 @@ export default function Settings() {
           </Card>
           <Text style={[s.label, { color: t.dim, marginTop: 16 }]}>ДОДАТОК</Text>
           <Card>
-            <View style={s.row}><Text style={{ color: t.text, fontSize: 16, flex: 1 }}>Версія</Text><Text style={{ color: t.dim, fontSize: 15 }}>{Constants.expoConfig?.version ?? ''}{Updates.updateId ? ` · ${Updates.updateId.slice(0, 6)}` : ''}</Text></View>
+            <View style={s.row}><Text style={{ color: t.text, fontSize: 16, flex: 1 }}>Версія</Text><Text style={{ color: t.dim, fontSize: 15 }}>{String(Constants.expoConfig?.version ?? '')}{typeof Updates.updateId === 'string' ? ` · ${Updates.updateId.slice(0, 6)}` : ''}</Text></View>
             <Pressable onPress={() => Alert.alert('Вийти з додатку?', 'Щоб зайти знову, знадобиться пароль і підтвердження в Telegram.', [
               { text: 'Скасувати', style: 'cancel' },
               { text: 'Вийти', style: 'destructive', onPress: () => { settingsSheet.close(); saveToken(null); } },

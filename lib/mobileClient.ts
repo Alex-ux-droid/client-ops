@@ -32,7 +32,7 @@ function ads(id: number) {
 const brief = (c: ClientRow) => {
   const flags = clientFlags(c);
   return {
-    id: c.id, name: c.name, niche: c.niche, status: c.status, statusUa: STATUS_UA[c.status] ?? c.status,
+    id: c.id, name: c.name, niche: c.niche, kind: c.kind || "client", status: c.status, statusUa: STATUS_UA[c.status] ?? c.status,
     openTasks: c.open_tasks, overdue: c.overdue_tasks, debt: c.debt ? money(c.debt) : null,
     bad: flags.filter((f) => f.level === "bad").length, flags: flags.slice(0, 2).map((f) => ({ text: f.text, level: f.level })),
     main: mainMetricBrief(c.id), nextStep: c.next_step || null,

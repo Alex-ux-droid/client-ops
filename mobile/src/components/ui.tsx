@@ -3,10 +3,11 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { kindOf } from '@/lib/kinds';
 import { openTask } from '@/lib/taskSheet';
 import { useTheme, type Theme } from '@/lib/theme';
 
-export type Task = { id: number; title: string; client_id?: number | null; client: string | null; status: string; priority: string; due: string | null; time: string | null; items: string | null };
+export type Task = { id: number; title: string; client_id?: number | null; client: string | null; kind?: string; status: string; priority: string; due: string | null; time: string | null; items: string | null };
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const t = useTheme();
@@ -26,6 +27,18 @@ export function Section({ title, right }: { title: string; right?: string }) {
 export function Pill({ text, color }: { text: string; color?: string }) {
   const t = useTheme();
   return <Text style={[s.pill, { backgroundColor: t.chip, color: color ?? t.dim }]}>{text}</Text>;
+}
+
+// Мітка проєкту на задачі: кольорова крапка категорії + назва (або «особисте»).
+export function KindPill({ task }: { task: Task }) {
+  const t = useTheme();
+  const k = kindOf(task.kind ?? (task.client ? 'client' : 'personal'));
+  return (
+    <View style={[s.kp, { backgroundColor: t.chip }]}>
+      <View style={[s.kdot, { backgroundColor: k.color }]} />
+      <Text style={{ color: t.dim, fontSize: 13 }}>{task.client ?? 'особисте'}</Text>
+    </View>
+  );
 }
 
 const today = () => new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10);
@@ -58,10 +71,10 @@ export function TaskRow({ task, onToggle, last, onChange }: { task: Task; onTogg
       </Pressable>
       <Pressable onPress={() => openTask(task.id, onChange)} style={{ flex: 1, gap: 4 }}>
         <Text style={[s.taskT, { color: done ? t.dim : t.text }, done && { textDecorationLine: 'line-through' }]}>{task.title}</Text>
-        {(task.client || due || task.items) ? (
+        {(task.client || task.kind || due || task.items) ? (
           <View style={s.meta}>
             {due ? <Pill text={due.text} color={due.late && !done ? t.bad : undefined} /> : null}
-            {task.client ? <Pill text={task.client} /> : null}
+            {task.client || task.kind ? <KindPill task={task} /> : null}
             {task.items ? <Pill text={`☑ ${task.items}`} /> : null}
           </View>
         ) : null}
@@ -82,6 +95,8 @@ const s = StyleSheet.create({
   sec: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 18, marginBottom: 8, paddingHorizontal: 4 },
   secT: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
   secR: { fontSize: 13 },
+  kp: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  kdot: { width: 7, height: 7, borderRadius: 4 },
   pill: { fontSize: 13, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   task: { flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 12, alignItems: 'flex-start' },
   taskT: { fontSize: 16, lineHeight: 21 },

@@ -4,7 +4,7 @@ import { endOfWeek, ymd } from "./dates";
 import { taskJson } from "./mobileDash";
 import { getTask, type TaskRow } from "./repo/tasks";
 
-const SELECT = `SELECT t.*, c.name AS client_name,
+const SELECT = `SELECT t.*, c.name AS client_name, c.kind AS client_kind,
   (SELECT COUNT(*) FROM task_items i WHERE i.task_id = t.id) AS items_total,
   (SELECT COUNT(*) FROM task_items i WHERE i.task_id = t.id AND i.done = 1) AS items_done,
   (SELECT COUNT(*) FROM task_links l WHERE l.task_id = t.id) AS links_count

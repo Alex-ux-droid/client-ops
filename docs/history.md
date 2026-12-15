@@ -218,3 +218,9 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - Сервер: `lib/mobileClient.ts` (список і картка клієнта), `/api/mobile/clients/[id]`, `/api/mobile/tasks` GET `?id=` (кроки, посилання) і PATCH (статус, назва, опис, дата, пріоритет, клієнт, кроки; календар оновлюється `refreshTaskEvent`).
 - Усе тільки JS → їде OTA, без нової збірки.
 - «Робота» (вкладка замість «Задачі», `mobile/src/app/tasks.tsx`): В роботі (`status='doing'`) / Черга (todo до кінця тижня + усе з `tasks.rank`, міграція 212) / Далі / Зроблено за 7 днів. Перетягування — `react-native-reorderable-list` (JS, на gesture-handler + reanimated, що вже є в збірці), корінь у `GestureHandlerRootView`. Сервер `lib/mobileWork.ts`, `/api/mobile/work` (GET, POST `{order}`).
+
+### iPhone-додаток: категорії роботи (15.12, міграція 215)
+- Категорія = `clients.kind` (client / partner / own_product); задача без клієнта = `personal`. `taskJson` віддає `kind` (SELECT з `c.kind AS client_kind`), бриф клієнта — `kind`.
+- API: `POST /api/mobile/clients {name, kind}` (свій/партнер → active, клієнт → lead), `PATCH /api/mobile/clients/[id] {kind?, status?}`.
+- Мобільний: `src/lib/kinds.ts` (назви й кольори), `KindChips` (фільтр), `KindPill` у рядках задач; вкладка «Проєкти» (групи за категорією, «+»), вибір категорії в картці; «Робота» — фільтр, перетягування з фільтром ставить задачі на ті самі позиції повної черги.
+- Фікс: Налаштування закривали додаток → `pageSheet` замість `formSheet` (і в «Нова задача»), тема при відкритті лише читається (`getThemePref`), без `Appearance.setColorScheme`; шторки обгорнуті в `SafeBox` (помилка рендера не валить додаток).
