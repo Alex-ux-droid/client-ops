@@ -2,6 +2,9 @@
 # Перша (і кожна нова нативна) збірка iOS. Запускаємо EAS в інтерактивному режимі, бо сертифікат Apple
 # EAS вміє створити лише так; ключ App Store Connect береться зі змінних EXPO_ASC_*, на всі питання — відповідь за замовчуванням.
 set timeout 3600
+# GitHub ставить CI=true, і тоді EAS вмикає non-interactive навіть під expect — вимикаємо.
+set env(CI) false
+set env(EAS_BUILD_NO_EXPO_GO_WARNING) true
 log_user 1
 spawn npx --yes eas-cli@latest build --platform ios --profile production --wait
 expect {
