@@ -13,7 +13,7 @@ expect {
   -re {[Pp]ush [Nn]otifications[^\n]*\(Y/n\)} { send "n\r"; exp_continue }
   -re {[Pp]ush [Nn]otifications[^\n]*›} { send "n\r"; exp_continue }
   # Питання Apple ID / пароль — не чекаємо годину, одразу падаємо з поясненням.
-  -re {Apple ID|[Pp]assword} { puts "\n!!! EAS просить вхід в Apple ID — інтерактивно тут не можна"; exit 2 }
+  -re {\? Apple ID|\? Password \(for|Log in to your Apple account\?} { puts "\n!!! EAS просить вхід в Apple ID — інтерактивно тут не можна"; exit 2 }
   -re {\(Y/n\)} { send "y\r"; exp_continue }
   -re {\(y/N\)} { send "\r"; exp_continue }
   -re {›} { send "\r"; exp_continue }
