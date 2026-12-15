@@ -65,7 +65,7 @@ export default function Clients() {
 
 const s = StyleSheet.create({
   page: { padding: 16, paddingBottom: 110 },
-  h1: { fontSize: 30, fontWeight: '800' },
+  h1: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, marginTop: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
   dot: { width: 8, height: 8, borderRadius: 4 },

@@ -44,10 +44,10 @@ export default function Center() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={s.page}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
-      {!d ? <Text style={{ color: error ? t.bad : t.dim, marginTop: 80, textAlign: 'center' }}>{error ?? 'Завантажую…'}</Text> : (
+      {!d ? <Text style={{ color: error ? t.bad : t.dim, marginTop: 80, textAlign: 'center' }}>{error ? `Не вийшло завантажити (${error}). Потягни вниз.` : 'Завантажую…'}</Text> : (
         <>
           <Text style={[s.kicker, { color: t.dim }]}>{d.date}</Text>
-          <Text style={[s.h1, { color: t.text }]}>{d.greeting}, Саша</Text>
+          <Text style={[s.h1, { color: t.text }]}>{d.greeting},{'\n'}<Text style={{ color: t.accent }}>Саша</Text></Text>
           {error ? <Text style={{ color: t.bad, marginTop: 6 }}>Немає звʼязку, показую останнє</Text> : null}
 
           {/* Зараз важливо */}
@@ -56,7 +56,7 @@ export default function Center() {
               {d.important.map((x, i) => (
                 <Pressable key={i} onPress={() => (x.to === 'tasks' ? router.navigate('/tasks') : x.to.startsWith('client:') ? router.navigate(`/clients/${x.to.slice(7)}`) : Alert.alert(x.text, x.why))}
                   style={[s.imp, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
-                  <Text style={[s.impN, { backgroundColor: x.bad ? t.bad : t.accent, color: x.bad ? '#fff' : t.onAccent }]}>{i + 1}</Text>
+                  <Text style={[s.impN, { backgroundColor: x.bad ? t.bad : t.accent, color: '#fff' }]}>{i + 1}</Text>
                   <Text style={[s.impT, { color: t.text }]}>{x.text}</Text>
                 </Pressable>
               ))}
@@ -67,7 +67,7 @@ export default function Center() {
           <View style={s.kpis}>
             {[
               { n: d.tasks.overdue, l: 'прострочено', c: d.tasks.overdue ? t.bad : t.text },
-              { n: d.tasks.today, l: 'на сьогодні', c: t.text },
+              { n: d.tasks.today, l: 'на сьогодні', c: d.tasks.today ? t.accent : t.text },
               { n: d.tasks.doneToday, l: 'зроблено', c: d.tasks.doneToday ? t.ok : t.text },
             ].map((k) => (
               <Pressable key={k.l} onPress={() => router.navigate('/tasks')} style={{ flex: 1 }}>
@@ -178,8 +178,8 @@ function Stat({ l, v, c }: { l: string; v: string | number; c?: string }) {
 
 const s = StyleSheet.create({
   page: { padding: 16, paddingBottom: 110 },
-  kicker: { fontSize: 14, textTransform: 'capitalize' },
-  h1: { fontSize: 30, fontWeight: '800', marginTop: 2 },
+  kicker: { fontSize: 14, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: '600' },
+  h1: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8, marginTop: 2 },
   imp: { flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' },
   impN: { width: 24, height: 24, borderRadius: 12, overflow: 'hidden', textAlign: 'center', lineHeight: 24, fontWeight: '700', fontSize: 13 },
   impT: { flex: 1, fontSize: 16, lineHeight: 21 },

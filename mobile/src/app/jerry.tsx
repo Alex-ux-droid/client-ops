@@ -100,9 +100,9 @@ export default function Jerry() {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.bg }}>
       <View style={[s.top, { paddingTop: insets.top + 8, borderBottomColor: t.line, backgroundColor: t.bg }]}>
         <Text style={[s.h1, { color: t.text }]}>Джері</Text>
-        <Pressable onPress={pick} style={[s.ctx, { backgroundColor: t.chip }]}>
-          <Text numberOfLines={1} style={{ color: t.text, fontSize: 15, maxWidth: 180 }}>{client ? client.name : 'Загальний'}</Text>
-          <SymbolView name="chevron.down" size={12} tintColor={t.dim} />
+        <Pressable onPress={pick} style={[s.ctx, { backgroundColor: t.accentSoft }]}>
+          <Text numberOfLines={1} style={{ color: t.accent, fontSize: 15, fontWeight: '600', maxWidth: 180 }}>{client ? client.name : 'Загальний'}</Text>
+          <SymbolView name="chevron.down" size={12} tintColor={t.accent} />
         </Pressable>
         <Pressable onPress={clear} hitSlop={10} style={{ marginLeft: 'auto' }}><SymbolView name="square.and.pencil" size={22} tintColor={t.text} /></Pressable>
       </View>
@@ -112,7 +112,7 @@ export default function Jerry() {
             {client ? `Пиши про ${client.name}: що сталося, що зробити, що з рекламою.` : 'Пиши або диктуй: «що горить сьогодні», «створи задачу…», «як реклама у ProVector».'}
           </Text>
         ) : msgs.map((m) => (
-          <View key={m.id} style={[s.bubble, m.role === 'user' ? [s.me, { backgroundColor: t.accent }] : [s.him, { backgroundColor: t.card, borderColor: t.line }]]}>
+          <View key={m.id} style={[s.bubble, m.role === 'user' ? [s.me, { backgroundColor: t.accent }] : [s.him, { backgroundColor: t.card }]]}>
             <Rich text={m.content} color={m.role === 'user' ? t.onAccent : t.text} t={t} />
             {m.actions?.length ? (
               <View style={s.acts}>
@@ -125,9 +125,9 @@ export default function Jerry() {
         ))}
         {sending ? <View style={[s.bubble, s.him, { backgroundColor: t.card, borderColor: t.line, flexDirection: 'row', gap: 8 }]}><ActivityIndicator /><Text style={{ color: t.dim }}>Джері думає…</Text></View> : null}
       </ScrollView>
-      <View style={[s.inputBar, { borderTopColor: t.line, backgroundColor: t.bg, paddingBottom: kb ? 8 : insets.bottom + 62 }]}>
+      <View style={[s.inputBar, { borderTopColor: t.line, backgroundColor: t.bg, paddingBottom: kb ? 8 : insets.bottom + 6 }]}>
         <TextInput value={text} onChangeText={setText} placeholder="Напиши Джері…" placeholderTextColor={t.dim} multiline
-          style={[s.input, { color: t.text, backgroundColor: t.card, borderColor: t.line }]} />
+          style={[s.input, { color: t.text, backgroundColor: t.card, borderColor: t.line }]} selectionColor={t.accent} />
         <Pressable onPress={send} disabled={!text.trim() || sending} style={[s.send, { backgroundColor: t.accent, opacity: text.trim() && !sending ? 1 : 0.35 }]}>
           <SymbolView name="arrow.up" size={18} tintColor={t.onAccent} weight="bold" />
         </Pressable>
@@ -138,7 +138,7 @@ export default function Jerry() {
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  h1: { fontSize: 30, fontWeight: '800' },
+  h1: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8 },
   ctx: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
   list: { padding: 14, gap: 10, paddingBottom: 20 },
   bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, maxWidth: '88%', borderCurve: 'continuous' },
