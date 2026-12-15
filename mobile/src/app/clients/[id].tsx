@@ -192,7 +192,7 @@ function Block({ l, v }: { l: string; v: string }): ReactNode {
 
 const s = StyleSheet.create({
   page: { padding: 16, paddingTop: 4, paddingBottom: 110 },
-  h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
+  h1: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   btns: { flexDirection: 'row', gap: 8, marginTop: 14 },
   btn: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
   flag: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11 },

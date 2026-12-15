@@ -25,11 +25,11 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (!mobileAuthed(req)) return noAuth();
-  const b = (await req.json().catch(() => ({}))) as { title?: string; client_id?: number; due_date?: string };
+  const b = (await req.json().catch(() => ({}))) as { title?: string; client_id?: number; due_date?: string; priority?: string };
   const title = String(b.title ?? "").trim().slice(0, 300);
   if (!title) return NextResponse.json({ error: "Порожня назва" }, { status: 400 });
   const due = /^\d{4}-\d{2}-\d{2}$/.test(String(b.due_date ?? "")) ? String(b.due_date) : null;
-  const id = createTask({ title, client_id: Number(b.client_id) > 0 ? Number(b.client_id) : null, due_date: due });
+  const id = createTask({ title, client_id: Number(b.client_id) > 0 ? Number(b.client_id) : null, due_date: due, priority: b.priority === "high" ? "high" : "normal" });
   return NextResponse.json({ task: taskJson(getTask(id)!) });
 }
 

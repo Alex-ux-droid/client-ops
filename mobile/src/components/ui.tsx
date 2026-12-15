@@ -79,9 +79,9 @@ export const btn = (t: Theme) => ({ backgroundColor: t.accent, borderRadius: 12,
 
 const s = StyleSheet.create({
   card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', borderCurve: 'continuous' },
-  sec: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 22, marginBottom: 8, paddingHorizontal: 4 },
-  secT: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
-  secR: { fontSize: 14 },
+  sec: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 18, marginBottom: 8, paddingHorizontal: 4 },
+  secT: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  secR: { fontSize: 13 },
   pill: { fontSize: 13, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   task: { flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 12, alignItems: 'flex-start' },
   taskT: { fontSize: 16, lineHeight: 21 },

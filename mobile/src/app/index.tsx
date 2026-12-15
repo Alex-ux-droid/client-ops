@@ -1,9 +1,13 @@
 // Центр — перший екран: що важливо, задачі, гроші, бізнеси, «Підтверди», борги. Дані: /api/mobile/dashboard.
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useCallback } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card, Empty, Pill, Section, TaskRow, type Task } from '@/components/ui';
+import { AddButton } from '@/components/AddTaskSheet';
 import { api, useData } from '@/lib/api';
+import { settingsSheet, useOnTasksChanged } from '@/lib/events';
 import { tone, useTheme } from '@/lib/theme';
 
 type Biz = {
@@ -26,6 +30,7 @@ const arrow = (d: number | null) => (d == null ? '' : ` ${d > 0 ? '↑' : d < 0 
 export default function Center() {
   const t = useTheme();
   const { data: d, setData, error, refreshing, reload } = useData<Dash>('/api/mobile/dashboard');
+  useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
 
   const toggle = async (task: Task) => {
     const status = task.status === 'done' ? 'todo' : 'done';
@@ -39,6 +44,7 @@ export default function Center() {
   };
 
   return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
     <ScrollView
       style={{ backgroundColor: t.bg }}
       contentInsetAdjustmentBehavior="automatic"
@@ -46,8 +52,15 @@ export default function Center() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
       {!d ? <Text style={{ color: error ? t.bad : t.dim, marginTop: 80, textAlign: 'center' }}>{error ? `Не вийшло завантажити (${error}). Потягни вниз.` : 'Завантажую…'}</Text> : (
         <>
-          <Text style={[s.kicker, { color: t.dim }]}>{d.date}</Text>
-          <Text style={[s.h1, { color: t.text }]}>{d.greeting},{'\n'}<Text style={{ color: t.accent }}>Саша</Text></Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.kicker, { color: t.dim }]}>{d.date}</Text>
+              <Text style={[s.h1, { color: t.text }]}>{d.greeting}, <Text style={{ color: t.accent }}>Саша</Text></Text>
+            </View>
+            <Pressable onPress={() => settingsSheet.open()} hitSlop={12} style={[s.gear, { backgroundColor: t.chip }]}>
+              <SymbolView name="gearshape" size={19} tintColor={t.text} />
+            </Pressable>
+          </View>
           {error ? <Text style={{ color: t.bad, marginTop: 6 }}>Немає звʼязку, показую останнє</Text> : null}
 
           {/* Зараз важливо */}
@@ -163,6 +176,8 @@ export default function Center() {
         </>
       )}
     </ScrollView>
+    <AddButton />
+    </View>
   );
 }
 
@@ -177,21 +192,22 @@ function Stat({ l, v, c }: { l: string; v: string | number; c?: string }) {
 }
 
 const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 110 },
-  kicker: { fontSize: 14, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: '600' },
-  h1: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8, marginTop: 2 },
+  page: { padding: 16, paddingBottom: 180 },
+  kicker: { fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: '600' },
+  gear: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  h1: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
   imp: { flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' },
   impN: { width: 24, height: 24, borderRadius: 12, overflow: 'hidden', textAlign: 'center', lineHeight: 24, fontWeight: '700', fontSize: 13 },
   impT: { flex: 1, fontSize: 16, lineHeight: 21 },
   kpis: { flexDirection: 'row', gap: 10, marginTop: 14 },
   kpi: { padding: 12, gap: 2 },
-  kpiN: { fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  kpiN: { fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
   cf: { padding: 14, gap: 4 },
   cfB: { flexDirection: 'row', gap: 10, marginTop: 8 },
   cfBtn: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
   money: { flexDirection: 'row', flexWrap: 'wrap', padding: 6 },
   moneyI: { width: '50%', padding: 8, gap: 2 },
-  moneyV: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  moneyV: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
   bizN: { fontSize: 17, fontWeight: '700' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
   stat: { width: '50%', gap: 1 },
