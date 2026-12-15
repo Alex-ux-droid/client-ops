@@ -3,10 +3,10 @@ import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
-import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card, Empty, Pill, Section, TaskRow, dueLabel, type Task } from '@/components/ui';
 import { api, useData } from '@/lib/api';
-import { KINDS } from '@/lib/kinds';
+import { KINDS, kindOf } from '@/lib/kinds';
 import { Logo } from '@/components/Logo';
 import { sharePrompt } from '@/lib/sharePrompt';
 import { tone, useTheme } from '@/lib/theme';
@@ -44,6 +44,14 @@ export default function ClientCard() {
     setData((x) => x && { client: { ...x.client, kind } });
     await api('/api/mobile/clients/' + c.id, { method: 'PATCH', body: { kind } }).catch((e) => { Alert.alert('Не вийшло', String(e.message)); reload(); });
   };
+  const pickKind = () => {
+    if (!c) return;
+    const opts = KINDS.filter((k) => k.k !== 'personal');
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: 'Що це?', options: [...opts.map((k) => k.one), 'Скасувати'], cancelButtonIndex: opts.length },
+      (i) => { if (i < opts.length) setKind(opts[i].k); },
+    );
+  };
   const add = async () => {
     if (!title.trim()) return;
     try {
@@ -60,22 +68,24 @@ export default function ClientCard() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
         {!c ? <Text style={{ color: error ? t.bad : t.dim, marginTop: 60, textAlign: 'center' }}>{error ?? 'Завантажую…'}</Text> : (
           <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Logo name={c.name} kind={c.kind} logo={c.logo} size={52} />
-              <Text style={[s.h1, { color: t.text, flex: 1 }]}>{c.name}</Text>
-            </View>
-            <Text style={{ color: t.dim, fontSize: 15, marginTop: 2 }}>{[c.statusUa, c.niche, c.city].filter(Boolean).join(' · ')}</Text>
-            {c.earn ? <Text style={{ color: t.dim, fontSize: 14, marginTop: 2 }}>{c.earn}</Text> : null}
-            <View style={s.kinds}>
-              {KINDS.filter((k) => k.k !== 'personal').map((k) => {
-                const on = (c.kind || 'client') === k.k;
-                return (
-                  <Pressable key={k.k} onPress={() => setKind(k.k)} style={[s.kind, { backgroundColor: on ? k.color : t.chip }]}>
-                    <Text style={{ color: on ? '#fff' : t.dim, fontSize: 13, fontWeight: on ? '600' : '400' }}>{k.one}</Text>
+            <Card style={s.head}>
+              <Logo name={c.name} kind={c.kind} logo={c.logo} size={64} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={[s.h1, { color: t.text }]} numberOfLines={2}>{c.name}</Text>
+                {c.niche || c.city ? (
+                  <Text style={{ color: t.dim, fontSize: 14 }} numberOfLines={2}>{[c.niche, c.city].filter(Boolean).join(' · ')}</Text>
+                ) : null}
+                <View style={s.kinds}>
+                  <Pressable onPress={pickKind} hitSlop={8} style={[s.kind, { backgroundColor: kindOf(c.kind).color }]}>
+                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>{kindOf(c.kind).one}</Text>
+                    <SymbolView name="chevron.down" size={10} tintColor="#fff" />
                   </Pressable>
-                );
-              })}
-            </View>
+                  {c.statusUa && c.status !== 'active' ? (
+                    <View style={[s.kind, { backgroundColor: t.chip }]}><Text style={{ color: t.dim, fontSize: 13 }}>{c.statusUa}</Text></View>
+                  ) : null}
+                </View>
+              </View>
+            </Card>
 
             <View style={s.btns}>
               <Btn icon="sparkles" text="Джері" onPress={() => router.navigate({ pathname: '/jerry', params: { client: String(c.id) } })} />
@@ -215,8 +225,9 @@ function Block({ l, v }: { l: string; v: string }): ReactNode {
 }
 
 const s = StyleSheet.create({
-  kinds: { flexDirection: 'row', gap: 6, marginTop: 10 },
-  kind: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
+  kinds: { flexDirection: 'row', gap: 6, marginTop: 2 },
+  kind: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   page: { padding: 16, paddingTop: 4, paddingBottom: 110 },
   h1: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   btns: { flexDirection: 'row', gap: 8, marginTop: 14 },
