@@ -2,16 +2,17 @@
 // Довгий тап по задачі в черзі — перетягнути. Тап — картка задачі. Кружечок — зроблено.
 import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { NestedReorderableList, ScrollViewContainer, reorderItems, useReorderableDrag, type ReorderableListReorderEvent } from 'react-native-reorderable-list';
 import { Card, Empty, Pill, Section, TaskRow, dueLabel, type Task } from '@/components/ui';
+import { AddButton } from '@/components/AddTaskSheet';
 import { api, useData } from '@/lib/api';
+import { useOnTasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
 import { useTheme } from '@/lib/theme';
 
 type Work = { doing: Task[]; queue: Task[]; later: Task[]; done: (Task & { doneAt: string | null })[]; doneToday: number };
-const WHEN = [{ k: 'today', l: 'Сьогодні' }, { k: 'tomorrow', l: 'Завтра' }, { k: 'none', l: 'Без дати' }] as const;
 const kyivDay = (plus: number) => new Date(Date.now() + 2 * 3600_000 + plus * 86400_000).toISOString().slice(0, 10);
 const dayUa = (iso: string | null) => {
   if (!iso) return '';
@@ -23,10 +24,8 @@ const dayUa = (iso: string | null) => {
 export default function WorkScreen() {
   const t = useTheme();
   const [view, setView] = useState<'now' | 'later' | 'done'>('now');
-  const [when, setWhen] = useState<(typeof WHEN)[number]['k']>('today');
-  const [title, setTitle] = useState('');
-  const [saving, setSaving] = useState(false);
   const { data, setData, error, refreshing, reload } = useData<Work>('/api/mobile/work');
+  useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
 
   const setStatus = async (task: Task, status: string) => {
     setData((x) => x && {
@@ -48,20 +47,6 @@ export default function WorkScreen() {
     api('/api/mobile/work', { method: 'POST', body: { order: queue.map((q) => q.id) } }).catch((e) => Alert.alert('Порядок не збережено', String(e.message)));
   };
 
-  const add = async () => {
-    const text = title.trim();
-    if (!text || saving) return;
-    setSaving(true);
-    try {
-      const due = when === 'today' ? kyivDay(0) : when === 'tomorrow' ? kyivDay(1) : null;
-      await api('/api/mobile/tasks', { method: 'POST', body: { title: text, due_date: due } });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setTitle('');
-      reload();
-    } catch (e) { Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); }
-    finally { setSaving(false); }
-  };
-
   const doneGroups = (data?.done ?? []).reduce<{ day: string; items: Task[] }[]>((acc, x) => {
     const day = dayUa(x.doneAt);
     const g = acc.find((a) => a.day === day);
@@ -75,21 +60,7 @@ export default function WorkScreen() {
       <ScrollViewContainer contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
         <Text style={[s.h1, { color: t.text }]}>Робота</Text>
-        {data ? <Text style={{ color: t.dim, fontSize: 15, marginTop: 2 }}>{`у черзі ${open} · сьогодні закрив ${data.doneToday}`}</Text> : null}
-
-        <Card style={{ padding: 12, gap: 10, marginTop: 12 }}>
-          <TextInput value={title} onChangeText={setTitle} onSubmitEditing={add} placeholder="Нова задача…" placeholderTextColor={t.dim} returnKeyType="done" style={[s.input, { color: t.text }]} />
-          <View style={s.row}>
-            {WHEN.map((w) => (
-              <Pressable key={w.k} onPress={() => { Haptics.selectionAsync(); setWhen(w.k); }} style={[s.chip, { backgroundColor: when === w.k ? t.ink : t.chip }]}>
-                <Text style={{ color: when === w.k ? t.onInk : t.text, fontSize: 14, fontWeight: when === w.k ? '600' : '400' }}>{w.l}</Text>
-              </Pressable>
-            ))}
-            <Pressable onPress={add} disabled={!title.trim() || saving} style={[s.add, { backgroundColor: t.accent, opacity: title.trim() && !saving ? 1 : 0.4 }]}>
-              <Text style={{ color: t.onAccent, fontWeight: '600', fontSize: 14 }}>Додати</Text>
-            </Pressable>
-          </View>
-        </Card>
+        {data ? <Text style={{ color: t.dim, fontSize: 14, marginTop: 2 }}>{`у черзі ${open} · сьогодні закрив ${data.doneToday}`}</Text> : null}
 
         <View style={[s.seg, { backgroundColor: t.chip }]}>
           {([{ k: 'now', l: 'Зараз' }, { k: 'later', l: `Далі${data ? ` · ${data.later.length}` : ''}` }, { k: 'done', l: 'Зроблено' }] as const).map((v) => (
@@ -118,7 +89,7 @@ export default function WorkScreen() {
               {data.queue.length ? (
                 <NestedReorderableList data={data.queue} keyExtractor={(x) => String(x.id)} onReorder={onReorder}
                   renderItem={({ item, index }) => <QueueRow task={item} last={index === data.queue.length - 1} onToggle={toggle} onStart={() => setStatus(item, 'doing')} onChange={reload} />} />
-              ) : <Empty text="Черга порожня. Додай задачу вище." />}
+              ) : <Empty text="Черга порожня. Тисни + внизу, щоб додати." />}
             </Card>
           </>
         ) : view === 'later' ? (
@@ -134,6 +105,7 @@ export default function WorkScreen() {
           )) : <Card style={{ marginTop: 12 }}><Empty text="За тиждень ще нічого не закрито." /></Card>
         )}
       </ScrollViewContainer>
+      <AddButton />
     </KeyboardAvoidingView>
   );
 }
@@ -169,13 +141,13 @@ function QueueRow({ task, last, onToggle, onStart, onChange }: { task: Task; las
 }
 
 const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 110 },
-  h1: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8 },
+  page: { padding: 16, paddingBottom: 180 },
+  h1: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   input: { fontSize: 17, paddingVertical: 6 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
   add: { marginLeft: 'auto', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 },
-  seg: { flexDirection: 'row', borderRadius: 10, padding: 3, marginTop: 16 },
+  seg: { flexDirection: 'row', borderRadius: 10, padding: 3, marginTop: 12 },
   segI: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 8 },
   doingBar: { flexDirection: 'row', paddingHorizontal: 50, paddingBottom: 12, marginTop: -4 },
   mini: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },

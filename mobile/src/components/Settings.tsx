@@ -1,0 +1,59 @@
+// Налаштування: тема (як у системі / темна / світла), версія, вийти.
+import * as Haptics from 'expo-haptics';
+import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
+import { useEffect, useState } from 'react';
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Card } from '@/components/ui';
+import { saveToken } from '@/lib/api';
+import { settingsSheet } from '@/lib/events';
+import { loadThemePref, saveThemePref, type ThemePref } from '@/lib/prefs';
+import { useTheme } from '@/lib/theme';
+
+const THEMES: { k: ThemePref; l: string }[] = [{ k: 'auto', l: 'Як у системі' }, { k: 'dark', l: 'Темна' }, { k: 'light', l: 'Світла' }];
+
+export default function Settings() {
+  const t = useTheme();
+  const { open } = settingsSheet.use();
+  const [pref, setPref] = useState<ThemePref>('auto');
+  useEffect(() => { if (open) loadThemePref().then(setPref); }, [open]);
+
+  return (
+    <Modal visible={open} animationType="slide" presentationStyle="formSheet" onRequestClose={settingsSheet.close}>
+      <View style={{ flex: 1, backgroundColor: t.bg }}>
+        <View style={s.bar}>
+          <Text style={{ color: t.text, fontSize: 17, fontWeight: '600' }}>Налаштування</Text>
+          <Pressable onPress={settingsSheet.close} hitSlop={12}><Text style={{ color: t.accent, fontSize: 17, fontWeight: '600' }}>Готово</Text></Pressable>
+        </View>
+        <View style={{ padding: 16, gap: 8 }}>
+          <Text style={[s.label, { color: t.dim }]}>ТЕМА</Text>
+          <Card>
+            {THEMES.map((x, i) => (
+              <Pressable key={x.k} onPress={() => { Haptics.selectionAsync(); setPref(x.k); saveThemePref(x.k); }}
+                style={[s.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
+                <Text style={{ color: t.text, fontSize: 16, flex: 1 }}>{x.l}</Text>
+                {pref === x.k ? <Text style={{ color: t.accent, fontSize: 17, fontWeight: '700' }}>✓</Text> : null}
+              </Pressable>
+            ))}
+          </Card>
+          <Text style={[s.label, { color: t.dim, marginTop: 16 }]}>ДОДАТОК</Text>
+          <Card>
+            <View style={s.row}><Text style={{ color: t.text, fontSize: 16, flex: 1 }}>Версія</Text><Text style={{ color: t.dim, fontSize: 15 }}>{Constants.expoConfig?.version ?? ''}{Updates.updateId ? ` · ${Updates.updateId.slice(0, 6)}` : ''}</Text></View>
+            <Pressable onPress={() => Alert.alert('Вийти з додатку?', 'Щоб зайти знову, знадобиться пароль і підтвердження в Telegram.', [
+              { text: 'Скасувати', style: 'cancel' },
+              { text: 'Вийти', style: 'destructive', onPress: () => { settingsSheet.close(); saveToken(null); } },
+            ])} style={[s.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
+              <Text style={{ color: t.bad, fontSize: 16 }}>Вийти</Text>
+            </Pressable>
+          </Card>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 6 },
+  label: { fontSize: 13, paddingHorizontal: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
+});

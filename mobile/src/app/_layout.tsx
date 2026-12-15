@@ -5,6 +5,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import Login from '@/components/Login';
 import TaskSheet from '@/components/TaskSheet';
+import AddTaskSheet from '@/components/AddTaskSheet';
+import Settings from '@/components/Settings';
+import { loadThemePref } from '@/lib/prefs';
 import { loadToken, useToken } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
 
@@ -13,7 +16,7 @@ SplashScreen.preventAutoHideAsync();
 export default function Root() {
   const token = useToken();
   const t = useTheme();
-  useEffect(() => { loadToken().finally(() => SplashScreen.hideAsync()); }, []);
+  useEffect(() => { Promise.all([loadToken(), loadThemePref()]).finally(() => SplashScreen.hideAsync()); }, []);
   if (token === undefined) return null;
   if (!token) return <Login />;
   return (
@@ -37,6 +40,8 @@ export default function Root() {
       </NativeTabs.Trigger>
     </NativeTabs>
     <TaskSheet />
+    <AddTaskSheet />
+    <Settings />
     </GestureHandlerRootView>
   );
 }

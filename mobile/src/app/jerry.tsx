@@ -138,7 +138,7 @@ export default function Jerry() {
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  h1: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8 },
+  h1: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   ctx: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
   list: { padding: 14, gap: 10, paddingBottom: 20 },
   bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, maxWidth: '88%', borderCurve: 'continuous' },
