@@ -19,7 +19,7 @@ const go = (tool: string) => router.push(`/menu/${tool}`);
 
 export default function More() {
   const t = useTheme();
-  const { data: d, error, refreshing, reload } = useData<Index>('/api/mobile/menu');
+  const { data: d, error, refreshing, reload } = useData<Index>('/api/mobile/menu?tool=index');
   useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
   const errN = d ? d.errors.critical + d.errors.action : 0;
   const healthy = d && !errN && !d.backupError;

@@ -32,7 +32,7 @@ export const goTo = (to: string) => {
 
 export default function TodayScreen() {
   const t = useTheme();
-  const { data: d, error, refreshing, reload } = useData<Today>('/api/mobile/dashboard');
+  const { data: d, error, refreshing, reload } = useData<Today>('/api/mobile/today');
   const [showDone, setShowDone] = useState(false);
   useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
 
