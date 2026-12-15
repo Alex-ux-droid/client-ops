@@ -233,3 +233,9 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - Сервер `lib/push.ts` (`pushTick` у `instrumentation.ts`, тумблер `AUTO.push` = `auto.push`): Expo Push API, токени `push_devices` (DeviceNotRegistered → видаляємо). Види `push.plan|soon|evening|fire` у settings; «раз на день/подію» — `push.sent`.
 - API `/api/mobile/push`: POST {token}, GET prefs, PATCH {key,on}. Мобільний `src/lib/push.ts`: дозвіл + токен після входу (projectId з app.json, який пише `eas init` у CI), тапи → задача/проєкт/Робота; перемикачі в Налаштуваннях.
 - Нативна зміна (expo-notifications) → `version` 1.1.0 → нова збірка; push-ключ APNs EAS створює в expect-скрипті (відповідь за замовчуванням).
+
+## iPhone: Центр «сьогодні» + Меню (15.12)
+- `/api/mobile/dashboard` → `mobileToday()` у `lib/mobileDash.ts`: `now` (проєкт першої задачі «в роботі», інакше першої в черзі), `done` (закриті сьогодні за Києвом), `next` (в роботі + черга, 5), `improve` (прапорці проєктів без «нема наступного кроку» + прострочка + «Підтверди»; червоні першими, решта ротується по дню). Старий `mobileDashboard()` лишився, але не використовується.
+- `/api/mobile/menu` (`lib/mobileMenu.ts`): здоровʼя (коміт, бекап, помилки), «Підтверди», відкриті помилки, журнал полагодженого за 14 днів, changelog.
+- `lib/incidentTasks.ts` (тумблер `AUTO.inc_tasks`, щохвилини): інцидент зі stage `you` → задача high на сьогодні в першому клієнті з `product_clients` (звʼязок у settings `inc.task.<id>`); інцидент fixed → задача done. `clientIncidents()` → `errors` у картці проєкту.
+- Мобільне: `src/app/index.tsx` (4 блоки), `src/app/menu.tsx` (5-та вкладка), «+» вище (bottom 124).
