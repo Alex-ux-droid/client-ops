@@ -3,6 +3,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { mobileAuthed, noAuth } from "@/lib/mobileAuth";
 import { mobileClients } from "@/lib/mobileClient";
+import { ensureLogo } from "@/lib/autoLogo";
 import { CLIENT_FIELDS, CLIENT_KINDS, createClient, type ClientInput, type ClientKind } from "@/lib/repo/clients";
 
 export const dynamic = "force-dynamic";
@@ -22,5 +23,6 @@ export async function POST(req: NextRequest) {
     ...base, name, niche: String(b.niche ?? "").trim().slice(0, 120), kind,
     status: kind === "client" ? "lead" : "active", stage: "new", fee_monthly: 0, pay_day: 1, locations: 1, work_since: null,
   } as ClientInput);
+  ensureLogo(id).catch(() => {}); // лого шукаємо у фоні, не чекаємо
   return NextResponse.json({ id });
 }
