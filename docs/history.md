@@ -228,3 +228,8 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 ### Кнопки «Над чим я працюю» / «Що нового» (15.12, міграція 216)
 - `lib/workPrompt.ts`: `workPrompt()` (список проєктів у системі + шаблон) і `updatePrompt(clientId)` (відкриті задачі, останнє зроблене, наступний крок → просимо тільки нове + «Закрито»). Мітка `[CLIENT-OPS:РОБОТА]`, маршрут у SYSTEM (`lib/agent/run.ts`), effort low.
 - API `GET /api/mobile/prompt?type=work|update&client=ID`. iPhone: `src/lib/sharePrompt.ts` → меню «Поділитись» iOS (без expo-clipboard, щоб не робити нову збірку).
+
+### iPhone: пуші (15.12, міграція 218, версія 1.1.0)
+- Сервер `lib/push.ts` (`pushTick` у `instrumentation.ts`, тумблер `AUTO.push` = `auto.push`): Expo Push API, токени `push_devices` (DeviceNotRegistered → видаляємо). Види `push.plan|soon|evening|fire` у settings; «раз на день/подію» — `push.sent`.
+- API `/api/mobile/push`: POST {token}, GET prefs, PATCH {key,on}. Мобільний `src/lib/push.ts`: дозвіл + токен після входу (projectId з app.json, який пише `eas init` у CI), тапи → задача/проєкт/Робота; перемикачі в Налаштуваннях.
+- Нативна зміна (expo-notifications) → `version` 1.1.0 → нова збірка; push-ключ APNs EAS створює в expect-скрипті (відповідь за замовчуванням).

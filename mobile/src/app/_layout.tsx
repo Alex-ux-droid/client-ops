@@ -9,7 +9,8 @@ import AddTaskSheet from '@/components/AddTaskSheet';
 import Settings from '@/components/Settings';
 import { SafeBox } from '@/components/SafeBox';
 import { addTaskSheet, settingsSheet } from '@/lib/events';
-import { closeTask } from '@/lib/taskSheet';
+import { closeTask, openTask } from '@/lib/taskSheet';
+import { listenPushTaps, registerPush } from '@/lib/push';
 import { loadThemePref } from '@/lib/prefs';
 import { loadToken, useToken } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
@@ -20,6 +21,8 @@ export default function Root() {
   const token = useToken();
   const t = useTheme();
   useEffect(() => { Promise.all([loadToken(), loadThemePref()]).finally(() => SplashScreen.hideAsync()); }, []);
+  // Є вхід → дозвіл на пуші і токен на сервер; тапи по пушах відкривають потрібне.
+  useEffect(() => { if (token) { registerPush(); return listenPushTaps((id) => openTask(id)); } }, [token]);
   if (token === undefined) return null;
   if (!token) return <Login />;
   return (
