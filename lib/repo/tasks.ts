@@ -172,3 +172,13 @@ export function deleteTaskLink(id: number): void {
 export function setTaskEvent(id: number, eventId: string | null): void {
   db().prepare("UPDATE tasks SET gcal_event_id = ? WHERE id = ?").run(eventId, id);
 }
+
+/** Прогрес проєкту: скільки задач закрито і скільки хвилин витрачено за останні N днів (для iPhone-картки). */
+export function clientProgress(clientId: number, days = 30): { done: number; minutes: number; open: number; total: number } {
+  const r = db().prepare(`SELECT
+    SUM(status = 'done' AND done_at >= datetime('now', ?)) AS done,
+    SUM(CASE WHEN status = 'done' AND done_at >= datetime('now', ?) THEN spent_min ELSE 0 END) AS minutes,
+    SUM(status != 'done') AS open, COUNT(*) AS total
+    FROM tasks WHERE client_id = ?`).get(`-${days} days`, `-${days} days`, clientId) as { done: number | null; minutes: number | null; open: number | null; total: number };
+  return { done: r.done ?? 0, minutes: r.minutes ?? 0, open: r.open ?? 0, total: r.total };
+}

@@ -243,3 +243,14 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 ## iPhone OTA з сервера (15.12)
 - Бюджет GitHub Actions ($20/міс) вичерпано → рішення Саші: OTA без Actions. `deploy/deploy.sh` після успішного оновлення, якщо змінилась `mobile/`, запускає `systemd-run --uid=clientops deploy/ota.sh`: копія `mobile/` у `/var/lib/client-ops/ota` (node_modules кешується за package-lock), `eas init --force` + `link-project.mjs`, перевірка збірки під runtime (`version`), `eas update --channel production`. Журнал `/var/lib/client-ops/ota.log`, токен `EXPO_TOKEN` у .env (`lib/ota.ts`, картка в Налаштування → Доступи з кнопкою «Оновити iPhone зараз»).
 - `ios.yml` — тільки `workflow_dispatch` (нова збірка в TestFlight). Хмарний контейнер Claude не дістає api.expo.dev, тож публікувати звідти не можна.
+
+## iPhone: редизайн «Business OS» (15.12)
+- 5 нативних вкладок: Сьогодні · Задачі · Джері · Проєкти · Ще (`mobile/src/app/_layout.tsx`, NativeTabs, кожна тримає стан).
+- Дизайн-система `mobile/src/lib/theme.ts`: кольори (акцент #FF5A1F = дії, червоний = критичне, зелений = успіх, жовтий = увага), відступи `SP` (4/8), радіуси `R`, шрифти `TYPE`, `ROW=56`, `HIT=44`. Компоненти `ui.tsx`: Screen, Header, Group, Row, TaskRow (свайп готово/завтра/дата, довгий тап — меню), TaskMeta, Chip, Search, Segmented, Empty, Loading, ErrorBar, Stat. Статус ніколи лише кольором — завжди текст/іконка.
+- Сервер: міграція 222 — `tasks.started_at`, `spent_min`, `waiting` (облік часу при переході doing→інше; «очікування» окремою колонкою, бо CHECK статусу лише todo/doing/done). `setTaskWaiting`, PATCH `waiting`.
+- Сьогодні = `mobileToday()` у `lib/mobileDash.ts`: поточна, головний пріоритет із «чому» (важлива +50, прострочка ×3 до 14 дн., час +10, порядок черги), сьогодні, прострочені, «потрібен ти» (червоні прапорці, критичні/дія помилки, Підтверди), гроші на сьогодні, зроблене. Кожна задача лише в одному блоці.
+- Задачі: групи `mobileWork().groups` (doing/today/planned/nodate/waiting) + виконані; фільтри проєкт/статус/дата/важливі; режим порядку — перетягування (`tasks.rank`).
+- Помилки: `lib/incidentGroups.ts` — critical / action / watch / resolved, групи за системою і причиною; «мине само» не пишемо. `incidentTasks` не дублює задачу з тією ж назвою і закриває її, лише коли виправлено всі привʼязані інциденти.
+- Ще: `/api/mobile/menu` (лічильники) і `?tool=` confirm, errors, monitor, finance, progress, history, archive, backups, version, updates; сповіщення — `/api/mobile/push`. Історія чатів — `/api/mobile/chats`.
+- Картка проєкту: розділи Огляд · Задачі · Гроші · Прогрес (`clientProgress`) · Техніка (помилки) · Нотатки · Історія · Джері (останні повідомлення).
+- Скриншоти робили web-експортом (вкладки на вебі зверху, SF-іконок нема) — для перевірки верстки, не 1:1 з iPhone.

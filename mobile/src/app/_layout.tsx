@@ -1,4 +1,5 @@
-// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Центр, Робота, Джері, Проєкти, Меню) + картка задачі поверх усього.
+// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Сьогодні · Задачі · Джері · Проєкти · Ще) + аркуші поверх усього.
+// Вкладки нативні (UITabBar): не перекривають контент, кожна тримає свій стан при перемиканні.
 import { NativeTabs } from 'expo-router/native-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
@@ -29,11 +30,11 @@ export default function Root() {
     <GestureHandlerRootView style={{ flex: 1 }}>
     <NativeTabs tintColor={t.accent}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Центр</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }} />
+        <NativeTabs.Trigger.Label>Сьогодні</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="tasks">
-        <NativeTabs.Trigger.Label>Робота</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Задачі</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'checklist', selected: 'checklist' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="jerry">
@@ -45,8 +46,8 @@ export default function Root() {
         <NativeTabs.Trigger.Icon sf={{ default: 'square.stack', selected: 'square.stack.fill' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="menu">
-        <NativeTabs.Trigger.Label>Меню</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'line.3.horizontal', selected: 'line.3.horizontal' }} />
+        <NativeTabs.Trigger.Label>Ще</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'ellipsis.circle', selected: 'ellipsis.circle.fill' }} />
       </NativeTabs.Trigger>
     </NativeTabs>
     <SafeBox name="Задача" onReset={closeTask}><TaskSheet /></SafeBox>

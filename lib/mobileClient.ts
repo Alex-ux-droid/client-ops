@@ -11,7 +11,7 @@ import { getCrmLink } from "./repo/crm";
 import { accountsForClient, kyivDay, totals as metaTotals } from "./repo/meta";
 import { mainMetricBrief } from "./repo/metrics";
 import { listPayments, moneyByClient } from "./repo/payments";
-import { listTasks } from "./repo/tasks";
+import { clientProgress, listTasks } from "./repo/tasks";
 import { listWork } from "./repo/worklog";
 import { listChat } from "./repo/chat";
 import { logoSrc } from "./repo/logos";
@@ -65,8 +65,9 @@ export function mobileClient(id: number) {
     crm: crm ? { leads: crm.leads, sales: crm.sales } : null,
     money: { received: money(cm?.received ?? 0), debt: cm?.debt ? money(cm.debt) : null },
     payments: listPayments({ clientId: id, open: true }).slice(0, 10).map((p) => ({ id: p.id, amount: money(p.amount), due: p.due_date, note: p.note })),
+    progress: clientProgress(id),
     tasks: listTasks("all", id).map(taskJson),
-    done: listTasks("done", id).slice(0, 5).map(taskJson),
+    done: listTasks("done", id).slice(0, 8).map(taskJson),
     chat: listChat(id, 6).map((m) => ({ id: m.id, role: m.role, text: m.content.replace(/\s+/g, " ").slice(0, 220), at: m.created_at })),
     work: listWork(id, 15).map((w) => ({ id: w.id, at: w.done_at.slice(0, 10), what: w.what, result: w.result })),
   };

@@ -95,7 +95,7 @@ export function mobileToday() {
   return {
     date: now.toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv", weekday: "long", day: "numeric", month: "long" }),
     greeting: hourK < 5 ? "Доброї ночі" : hourK < 12 ? "Доброго ранку" : hourK < 18 ? "Доброго дня" : "Доброго вечора",
-    stats: { planned: open.length + w.doing.length + doneToday.length, done: doneToday.length, attention: problems.filter((p) => p.level !== "warn").length + overdue.length },
+    stats: { planned: open.length + w.doing.length + doneToday.length, done: doneToday.length, attention: problems.filter((p) => p.level !== "warn").length + open.filter((x) => x.due! < todayK).length + money_.filter((m) => m.level === "bad").length },
     current, priority, today, overdue, problems: problems.slice(0, 8), money: money_,
     done: { count: doneToday.length, minutes: spentToday, items: doneToday.slice(0, 5) },
   };
