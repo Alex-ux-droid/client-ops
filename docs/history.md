@@ -217,3 +217,4 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - Джері в додатку ходить у той самий `/api/chat` (ключ пристрою приймає `isAuthed`), контекст клієнта — `clientId`, задачі — `taskId`.
 - Сервер: `lib/mobileClient.ts` (список і картка клієнта), `/api/mobile/clients/[id]`, `/api/mobile/tasks` GET `?id=` (кроки, посилання) і PATCH (статус, назва, опис, дата, пріоритет, клієнт, кроки; календар оновлюється `refreshTaskEvent`).
 - Усе тільки JS → їде OTA, без нової збірки.
+- «Робота» (вкладка замість «Задачі», `mobile/src/app/tasks.tsx`): В роботі (`status='doing'`) / Черга (todo до кінця тижня + усе з `tasks.rank`, міграція 212) / Далі / Зроблено за 7 днів. Перетягування — `react-native-reorderable-list` (JS, на gesture-handler + reanimated, що вже є в збірці), корінь у `GestureHandlerRootView`. Сервер `lib/mobileWork.ts`, `/api/mobile/work` (GET, POST `{order}`).
