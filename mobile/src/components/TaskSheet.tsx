@@ -61,6 +61,11 @@ export default function TaskSheet() {
               style={[s.big, { backgroundColor: done ? t.chip : t.accent }]}>
               <Text style={{ color: done ? t.text : t.onAccent, fontSize: 17, fontWeight: '600' }}>{done ? 'Повернути в роботу' : '✓ Зроблено'}</Text>
             </Pressable>
+            {!done ? (
+              <Pressable onPress={() => { Haptics.selectionAsync(); patch({ status: task.status === 'doing' ? 'todo' : 'doing' }); }} style={[s.big, { backgroundColor: t.chip, marginTop: 10 }]}>
+                <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{task.status === 'doing' ? '⏸ Відкласти в чергу' : '▶ Почав працювати'}</Text>
+              </Pressable>
+            ) : null}
 
             {!done ? (
               <>
