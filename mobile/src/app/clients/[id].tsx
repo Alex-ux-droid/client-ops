@@ -7,12 +7,13 @@ import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text
 import { Card, Empty, Pill, Section, TaskRow, dueLabel, type Task } from '@/components/ui';
 import { api, useData } from '@/lib/api';
 import { KINDS } from '@/lib/kinds';
+import { Logo } from '@/components/Logo';
 import { sharePrompt } from '@/lib/sharePrompt';
 import { tone, useTheme } from '@/lib/theme';
 
 type Ads = { today: number; leads7: number; leadsD: number | null; leadsTone: string; cpl: string | null; cplD: number | null; cplTone: string; spend7: string; clicks7: number; synced: string | null };
 type Client = {
-  id: number; name: string; niche: string; kind: string; status: string; statusUa: string; earn: string; owner: string; city: string; phone: string; email: string;
+  id: number; name: string; niche: string; kind: string; logo: string | null; status: string; statusUa: string; earn: string; owner: string; city: string; phone: string; email: string;
   flags: { text: string; level: string; reason: string }[]; main: { text: string; tone: string; title: string } | null;
   nextStep: string | null; nextStepAt: string | null; needs: string; myVision: string; clientVision: string; notes: string; memory: string;
   ads: Ads | null; crm: { leads: number; sales: number } | null; money: { received: string; debt: string | null };
@@ -59,7 +60,10 @@ export default function ClientCard() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
         {!c ? <Text style={{ color: error ? t.bad : t.dim, marginTop: 60, textAlign: 'center' }}>{error ?? 'Завантажую…'}</Text> : (
           <>
-            <Text style={[s.h1, { color: t.text }]}>{c.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Logo name={c.name} kind={c.kind} logo={c.logo} size={52} />
+              <Text style={[s.h1, { color: t.text, flex: 1 }]}>{c.name}</Text>
+            </View>
             <Text style={{ color: t.dim, fontSize: 15, marginTop: 2 }}>{[c.statusUa, c.niche, c.city].filter(Boolean).join(' · ')}</Text>
             {c.earn ? <Text style={{ color: t.dim, fontSize: 14, marginTop: 2 }}>{c.earn}</Text> : null}
             <View style={s.kinds}>

@@ -53,3 +53,6 @@ export function useData<T>(path: string) {
   }, [load]);
   return { data, setData, error, refreshing, reload: load };
 }
+
+// Картинка з сервера (лого, файли) — з тим самим ключем пристрою.
+export const authImage = (path: string) => ({ uri: API_URL + path, headers: token ? { authorization: `Device ${token}` } : undefined });

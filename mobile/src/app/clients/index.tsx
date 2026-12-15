@@ -6,13 +6,14 @@ import { useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { ActionSheetIOS, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KindChips } from '@/components/KindChips';
+import { Logo } from '@/components/Logo';
 import { KINDS, type Kind } from '@/lib/kinds';
 import { Card, Empty, Pill, Section } from '@/components/ui';
 import { api, useData } from '@/lib/api';
 import { tone, useTheme } from '@/lib/theme';
 
 export type ClientBrief = {
-  id: number; name: string; niche: string; kind: string; status: string; statusUa: string; openTasks: number; overdue: number; debt: string | null;
+  id: number; name: string; niche: string; kind: string; logo: string | null; status: string; statusUa: string; openTasks: number; overdue: number; debt: string | null;
   bad: number; flags: { text: string; level: string }[]; main: { text: string; tone: string } | null; nextStep: string | null;
 };
 const ORDER: Record<string, number> = { active: 0, lead: 1, paused: 2 };
@@ -68,27 +69,24 @@ export default function Clients() {
         return (
           <View key={g.k}>
             <Section title={g.many} right={`${rows.length}`} />
-            <Card>
-              {rows.map((c, i) => (
-                <Pressable key={c.id} onPress={() => router.push(`/clients/${c.id}`)}
-                  style={({ pressed }) => [s.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }, pressed && { backgroundColor: t.chip }]}>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <View style={[s.dot, { backgroundColor: KINDS.find((k) => k.k === (c.kind || 'client'))?.color }]} />
-                      <Text style={{ color: t.text, fontSize: 17, fontWeight: '600', flexShrink: 1 }}>{c.name}</Text>
+            <View style={{ gap: 10 }}>
+              {rows.map((c) => {
+                // Одна мітка, найважливіша: борг → червона проблема → лід/пауза → задачі
+                const bad = c.flags.find((f) => f.level === 'bad' && f.text !== 'борг по оплаті');
+                const tag = c.debt ? { t: `борг ${c.debt}`, c: t.bad } : bad ? { t: bad.text, c: t.bad } : c.status !== 'active' ? { t: c.statusUa, c: t.warn } : c.openTasks ? { t: `задач ${c.openTasks}`, c: t.dim } : null;
+                return (
+                  <Pressable key={c.id} onPress={() => router.push(`/clients/${c.id}`)}
+                    style={({ pressed }) => [s.block, { backgroundColor: t.card, borderColor: t.line }, pressed && { transform: [{ scale: 0.98 }], opacity: 0.85 }]}>
+                    <Logo name={c.name} kind={c.kind} logo={c.logo} />
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text numberOfLines={1} style={{ color: t.text, fontSize: 17, fontWeight: '600' }}>{c.name.replace(/^Тест:\s*/, '')}</Text>
+                      {tag ? <Text numberOfLines={1} style={{ color: tag.c, fontSize: 14 }}>{tag.t}</Text> : null}
                     </View>
-                    {c.nextStep ? <Text numberOfLines={1} style={{ color: t.dim, fontSize: 14 }}>→ {c.nextStep}</Text> : null}
-                    <View style={s.meta}>
-                      {c.status !== 'active' ? <Pill text={c.statusUa} color={t.warn} /> : null}
-                      {c.openTasks ? <Pill text={`задач ${c.openTasks}`} /> : null}
-                      {c.debt ? <Pill text={`борг ${c.debt}`} color={t.bad} /> : null}
-                      {c.flags.filter((f) => f.level === 'bad' && f.text !== 'борг по оплаті').slice(0, 1).map((f) => <Pill key={f.text} text={f.text} color={t.bad} />)}
-                    </View>
-                  </View>
-                  <SymbolView name="chevron.right" size={14} tintColor={t.dim} />
-                </Pressable>
-              ))}
-            </Card>
+                    <SymbolView name="chevron.right" size={14} tintColor={t.dim} />
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         );
       })}
@@ -101,7 +99,7 @@ const s = StyleSheet.create({
   page: { padding: 16, paddingBottom: 110 },
   h1: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, marginTop: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
+  block: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderCurve: 'continuous' },
   dot: { width: 8, height: 8, borderRadius: 4 },
   plus: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
