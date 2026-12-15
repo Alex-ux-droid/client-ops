@@ -77,13 +77,12 @@ export default function Clients() {
                       <View style={[s.dot, { backgroundColor: KINDS.find((k) => k.k === (c.kind || 'client'))?.color }]} />
                       <Text style={{ color: t.text, fontSize: 17, fontWeight: '600', flexShrink: 1 }}>{c.name}</Text>
                     </View>
-                    {c.main ? <Text style={{ color: tone(t, c.main.tone), fontSize: 14 }}>★ {c.main.text}</Text> : c.niche ? <Text style={{ color: t.dim, fontSize: 14 }}>{c.niche}</Text> : null}
+                    {c.nextStep ? <Text numberOfLines={1} style={{ color: t.dim, fontSize: 14 }}>→ {c.nextStep}</Text> : null}
                     <View style={s.meta}>
                       {c.status !== 'active' ? <Pill text={c.statusUa} color={t.warn} /> : null}
                       {c.openTasks ? <Pill text={`задач ${c.openTasks}`} /> : null}
-                      {c.bad ? <Pill text="горить" color={t.bad} /> : null}
                       {c.debt ? <Pill text={`борг ${c.debt}`} color={t.bad} /> : null}
-                      {c.flags.filter((f) => f.text !== 'борг по оплаті').map((f) => <Pill key={f.text} text={f.text} color={f.level === 'bad' ? t.bad : t.warn} />)}
+                      {c.flags.filter((f) => f.level === 'bad' && f.text !== 'борг по оплаті').slice(0, 1).map((f) => <Pill key={f.text} text={f.text} color={t.bad} />)}
                     </View>
                   </View>
                   <SymbolView name="chevron.right" size={14} tintColor={t.dim} />

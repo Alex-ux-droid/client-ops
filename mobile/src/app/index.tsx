@@ -124,55 +124,17 @@ export default function Center() {
             </>
           ) : null}
 
-          {/* Гроші */}
-          <Section title={`Мої гроші · ${d.money.month}`} />
+          {/* Гроші: тільки суть — скільки прийшло і скільки винні */}
+          <Section title={`Гроші · ${d.money.month}`} />
           <Card style={s.money}>
-            {[
-              { l: 'отримано', v: d.money.received, c: t.ok },
-              { l: 'витрачено', v: d.money.spent, c: t.text },
-              { l: d.money.spentKnown ? 'чистими' : 'чистими · неповні', v: d.money.net, c: t.text },
-              { l: 'борг', v: d.money.debt ?? '—', c: d.money.debt ? t.bad : t.text },
-            ].map((m) => (
-              <View key={m.l} style={s.moneyI}><Text style={{ color: t.dim, fontSize: 13 }}>{m.l}</Text><Text style={[s.moneyV, { color: m.c }]}>{m.v}</Text></View>
-            ))}
+            <View style={s.moneyI}><Text style={{ color: t.dim, fontSize: 13 }}>отримано</Text><Text style={[s.moneyV, { color: t.ok }]}>{d.money.received}</Text></View>
+            <View style={s.moneyI}><Text style={{ color: t.dim, fontSize: 13 }}>мені винні</Text><Text style={[s.moneyV, { color: d.money.debt ? t.bad : t.text }]}>{d.money.debt ?? '—'}</Text></View>
           </Card>
-
-          {/* Бізнеси */}
-          <Section title="Бізнеси" right={`${d.biz.length}`} />
-          <View style={{ gap: 10 }}>
-            {d.biz.map((b) => (
-              <Pressable key={b.id} onPress={() => router.navigate(`/clients/${b.id}`)}>
-              <Card style={{ padding: 14, gap: 10 }}>
-                <View style={{ gap: 2 }}>
-                  <Text style={[s.bizN, { color: t.text }]}>{b.name}</Text>
-                  {b.main ? <Text style={{ color: tone(t, b.main.tone), fontSize: 14 }}>★ {b.main.text}</Text> : null}
-                </View>
-                {b.hasMeta ? (
-                  <View style={s.stats}>
-                    <Stat l="ліди сьогодні" v={b.today ?? '—'} />
-                    <Stat l="ліди 7 дн." v={`${b.leads7 ?? '—'}${arrow(b.leadsD)}`} c={tone(t, b.leadsTone)} />
-                    <Stat l="ціна ліда" v={`${b.cpl ?? '—'}${arrow(b.cplD)}`} c={tone(t, b.cplTone)} />
-                    <Stat l="реклама 7 дн." v={b.spend7 ?? '—'} />
-                  </View>
-                ) : null}
-                <View style={s.meta}>
-                  {b.sales30 != null ? <Pill text={`продажі 30 дн.: ${b.sales30}`} /> : null}
-                  {b.received ? <Pill text={`оплачено ${b.received}`} color={t.ok} /> : null}
-                  {b.debt ? <Pill text={`борг ${b.debt}`} color={t.bad} /> : null}
-                  {b.inc ? <Pill text={`програми: ${b.inc} від тебе`} color={t.bad} /> : null}
-                  {b.flags.filter((f) => f.text !== 'борг по оплаті').map((f) => <Pill key={f.text} text={f.text} color={f.level === 'bad' ? t.bad : t.warn} />)}
-                  {!b.hasMeta ? <Pill text="без Meta" /> : null}
-                </View>
-              </Card>
-              </Pressable>
-            ))}
-            {!d.biz.length ? <Card><Empty text="Активних клієнтів ще нема." /></Card> : null}
-          </View>
 
           {/* Борги */}
           {d.debts.length ? (
             <>
-              <Section title="Борги" />
+              <Section title="Хто винен" />
               <Card>
                 {d.debts.map((x, i) => (
                   <View key={x.id} style={[s.debt, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
