@@ -1,16 +1,16 @@
-// Проєкти: клієнти, партнери, свої проєкти — окремими групами; фільтр за категорією, пошук, «+» — новий проєкт.
-// На кожному — що горить, ★ метрика, задачі, борг; ліди й пауза — міткою.
-import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+// Проєкти: клієнти · партнери · свої. Компактні рядки: лого, назва, стан, активні задачі, критична проблема, борг.
+// Фільтр категорії (сегменти), пошук, «+» — новий проєкт. Тап → картка проєкту.
 import * as Haptics from 'expo-haptics';
-import { ActionSheetIOS, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { KindChips } from '@/components/KindChips';
+import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { Logo } from '@/components/Logo';
-import { KINDS, type Kind } from '@/lib/kinds';
-import { Card, Empty, Pill, Section } from '@/components/ui';
+import { Empty, ErrorBar, Group, Header, IconBtn, Loading, Screen, Search, Segmented, Sep, Tag } from '@/components/ui';
 import { api, useData } from '@/lib/api';
-import { tone, useTheme } from '@/lib/theme';
+import { useOnTasksChanged } from '@/lib/events';
+import { KINDS, type Kind } from '@/lib/kinds';
+import { SP, TYPE, tone, useTheme } from '@/lib/theme';
 
 export type ClientBrief = {
   id: number; name: string; niche: string; kind: string; logo: string | null; status: string; statusUa: string; openTasks: number; overdue: number; debt: string | null;
@@ -18,8 +18,8 @@ export type ClientBrief = {
 };
 const ORDER: Record<string, number> = { active: 0, lead: 1, paused: 2 };
 const PROJECT_KINDS = KINDS.filter((k) => k.k !== 'personal');
+type F = 'all' | Kind;
 
-// «+»: назва → категорія → відкриваю картку нового проєкту.
 function addProject(reload: () => void) {
   Alert.prompt('Новий проєкт', 'Назва: клієнт, партнер або свій проєкт', (name) => {
     if (!name?.trim()) return;
@@ -35,72 +35,81 @@ function addProject(reload: () => void) {
   });
 }
 
-export default function Clients() {
+export default function Projects() {
   const t = useTheme();
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState<Kind | 'all'>('all');
+  const [kind, setKind] = useState<F>('all');
   const { data, error, refreshing, reload } = useData<{ clients: ClientBrief[] }>('/api/mobile/clients');
+  useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
   const all = data?.clients ?? [];
-  const counts = all.reduce<Partial<Record<Kind, number>>>((a, c) => { const k = (c.kind || 'client') as Kind; a[k] = (a[k] ?? 0) + 1; return a; }, {});
+  const needle = q.trim().toLowerCase();
   const list = all
-    .filter((c) => !q.trim() || `${c.name} ${c.niche}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .filter((c) => !needle || `${c.name} ${c.niche}`.toLowerCase().includes(needle))
     .filter((c) => kind === 'all' || (c.kind || 'client') === kind)
     .sort((a, b) => (ORDER[a.status] ?? 3) - (ORDER[b.status] ?? 3) || b.bad - a.bad || a.name.localeCompare(b.name));
+  const seg = [{ k: 'all' as F, l: 'Всі' }, ...PROJECT_KINDS.filter((k) => all.some((c) => (c.kind || 'client') === k.k)).map((k) => ({ k: k.k as F, l: k.many }))];
 
   return (
-    <ScrollView style={{ backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.page} keyboardDismissMode="on-drag"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={[s.h1, { color: t.text, flex: 1 }]}>Проєкти</Text>
-        <Pressable hitSlop={10} onPress={() => addProject(() => reload())} style={[s.plus, { backgroundColor: t.accent }]}>
-          <SymbolView name="plus" size={16} weight="bold" tintColor="#fff" />
-        </Pressable>
-      </View>
-      <View style={[s.search, { backgroundColor: t.chip }]}>
-        <SymbolView name="magnifyingglass" size={16} tintColor={t.dim} />
-        <TextInput value={q} onChangeText={setQ} placeholder="Пошук" placeholderTextColor={t.dim} clearButtonMode="while-editing" style={{ flex: 1, fontSize: 16, color: t.text }} />
-      </View>
-      <KindChips value={kind} onChange={setKind} counts={counts} total={all.length} />
-      {error && !data ? <Text style={{ color: t.bad, marginTop: 16 }}>{error}</Text> : null}
-      {!data ? <Card style={{ marginTop: 16 }}><Empty text="Завантажую…" /></Card> : null}
+    <Screen refreshing={refreshing} onRefresh={() => reload(true)}>
+      <Header title="Проєкти" sub={all.length ? `${all.length} у роботі` : undefined}>
+        <IconBtn icon="plus" label="Новий проєкт" filled onPress={() => addProject(() => reload())} />
+      </Header>
+      <Search value={q} onChange={setQ} />
+      {seg.length > 2 ? <View style={{ marginTop: SP.m }}><Segmented items={seg} value={kind} onChange={setKind} /></View> : null}
+      <ErrorBar error={error} hasData={!!data} onRetry={() => reload(true)} />
+      {!data ? (error ? null : <Loading />) : null}
       {PROJECT_KINDS.map((g) => {
         const rows = list.filter((c) => (c.kind || 'client') === g.k);
         if (!rows.length) return null;
         return (
-          <View key={g.k}>
-            <Section title={g.many} right={`${rows.length}`} />
-            <View style={{ gap: 10 }}>
-              {rows.map((c) => {
-                // Одна мітка, найважливіша: борг → червона проблема → лід/пауза → задачі
-                const bad = c.flags.find((f) => f.level === 'bad' && f.text !== 'борг по оплаті');
-                const tag = c.debt ? { t: `борг ${c.debt}`, c: t.bad } : bad ? { t: bad.text, c: t.bad } : c.status !== 'active' ? { t: c.statusUa, c: t.warn } : c.openTasks ? { t: `задач ${c.openTasks}`, c: t.dim } : null;
-                return (
-                  <Pressable key={c.id} onPress={() => router.push(`/clients/${c.id}`)}
-                    style={({ pressed }) => [s.block, { backgroundColor: t.card, borderColor: t.line }, pressed && { transform: [{ scale: 0.98 }], opacity: 0.85 }]}>
-                    <Logo name={c.name} kind={c.kind} logo={c.logo} />
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <Text numberOfLines={1} style={{ color: t.text, fontSize: 17, fontWeight: '600' }}>{c.name.replace(/^Тест:\s*/, '')}</Text>
-                      {tag ? <Text numberOfLines={1} style={{ color: tag.c, fontSize: 14 }}>{tag.t}</Text> : null}
-                    </View>
-                    <SymbolView name="chevron.right" size={14} tintColor={t.dim} />
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          <Group key={g.k} title={kind === 'all' ? g.many : undefined} count={kind === 'all' ? rows.length : undefined} style={kind === 'all' ? undefined : { marginTop: SP.l }}>
+            {rows.map((c, i) => <ProjectRow key={c.id} c={c} first={i === 0} />)}
+          </Group>
         );
       })}
-      {data && !list.length ? <Card style={{ marginTop: 16 }}><Empty text="Нікого не знайшов." /></Card> : null}
-    </ScrollView>
+      {data && !list.length ? <Empty text={needle ? 'Нічого не знайшов.' : 'Проєктів поки нема.'} icon="folder" /> : null}
+    </Screen>
+  );
+}
+
+function ProjectRow({ c, first }: { c: ClientBrief; first: boolean }) {
+  const t = useTheme();
+  // Критична проблема — перша червона, крім боргу (борг окремо справа).
+  const crit = c.flags.find((f) => f.level === 'bad' && !/борг/i.test(f.text));
+  const state = c.status !== 'active' ? c.statusUa : c.main?.text || c.nextStep || c.niche || '';
+  const stateColor = c.status !== 'active' ? t.warn : c.main ? tone(t, c.main.tone) : t.dim;
+  return (
+    <>
+      {!first ? <Sep inset={SP.l + 40 + SP.m} /> : null}
+      <Pressable onPress={() => router.push(`/clients/${c.id}`)} style={({ pressed }) => [s.row, pressed && { backgroundColor: t.fill }]}>
+        <Logo name={c.name} kind={c.kind} logo={c.logo} size={40} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text numberOfLines={1} style={[TYPE.headline, { color: t.text }]}>{c.name.replace(/^Тест:\s*/, '')}</Text>
+          {state ? <Text numberOfLines={1} style={[TYPE.foot, { color: stateColor === t.text ? t.dim : stateColor }]}>{state}</Text> : null}
+          {crit || c.debt ? (
+            <View style={s.tags}>
+              {crit ? <Tag text={crit.text} icon="exclamationmark.circle.fill" color={t.bad} bg={t.badSoft} /> : null}
+              {c.debt ? <Tag text={`борг ${c.debt}`} icon="creditcard" color={t.bad} bg={t.badSoft} /> : null}
+            </View>
+          ) : null}
+        </View>
+        <View style={s.right}>
+          {c.openTasks ? (
+            <View style={s.count}>
+              <SymbolView name="checklist" size={13} tintColor={c.overdue ? t.bad : t.dim} />
+              <Text style={[TYPE.sub, { color: c.overdue ? t.bad : t.dim, fontVariant: ['tabular-nums'] }]}>{c.openTasks}</Text>
+            </View>
+          ) : null}
+          <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={t.dim} />
+        </View>
+      </Pressable>
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 110 },
-  h1: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, marginTop: 12 },
-  block: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderCurve: 'continuous' },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  plus: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l, paddingVertical: SP.m, minHeight: 64 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.xs, marginTop: 2 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: SP.s },
+  count: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

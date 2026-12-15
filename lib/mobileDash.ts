@@ -15,12 +15,16 @@ import { listPayments, moneyByClient, moneySummary } from "./repo/payments";
 import { listTasks, taskCounts, type TaskRow } from "./repo/tasks";
 import { logoSrc } from "./repo/logos";
 import { mobileWork } from "./mobileWork";
+import { errorGroups } from "./incidentGroups";
 
 export const taskJson = (t: TaskRow) => ({
   id: t.id, title: t.title, client_id: t.client_id, client: t.client_name, status: t.status, priority: t.priority,
   // Категорія: тип клієнта (client / partner / own_product) або personal — задача без клієнта.
   kind: t.client_id ? (t.client_kind || "client") : "personal",
   due: t.due_date, time: t.due_time, items: t.items_total ? `${t.items_done}/${t.items_total}` : null, details: t.details ? t.details.slice(0, 2000) : "",
+  // Облік часу: хвилини всього (разом з поточним запуском) і коли запущено (UTC), «очікування».
+  spent: (t.spent_min ?? 0) + (t.status === "doing" && t.started_at ? Math.max(0, Math.floor((Date.now() - Date.parse(t.started_at.replace(" ", "T") + "Z")) / 60000)) : 0),
+  startedAt: t.status === "doing" ? t.started_at ?? null : null, waiting: !!t.waiting,
 });
 
 const score = (fs: Flag[]) => fs.filter((f) => f.level === "bad").length * 10 + (fs.some((f) => f.kind === "money" || f.kind === "sales") ? 5 : 0);
@@ -28,7 +32,7 @@ const delta = (now: number, before: number) => (before > 0 ? Math.round(((now - 
 
 const kyivDate = (utc: string | null) => (utc ? new Date(utc.replace(" ", "T") + "Z").toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).slice(0, 10) : "");
 
-/** Центр v2 (Саша 15.12): тільки сьогоднішній день — над чим працюю, що зробив, що далі, що покращити. */
+/** «Сьогодні» (ТЗ Саші 15.12): що від мене сьогодні. Кожна задача — рівно в одному блоці; порожні блоки клієнт ховає. */
 export function mobileToday() {
   const now = new Date();
   const todayK = now.toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).slice(0, 10);
@@ -36,45 +40,64 @@ export function mobileToday() {
   const w = mobileWork();
   const clients = listClients();
   const byId = new Map(clients.map((c) => [c.id, c]));
-  const proj = (id: number | null) => {
-    const c = id ? byId.get(id) : null;
-    return c ? { id: c.id, name: c.name, kind: c.kind || "client", logo: logoSrc("client", c.id) || null, nextStep: c.next_step || "" }
-      : { id: null, name: "Особисте", kind: "personal", logo: null, nextStep: "" };
+  const logoOf = (id: number | null) => (id && byId.get(id) ? logoSrc("client", id) || null : null);
+  const shown = new Set<number>();
+  const take = <T extends { id: number }>(x: T) => { shown.add(x.id); return x; };
+
+  // Поточна робота: задача «в роботі» (перша за моїм порядком).
+  const cur = w.doing[0] ?? null;
+  const current = cur ? { ...take(cur), logo: logoOf(cur.client_id), more: w.doing.length - 1 } : null;
+  w.doing.slice(1).forEach((x) => shown.add(x.id));
+
+  // Кандидати на сьогодні: відкриті, не «очікування», з дедлайном до сьогодні.
+  const open = [...w.queue, ...w.later].filter((x) => x.due && x.due <= todayK);
+  const daysLate = (d: string) => Math.round((Date.parse(todayK) - Date.parse(d)) / 86400_000);
+  const score = (x: (typeof open)[number]) => (x.priority === "high" ? 50 : 0) + Math.min(daysLate(x.due!), 14) * 3 + (x.time ? 10 : 0) - w.queue.findIndex((q) => q.id === x.id) * 0.1;
+  const best = [...open].sort((a, b) => score(b) - score(a))[0] ?? w.queue.find((x) => !shown.has(x.id)) ?? null;
+  const why = (x: NonNullable<typeof best>) => {
+    const r: string[] = [];
+    if (x.due && x.due < todayK) r.push(`прострочена ${daysLate(x.due)} дн.`);
+    else if (x.due === todayK) r.push(x.time ? `дедлайн сьогодні о ${x.time}` : "дедлайн сьогодні");
+    if (x.priority === "high") r.push("позначена важливою");
+    if (!r.length) r.push("перша у твоїй черзі");
+    return r.join(", ");
   };
+  const priority = best && !shown.has(best.id) ? { task: take(best), why: why(best), logo: logoOf(best.client_id) } : null;
 
-  // 1. Над чим працюю: проєкт першої задачі «в роботі» (або першої в черзі) + його задачі в роботі.
-  const lead = w.doing[0] ?? w.queue[0] ?? null;
-  const nowP = lead ? { ...proj(lead.client_id), tasks: [...w.doing, ...(w.doing.length ? [] : [lead])].filter((x) => x.client_id === lead.client_id).slice(0, 3), doing: w.doing.length > 0 } : null;
-  const shown = new Set((nowP?.tasks ?? []).map((x) => x.id));
+  const today = open.filter((x) => x.due === todayK && !shown.has(x.id)).map(take);
+  const overdue = open.filter((x) => x.due! < todayK && !shown.has(x.id)).map(take);
 
-  // 2. Що сьогодні зробив.
-  const done = w.done.filter((x) => kyivDate(x.doneAt) === todayK);
-
-  // 3. Далі: інші «в роботі» + черга в моєму порядку.
-  const next = [...w.doing, ...w.queue].filter((x) => !shown.has(x.id)).slice(0, 5);
-
-  // 4. Що покращити: прапорці проєктів (червоні першими) + прострочка + «Підтверди». Щодня інша частина списку.
-  type Imp = { key: string; text: string; why: string; bad: boolean; to: string; logo: string | null; kind: string };
-  const flags: Imp[] = clients.filter((c) => (c.status === "active" || c.status === "lead") && !c.deleted_at)
-    .flatMap((c) => clientFlags(c).filter((f) => !/наступного кроку/i.test(f.text)).slice(0, 2).map((f) => ({
-      key: `${c.id}:${f.text}`, text: `${c.name}: ${f.text}`, why: f.reason ?? "", bad: f.level === "bad", to: `client:${c.id}`, logo: logoSrc("client", c.id) || null, kind: c.kind || "client",
-    })));
-  const t = taskCounts();
+  // Проблеми, де потрібен я: червоні прапорці проєктів (не гроші й не прострочка — вони окремо), помилки «критичні/потрібна дія», «Підтверди».
+  type Item = { key: string; text: string; sub: string; level: "critical" | "bad" | "warn"; to: string; logo: string | null };
+  const problems: Item[] = [];
+  for (const c of clients) {
+    if ((c.status !== "active" && c.status !== "lead") || c.deleted_at) continue;
+    for (const f of clientFlags(c)) {
+      const urgent = (f.level === "bad" && f.kind !== "money" && f.kind !== "work") || f.text === "наступний крок прострочено";
+      if (urgent) problems.push({ key: `f${c.id}:${f.text}`, text: `${c.name}: ${f.text}`, sub: f.reason ?? "", level: f.level === "bad" ? "bad" : "warn", to: `client:${c.id}`, logo: logoSrc("client", c.id) || null });
+    }
+  }
+  try {
+    const eg = errorGroups().filter((g) => g.level === "critical" || g.level === "action");
+    for (const g of eg) problems.unshift({ key: `e${g.key}`, text: `${g.system}: ${g.cause}`, sub: g.todo || g.what, level: g.level === "critical" ? "critical" : "bad", to: "more:errors", logo: null });
+  } catch { /* до міграцій інцидентів */ }
   const confirms = pendingConfirms();
-  const extra: Imp[] = [
-    ...(t.overdue ? [{ key: "overdue", text: `Прострочено задач: ${t.overdue}`, why: "", bad: false, to: "tasks", logo: null, kind: "personal" }] : []),
-    ...(confirms.length ? [{ key: "confirm", text: `Підтверди записи Джері: ${confirms.length}`, why: "", bad: false, to: "menu", logo: null, kind: "personal" }] : []),
-  ];
-  const bad = flags.filter((f) => f.bad), rest = [...extra, ...flags.filter((f) => !f.bad)];
-  const day = Math.floor(Date.parse(todayK) / 86400_000);
-  const rot = <T,>(a: T[]) => (a.length ? [...a.slice(day % a.length), ...a.slice(0, day % a.length)] : a);
-  const improve = [...rot(bad).slice(0, 2), ...rot(rest)].slice(0, 3);
+  if (confirms.length) problems.push({ key: "confirm", text: `Підтверди записи Джері: ${confirms.length}`, sub: "Джері знайшов у переписці — ✓ або ✕", level: "warn", to: "more:confirm", logo: null });
+
+  // Гроші й бізнес на сьогодні: неоплачені рахунки з датою до сьогодні.
+  const money_ = listPayments({ open: true }).filter((p) => p.due_date <= todayK)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 6)
+    .map((p) => ({ key: `p${p.id}`, text: `${p.client_name}: ${money(p.amount)}`, sub: p.due_date === todayK ? "оплата сьогодні" : `прострочено ${daysLate(p.due_date)} дн. — нагадати`, level: (p.due_date === todayK ? "warn" : "bad") as Item["level"], to: `client:${p.client_id}`, logo: logoSrc("client", p.client_id) || null }));
+
+  const doneToday = w.done.filter((x) => kyivDate(x.doneAt) === todayK);
+  const spentToday = doneToday.reduce((a, x) => a + (x.spent ?? 0), 0) + (cur?.spent ?? 0);
 
   return {
     date: now.toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv", weekday: "long", day: "numeric", month: "long" }),
     greeting: hourK < 5 ? "Доброї ночі" : hourK < 12 ? "Доброго ранку" : hourK < 18 ? "Доброго дня" : "Доброго вечора",
-    now: nowP, done, next, improve,
-    counts: { done: done.length, open: w.doing.length + w.queue.length },
+    stats: { planned: open.length + w.doing.length + doneToday.length, done: doneToday.length, attention: problems.filter((p) => p.level !== "warn").length + open.filter((x) => x.due! < todayK).length + money_.filter((m) => m.level === "bad").length },
+    current, priority, today, overdue, problems: problems.slice(0, 8), money: money_,
+    done: { count: doneToday.length, minutes: spentToday, items: doneToday.slice(0, 5) },
   };
 }
 

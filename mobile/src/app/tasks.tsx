@@ -1,172 +1,172 @@
-// Робота: зверху — над чим я зараз (в роботі), далі моя черга (перетягую, щоб змінити порядок), потім «Далі» і «Зроблено».
-// Довгий тап по задачі в черзі — перетягнути. Тап — картка задачі. Кружечок — зроблено.
+// «Задачі» — уся робота, просто: швидке додавання, пошук, фільтри (проєкт, статус, пріоритет, дата),
+// групи (у роботі · сьогодні · заплановані · без терміну · очікування · виконані), ручний порядок черги.
+// Рядок: кружечок — готово; тап — картка; довгий тап — усі дії; свайп вправо — готово, вліво — завтра / дата.
 import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { ActionSheetIOS, Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NestedReorderableList, ScrollViewContainer, reorderItems, useReorderableDrag, type ReorderableListReorderEvent } from 'react-native-reorderable-list';
-import { Card, Empty, KindPill, Pill, Section, TaskRow, dueLabel, type Task } from '@/components/ui';
-import { KindChips } from '@/components/KindChips';
-import { AddButton } from '@/components/AddTaskSheet';
+import { Card, Chip, ChipRow, Empty, ErrorBar, Group, Header, IconBtn, Loading, Search, Sep, TaskMeta, TaskRow, type Task } from '@/components/ui';
 import { api, useData } from '@/lib/api';
-import { useOnTasksChanged } from '@/lib/events';
-import { type Kind } from '@/lib/kinds';
+import { addTaskSheet, tasksChanged, useOnTasksChanged } from '@/lib/events';
+import { kindOf } from '@/lib/kinds';
 import { openTask } from '@/lib/taskSheet';
-import { useTheme } from '@/lib/theme';
+import { kyivDay } from '@/lib/taskOps';
+import { SP, TYPE, useTheme } from '@/lib/theme';
 
-type Work = { doing: Task[]; queue: Task[]; later: Task[]; done: (Task & { doneAt: string | null })[]; doneToday: number };
-const kyivDay = (plus: number) => new Date(Date.now() + 2 * 3600_000 + plus * 86400_000).toISOString().slice(0, 10);
-const dayUa = (iso: string | null) => {
-  if (!iso) return '';
-  const d = new Date(iso.replace(' ', 'T') + 'Z');
-  const k = new Date(d.getTime() + 2 * 3600_000).toISOString().slice(0, 10);
-  return k === kyivDay(0) ? 'Сьогодні' : k === kyivDay(-1) ? 'Вчора' : d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' });
-};
+type G = 'doing' | 'today' | 'planned' | 'nodate' | 'waiting' | 'done';
+type Work = { queue: Task[]; done: (Task & { doneAt: string | null })[]; doneToday: number; groups: Record<Exclude<G, 'done'>, Task[]> };
+const GROUPS: { k: G; l: string }[] = [
+  { k: 'doing', l: 'У роботі' }, { k: 'today', l: 'Сьогодні' }, { k: 'planned', l: 'Заплановані' },
+  { k: 'nodate', l: 'Без терміну' }, { k: 'waiting', l: 'Очікування' }, { k: 'done', l: 'Виконані' },
+];
+type DateF = 'all' | 'overdue' | 'today' | 'week' | 'none';
+const DATES: { k: DateF; l: string }[] = [{ k: 'all', l: 'Будь-коли' }, { k: 'overdue', l: 'Прострочені' }, { k: 'today', l: 'Сьогодні' }, { k: 'week', l: 'До 7 днів' }, { k: 'none', l: 'Без терміну' }];
 
-export default function WorkScreen() {
+export default function TasksScreen() {
   const t = useTheme();
-  const [view, setView] = useState<'now' | 'later' | 'done'>('now');
-  const [kind, setKind] = useState<Kind | 'all'>('all');
-  const { data: raw, setData, error, refreshing, reload } = useData<Work>('/api/mobile/work');
-  // Фільтр за категорією (клієнти / партнери / свої / особисте) — на всі три вкладки.
-  const fk = (x: Task) => kind === 'all' || (x.kind ?? (x.client ? 'client' : 'personal')) === kind;
-  const data = raw && { ...raw, doing: raw.doing.filter(fk), queue: raw.queue.filter(fk), later: raw.later.filter(fk), done: raw.done.filter(fk) };
-  const openAll = raw ? [...raw.doing, ...raw.queue, ...raw.later] : [];
-  const counts = openAll.reduce<Partial<Record<Kind, number>>>((a, x) => { const k = (x.kind ?? (x.client ? 'client' : 'personal')) as Kind; a[k] = (a[k] ?? 0) + 1; return a; }, {});
+  const { data, setData, error, refreshing, reload } = useData<Work>('/api/mobile/work');
   useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
+  const [q, setQ] = useState('');
+  const [quick, setQuick] = useState('');
+  const [proj, setProj] = useState<{ id: number | null; name: string } | null>(null);
+  const [only, setOnly] = useState<G | null>(null);
+  const [high, setHigh] = useState(false);
+  const [date, setDate] = useState<DateF>('all');
+  const [order, setOrder] = useState(false);
+  const [showDone, setShowDone] = useState(false);
 
-  const setStatus = async (task: Task, status: string) => {
-    setData((x) => x && {
-      ...x,
-      doing: status === 'doing' ? [...x.doing.filter((f) => f.id !== task.id), { ...task, status }] : x.doing.filter((f) => f.id !== task.id),
-      queue: x.queue.map((f) => (f.id === task.id ? { ...f, status } : f)).filter((f) => status !== 'doing' || f.id !== task.id),
-      later: x.later.map((f) => (f.id === task.id ? { ...f, status } : f)),
-    });
-    try { setData(await api<Work>('/api/mobile/tasks', { method: 'PATCH', body: { id: task.id, status } }).then(() => api<Work>('/api/mobile/work'))); }
-    catch (e) { Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); }
+  const all = useMemo(() => (data ? [...Object.values(data.groups).flat(), ...data.done] : []), [data]);
+  const projects = useMemo(() => {
+    const m = new Map<string, { id: number | null; name: string; kind?: string }>();
+    all.forEach((x) => m.set(String(x.client_id ?? 0), { id: x.client_id ?? null, name: x.client ?? 'Особисте', kind: x.kind }));
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [all]);
+
+  const today = kyivDay(0), week = kyivDay(7);
+  const match = (x: Task) => {
+    if (q.trim() && !`${x.title} ${x.client ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())) return false;
+    if (proj && (x.client_id ?? null) !== proj.id) return false;
+    if (high && x.priority !== 'high') return false;
+    if (date === 'overdue' && !(x.due && x.due < today)) return false;
+    if (date === 'today' && x.due !== today) return false;
+    if (date === 'week' && !(x.due && x.due <= week)) return false;
+    if (date === 'none' && x.due) return false;
+    return true;
   };
-  const toggle = async (task: Task) => setStatus(task, task.status === 'done' ? 'todo' : 'done');
+  const list = (g: G) => (!data ? [] : (g === 'done' ? data.done : data.groups[g]).filter(match));
+  const filtered = !!(q.trim() || proj || only || high || date !== 'all');
+  const openCount = data ? Object.values(data.groups).flat().length : 0;
 
+  const quickAdd = async () => {
+    const title = quick.trim();
+    if (!title) return;
+    setQuick('');
+    try {
+      await api('/api/mobile/tasks', { method: 'POST', body: { title, due_date: today, client_id: proj?.id ?? null } });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      tasksChanged();
+    } catch (e) { setQuick(title); Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); }
+  };
+  const sheet = <T,>(title: string, opts: { l: string; v: T }[], pick: (v: T) => void) =>
+    ActionSheetIOS.showActionSheetWithOptions({ title, options: [...opts.map((o) => o.l), 'Скасувати'], cancelButtonIndex: opts.length }, (i) => { if (i < opts.length) pick(opts[i].v); });
+
+  // Ручний порядок: черга (усе відкрите з датою до кінця тижня або вже впорядковане) — тягни за ⠿.
   const onReorder = ({ from, to }: ReorderableListReorderEvent) => {
-    if (!raw || !data || from === to) return;
-    // Тягну у відфільтрованому списку — нові місця ставлю на ті самі позиції в повній черзі.
-    const moved = reorderItems(data.queue, from, to);
-    const slots = raw.queue.map((x, i) => (fk(x) ? i : -1)).filter((i) => i >= 0);
-    const queue = raw.queue.slice();
-    slots.forEach((pos, i) => { queue[pos] = moved[i]; });
-    setData({ ...raw, queue });
+    if (!data || from === to) return;
+    const queue = reorderItems(data.queue, from, to);
+    setData({ ...data, queue });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    api('/api/mobile/work', { method: 'POST', body: { order: queue.map((q) => q.id) } }).catch((e) => Alert.alert('Порядок не збережено', String(e.message)));
+    api('/api/mobile/work', { method: 'POST', body: { order: queue.map((x) => x.id) } }).then(() => tasksChanged()).catch((e) => Alert.alert('Порядок не збережено', String(e.message)));
   };
-
-  const doneGroups = (data?.done ?? []).reduce<{ day: string; items: Task[] }[]>((acc, x) => {
-    const day = dayUa(x.doneAt);
-    const g = acc.find((a) => a.day === day);
-    if (g) g.items.push(x); else acc.push({ day, items: [x] });
-    return acc;
-  }, []);
-  const open = data ? data.doing.length + data.queue.length : 0;
-  const doneToday = kind === 'all' || !data ? raw?.doneToday ?? 0 : data.done.filter((x) => dayUa(x.doneAt) === 'Сьогодні').length;
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollViewContainer contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
-        <Text style={[s.h1, { color: t.text }]}>Робота</Text>
-        {data ? <Text style={{ color: t.dim, fontSize: 14, marginTop: 2 }}>{`у черзі ${open} · сьогодні закрив ${doneToday}`}</Text> : null}
+    <ScrollViewContainer style={{ flex: 1, backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      contentContainerStyle={s.page} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
+      <Header title="Задачі" sub={data ? `відкрито ${openCount} · сьогодні закрив ${data.doneToday}` : ''}>
+        <IconBtn icon="arrow.up.arrow.down" label="Порядок черги" tint={order ? t.accent : undefined} onPress={() => setOrder((v) => !v)} />
+        <IconBtn icon="plus" label="Нова задача" filled onPress={() => addTaskSheet.open(proj?.id ?? null)} />
+      </Header>
+      <ErrorBar error={error} hasData={!!data} onRetry={() => reload(true)} />
 
-        <KindChips value={kind} onChange={setKind} counts={counts} total={openAll.length} />
-
-        <View style={[s.seg, { backgroundColor: t.chip }]}>
-          {([{ k: 'now', l: 'Зараз' }, { k: 'later', l: `Далі${data ? ` · ${data.later.length}` : ''}` }, { k: 'done', l: 'Зроблено' }] as const).map((v) => (
-            <Pressable key={v.k} onPress={() => { Haptics.selectionAsync(); setView(v.k); }} style={[s.segI, view === v.k && { backgroundColor: t.raised }]}>
-              <Text style={{ color: t.text, fontSize: 14, fontWeight: view === v.k ? '600' : '400' }}>{v.l}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {!data ? <Card style={{ marginTop: 12 }}><Empty text={error ? `Не вийшло завантажити (${error}). Потягни екран вниз.` : 'Завантажую…'} /></Card> : view === 'now' ? (
-          <>
-            <Section title="В роботі" right={data.doing.length ? `${data.doing.length}` : undefined} />
-            <Card style={data.doing.length ? { borderColor: t.accent, borderWidth: 1.5, backgroundColor: t.accentSoft } : undefined}>
-              {data.doing.length ? data.doing.map((x, i) => (
-                <View key={x.id}>
-                  <TaskRow task={x} onToggle={toggle} onChange={reload} last />
-                  <View style={[s.doingBar, i < data.doing.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }]}>
-                    <Pressable onPress={() => setStatus(x, 'todo')} style={[s.mini, { backgroundColor: t.chip }]}><Text style={{ color: t.text, fontSize: 13 }}>⏸ Відкласти в чергу</Text></Pressable>
-                  </View>
-                </View>
-              )) : <Empty text="Ні над чим не працюєш. Натисни ▶ на задачі в черзі, щоб почати." />}
-            </Card>
-
-            <Section title="Черга" right="утримуй і тягни" />
-            <Card>
-              {data.queue.length ? (
-                <NestedReorderableList data={data.queue} keyExtractor={(x) => String(x.id)} onReorder={onReorder}
-                  renderItem={({ item, index }) => <QueueRow task={item} last={index === data.queue.length - 1} onToggle={toggle} onStart={() => setStatus(item, 'doing')} onChange={reload} />} />
-              ) : <Empty text="Черга порожня. Тисни + внизу, щоб додати." />}
-            </Card>
-          </>
-        ) : view === 'later' ? (
-          <Card style={{ marginTop: 12 }}>
-            {data.later.length ? data.later.map((x, i) => <TaskRow key={x.id} task={x} onToggle={toggle} onChange={reload} last={i === data.later.length - 1} />) : <Empty text="На потім нічого." />}
+      {order ? (
+        <>
+          <Text style={[TYPE.foot, { color: t.dim, marginTop: SP.m, paddingHorizontal: SP.xs }]}>Утримуй ⠿ і тягни. Зверху — те, що робиш першим. Цей порядок бачить «Сьогодні».</Text>
+          <Card style={{ marginTop: SP.m }}>
+            {data?.queue.length ? (
+              <NestedReorderableList data={data.queue} keyExtractor={(x) => String(x.id)} onReorder={onReorder}
+                renderItem={({ item, index }) => <DragRow task={item} first={index === 0} />} />
+            ) : <Empty text="Черга порожня." />}
           </Card>
-        ) : (
-          doneGroups.length ? doneGroups.map((g) => (
-            <View key={g.day}>
-              <Section title={g.day} right={`${g.items.length}`} />
-              <Card>{g.items.map((x, i) => <TaskRow key={x.id} task={x} onToggle={toggle} onChange={reload} last={i === g.items.length - 1} />)}</Card>
-            </View>
-          )) : <Card style={{ marginTop: 12 }}><Empty text="За тиждень ще нічого не закрито." /></Card>
-        )}
-      </ScrollViewContainer>
-      <AddButton />
-    </KeyboardAvoidingView>
+          <Pressable onPress={() => setOrder(false)} style={[s.doneBtn, { backgroundColor: t.fill }]}><Text style={[TYPE.headline, { color: t.text }]}>Готово</Text></Pressable>
+        </>
+      ) : (
+        <>
+          <View style={[s.quick, { backgroundColor: t.card }]}>
+            <SymbolView name="plus.circle.fill" size={22} tintColor={t.accent} />
+            <TextInput value={quick} onChangeText={setQuick} placeholder={proj ? `Додати в «${proj.name}» на сьогодні` : 'Швидко додати на сьогодні'} placeholderTextColor={t.dim}
+              returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={quickAdd} selectionColor={t.accent} style={[TYPE.body, { flex: 1, color: t.text, paddingVertical: 12 }]} />
+          </View>
+          <Search value={q} onChange={setQ} placeholder="Пошук задач" />
+          <ChipRow>
+            <Chip text={proj ? proj.name : 'Проєкт'} on={!!proj} chevron dot={proj ? kindOf(projects.find((p) => p.id === proj.id)?.kind).color : undefined}
+              onPress={() => sheet('Проєкт', [{ l: 'Усі проєкти', v: null }, ...projects.map((p) => ({ l: p.name, v: p }))], (v) => setProj(v ? { id: v.id, name: v.name } : null))} />
+            <Chip text={only ? GROUPS.find((g) => g.k === only)!.l : 'Статус'} on={!!only} chevron
+              onPress={() => sheet('Статус', [{ l: 'Усі', v: null as G | null }, ...GROUPS.map((g) => ({ l: g.l, v: g.k as G | null }))], setOnly)} />
+            <Chip text={date === 'all' ? 'Дата' : DATES.find((x) => x.k === date)!.l} on={date !== 'all'} chevron onPress={() => sheet('Дата', DATES.map((x) => ({ l: x.l, v: x.k })), setDate)} />
+            <Chip text="Важливі" on={high} onPress={() => setHigh((v) => !v)} />
+            {filtered ? <Chip text="Скинути" onPress={() => { setQ(''); setProj(null); setOnly(null); setHigh(false); setDate('all'); }} /> : null}
+          </ChipRow>
+
+          {!data ? (error ? null : <Loading />) : (
+            <>
+              {GROUPS.filter((g) => !only || g.k === only).map((g) => {
+                const rows = list(g.k);
+                if (!rows.length) return null;
+                const isDone = g.k === 'done';
+                const open = !isDone || showDone || only === 'done';
+                return (
+                  <Group key={g.k} title={g.l} count={rows.length} tint={g.k === 'doing' ? t.accent : undefined}
+                    action={isDone && only !== 'done' ? (showDone ? 'Сховати' : 'Показати') : undefined} onAction={() => setShowDone((v) => !v)}>
+                    {open ? rows.slice(0, isDone ? 40 : 200).map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} hideProject={!!proj} />)
+                      : <Empty text={`За 7 днів: ${rows.length}`} />}
+                  </Group>
+                );
+              })}
+              {GROUPS.every((g) => !list(g.k).length) ? (
+                <Card style={{ marginTop: SP.xl }}><Empty icon="tray" text={filtered ? 'Нічого не знайдено. Зміни фільтри.' : 'Задач нема. Додай першу полем вище.'} /></Card>
+              ) : null}
+            </>
+          )}
+        </>
+      )}
+    </ScrollViewContainer>
   );
 }
 
-// Рядок черги: ⠿ (утримуй — перетягнути), кружечок — зроблено, текст — картка, ▶ — почати.
-function QueueRow({ task, last, onToggle, onStart, onChange }: { task: Task; last: boolean; onToggle: (t: Task) => Promise<void>; onStart: () => void; onChange: () => void }) {
+function DragRow({ task, first }: { task: Task; first: boolean }) {
   const t = useTheme();
   const drag = useReorderableDrag();
-  const due = dueLabel(task.due, task.time);
-  const done = task.status === 'done';
   return (
-    <Pressable onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); drag(); }} delayLongPress={250} onPress={() => openTask(task.id, onChange)}
-      style={[s.q, { backgroundColor: t.card }, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }]}>
-      <Pressable hitSlop={12} onPress={() => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); onToggle(task); }}>
-        <SymbolView name={done ? 'checkmark.circle.fill' : 'circle'} size={24} tintColor={done ? t.ok : task.priority === 'high' ? t.bad : t.dim} />
-      </Pressable>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text style={[{ fontSize: 16, lineHeight: 21, color: done ? t.dim : t.text }, done && { textDecorationLine: 'line-through' }]}>{task.title}</Text>
-        <View style={s.meta}>
-          {due ? <Pill text={due.text} color={due.late && !done ? t.bad : undefined} /> : <Pill text="без дати" />}
-          <KindPill task={task} />
-          {task.items ? <Pill text={`☑ ${task.items}`} /> : null}
+    <View style={{ backgroundColor: t.card }}>
+      {!first ? <Sep /> : null}
+      <Pressable onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); drag(); }} onPressIn={undefined} delayLongPress={150} onPress={() => openTask(task.id)} style={s.drag}>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={[TYPE.body, { color: t.text }]} numberOfLines={2}>{task.title}</Text>
+          <TaskMeta task={task} />
         </View>
-      </View>
-      {!done ? (
-        <Pressable hitSlop={10} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onStart(); }} style={[s.play, { backgroundColor: t.accentSoft }]}>
-          <SymbolView name="play.fill" size={13} tintColor={t.accent} />
+        <Pressable onPressIn={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); drag(); }} hitSlop={10} style={s.handle} accessibilityLabel="Перетягнути">
+          <SymbolView name="line.3.horizontal" size={18} tintColor={t.dim} />
         </Pressable>
-      ) : null}
-      <SymbolView name="line.3.horizontal" size={16} tintColor={t.dim} />
-    </Pressable>
+      </Pressable>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 180 },
-  h1: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  input: { fontSize: 17, paddingVertical: 6 },
-  row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
-  add: { marginLeft: 'auto', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 },
-  seg: { flexDirection: 'row', borderRadius: 10, padding: 3, marginTop: 12 },
-  segI: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 8 },
-  doingBar: { flexDirection: 'row', paddingHorizontal: 50, paddingBottom: 12, marginTop: -4 },
-  mini: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  q: { flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 12, alignItems: 'center' },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  play: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  page: { paddingHorizontal: SP.screen, paddingTop: SP.s, paddingBottom: SP.xxl * 2 },
+  quick: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l, borderRadius: 12, marginTop: SP.l },
+  drag: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingLeft: SP.l, paddingRight: SP.s, paddingVertical: SP.m, minHeight: 56 },
+  handle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  doneBtn: { marginTop: SP.l, borderRadius: 12, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

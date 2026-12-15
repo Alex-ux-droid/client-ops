@@ -19,6 +19,9 @@ export type Task = {
   gcal_event_id: string | null;
   startup_id: number | null;
   milestone_id: number | null;
+  started_at?: string | null;
+  spent_min?: number;
+  waiting?: number;
 };
 
 export type TaskRow = Task & { client_name: string | null; client_kind?: string | null; items_total: number; items_done: number; links_count: number };
@@ -68,6 +71,13 @@ export function startupTasks(startupId: number, milestoneId?: number | null): Ta
 }
 
 export function setTaskStatus(id: number, status: TaskStatus): void {
+  // Облік часу: «в роботі» — пішов таймер; вийшла з роботи — хвилини додались у spent_min.
+  db().prepare(`UPDATE tasks SET
+      spent_min = spent_min + CASE WHEN status = 'doing' AND started_at IS NOT NULL AND ? != 'doing'
+        THEN MAX(0, CAST((julianday('now') - julianday(started_at)) * 1440 AS INTEGER)) ELSE 0 END,
+      started_at = CASE WHEN ? = 'doing' THEN COALESCE(started_at, datetime('now')) ELSE NULL END,
+      waiting = CASE WHEN ? = 'todo' THEN waiting ELSE 0 END
+    WHERE id = ?`).run(status, status, status, id);
   db().prepare(`UPDATE tasks SET status = ?, done_at = CASE WHEN ? = 'done' THEN datetime('now') ELSE NULL END WHERE id = ?`)
     .run(status, status, id);
   // Пункт плану стратегії, з якого зробили цю задачу, — теж зроблено
@@ -99,6 +109,12 @@ export function weekPlan(): { date: string; tasks: TaskRow[] }[] {
     date,
     tasks: rows.filter((t) => (date === today ? t.due_date! <= today : t.due_date === date)),
   }));
+}
+
+/** «Очікування»: задача чекає на когось/щось (не в роботі, не зроблена). */
+export function setTaskWaiting(id: number, on: boolean): void {
+  if (on) setTaskStatus(id, "todo");
+  db().prepare("UPDATE tasks SET waiting = ? WHERE id = ?").run(on ? 1 : 0, id);
 }
 
 export function deleteTask(id: number): void {
@@ -155,4 +171,14 @@ export function deleteTaskLink(id: number): void {
 
 export function setTaskEvent(id: number, eventId: string | null): void {
   db().prepare("UPDATE tasks SET gcal_event_id = ? WHERE id = ?").run(eventId, id);
+}
+
+/** Прогрес проєкту: скільки задач закрито і скільки хвилин витрачено за останні N днів (для iPhone-картки). */
+export function clientProgress(clientId: number, days = 30): { done: number; minutes: number; open: number; total: number } {
+  const r = db().prepare(`SELECT
+    SUM(status = 'done' AND done_at >= datetime('now', ?)) AS done,
+    SUM(CASE WHEN status = 'done' AND done_at >= datetime('now', ?) THEN spent_min ELSE 0 END) AS minutes,
+    SUM(status != 'done') AS open, COUNT(*) AS total
+    FROM tasks WHERE client_id = ?`).get(`-${days} days`, `-${days} days`, clientId) as { done: number | null; minutes: number | null; open: number | null; total: number };
+  return { done: r.done ?? 0, minutes: r.minutes ?? 0, open: r.open ?? 0, total: r.total };
 }
