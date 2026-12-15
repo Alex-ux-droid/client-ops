@@ -40,7 +40,7 @@ export function mobileDashboard() {
   const broken = listProducts().map((p) => ({ name: p.name, n: incP.get(p.id) ?? 0 })).filter((x) => x.n > 0);
 
   const important = [
-    ...(broken.length ? [{ text: `Помилки: ${broken.map((b) => `${b.name} ${b.n}`).join(", ")}`, bad: true, why: "Що в програмах потребує саме тебе", to: "errors" }] : []),
+    // Технічні помилки програм сюди не йдуть — це лагодить Claude; Саші тільки те, що горить по роботі.
     ...attention.flatMap((x) => x.flags.filter((f) => f.level === "bad" && f.kind !== "money").slice(0, 1).map((f) => ({ text: `${x.c.name}: ${f.text}`, bad: true, why: f.reason ?? f.text, to: `client:${x.c.id}` }))),
     ...(t.overdue ? [{ text: `Прострочено задач: ${t.overdue}`, bad: false, why: "Прострочені задачі", to: "tasks" }] : []),
     ...(confirms.length ? [{ text: `Підтверди: ${confirms.length}`, bad: false, why: "Джері знайшов у переписці — ✓ або ✕", to: "confirm" }] : []),
