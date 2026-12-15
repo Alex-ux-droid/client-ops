@@ -7,6 +7,7 @@ import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text
 import { Card, Empty, Pill, Section, TaskRow, dueLabel, type Task } from '@/components/ui';
 import { api, useData } from '@/lib/api';
 import { KINDS } from '@/lib/kinds';
+import { sharePrompt } from '@/lib/sharePrompt';
 import { tone, useTheme } from '@/lib/theme';
 
 type Ads = { today: number; leads7: number; leadsD: number | null; leadsTone: string; cpl: string | null; cplD: number | null; cplTone: string; spend7: string; clicks7: number; synced: string | null };
@@ -74,6 +75,7 @@ export default function ClientCard() {
 
             <View style={s.btns}>
               <Btn icon="sparkles" text="Джері" onPress={() => router.navigate({ pathname: '/jerry', params: { client: String(c.id) } })} />
+              <Btn icon="text.bubble" text="Що нового" onPress={() => sharePrompt('update', c.id)} />
               {c.phone ? <Btn icon="phone.fill" text="Дзвінок" onPress={() => Linking.openURL(`tel:${c.phone.replace(/[^\d+]/g, '')}`)} /> : null}
               {c.phone ? <Btn icon="paperplane.fill" text="Telegram" onPress={() => Linking.openURL(`https://t.me/+${c.phone.replace(/\D/g, '')}`)} /> : null}
               {c.email ? <Btn icon="envelope.fill" text="Пошта" onPress={() => Linking.openURL(`mailto:${c.email}`)} /> : null}

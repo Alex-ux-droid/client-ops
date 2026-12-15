@@ -8,6 +8,7 @@ import { Card, Empty, Pill, Section, TaskRow, type Task } from '@/components/ui'
 import { AddButton } from '@/components/AddTaskSheet';
 import { api, useData } from '@/lib/api';
 import { settingsSheet, useOnTasksChanged } from '@/lib/events';
+import { PROMPT_HINT, sharePrompt } from '@/lib/sharePrompt';
 import { tone, useTheme } from '@/lib/theme';
 
 type Biz = {
@@ -62,6 +63,16 @@ export default function Center() {
             </Pressable>
           </View>
           {error ? <Text style={{ color: t.bad, marginTop: 6 }}>Немає звʼязку, показую останнє</Text> : null}
+
+          {/* Над чим я працюю: промпт у чат → відповідь у Джері */}
+          <Pressable onPress={() => sharePrompt('work')} style={({ pressed }) => [s.chatBtn, { backgroundColor: t.card, borderColor: t.line }, pressed && { opacity: 0.7 }]}>
+            <SymbolView name="text.bubble" size={20} tintColor={t.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>Над чим я працюю</Text>
+              <Text style={{ color: t.dim, fontSize: 13 }}>{PROMPT_HINT}</Text>
+            </View>
+            <SymbolView name="square.and.arrow.up" size={17} tintColor={t.dim} />
+          </Pressable>
 
           {/* Зараз важливо */}
           {d.important.length ? (
@@ -192,6 +203,7 @@ function Stat({ l, v, c }: { l: string; v: string | number; c?: string }) {
 }
 
 const s = StyleSheet.create({
+  chatBtn: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, marginTop: 14 },
   page: { padding: 16, paddingBottom: 180 },
   kicker: { fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: '600' },
   gear: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
