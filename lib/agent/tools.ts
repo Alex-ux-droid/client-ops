@@ -309,6 +309,7 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
         need(fields.name, "name обов'язковий");
         const base = Object.fromEntries(CLIENT_FIELDS.map((f) => [f, ""])) as unknown as ClientInput;
         const cid = createClient({ ...base, status: "lead", stage: "new", fee_monthly: 0, pay_day: 1, locations: 1, work_since: null, ...fields } as ClientInput);
+        import("../autoLogo").then((m) => m.ensureLogo(cid)).catch(() => {}); // лого сам, у фоні
         act("client", `Створено: ${fields.name}`, `/clients/${cid}`);
         return { ok: true, client_id: cid };
       }
@@ -344,6 +345,7 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
       if (!cid) {
         const base = Object.fromEntries(CLIENT_FIELDS.map((f) => [f, ""])) as unknown as ClientInput;
         cid = createClient({ ...base, status: "lead", stage: "new", fee_monthly: 0, pay_day: 1, locations: 1, work_since: null, ...fields, name: nm } as ClientInput);
+        { const id = cid; import("../autoLogo").then((m) => m.ensureLogo(id)).catch(() => {}); }
         created = true;
         saved.push(`новий клієнт «${nm}»`);
         act("client", `Створено: ${nm}`, `/clients/${cid}`);

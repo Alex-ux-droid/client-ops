@@ -12,6 +12,7 @@ import { mainMetricBrief } from "./repo/metrics";
 import { listPayments, moneyByClient } from "./repo/payments";
 import { listTasks } from "./repo/tasks";
 import { listWork } from "./repo/worklog";
+import { logoSrc } from "./repo/logos";
 
 const STATUS_UA: Record<string, string> = { active: "активний", lead: "лід", paused: "пауза", archived: "архів" };
 const delta = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
@@ -32,7 +33,7 @@ function ads(id: number) {
 const brief = (c: ClientRow) => {
   const flags = clientFlags(c);
   return {
-    id: c.id, name: c.name, niche: c.niche, kind: c.kind || "client", status: c.status, statusUa: STATUS_UA[c.status] ?? c.status,
+    id: c.id, name: c.name, niche: c.niche, kind: c.kind || "client", logo: logoSrc("client", c.id) || null, status: c.status, statusUa: STATUS_UA[c.status] ?? c.status,
     openTasks: c.open_tasks, overdue: c.overdue_tasks, debt: c.debt ? money(c.debt) : null,
     bad: flags.filter((f) => f.level === "bad").length, flags: flags.slice(0, 2).map((f) => ({ text: f.text, level: f.level })),
     main: mainMetricBrief(c.id), nextStep: c.next_step || null,
