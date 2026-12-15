@@ -1,10 +1,13 @@
-// Меню iPhone-додатку: здоровʼя, «Підтверди», помилки, журнал, оновлення.
+// «Ще» iPhone-додатку: без tool — зміст каталогу; ?tool=confirm|errors|monitor|finance|progress|history|archive|backups|version|updates — дані екрана.
 import { NextResponse, type NextRequest } from "next/server";
 import { mobileAuthed, noAuth } from "@/lib/mobileAuth";
-import { mobileMenu } from "@/lib/mobileMenu";
+import { menuIndex, menuTool } from "@/lib/mobileMenu";
 
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   if (!mobileAuthed(req)) return noAuth();
-  return NextResponse.json(mobileMenu());
+  const tool = req.nextUrl.searchParams.get("tool");
+  if (!tool) return NextResponse.json(menuIndex());
+  const data = menuTool(tool);
+  return data ? NextResponse.json(data) : NextResponse.json({ error: "Невідомий інструмент" }, { status: 404 });
 }

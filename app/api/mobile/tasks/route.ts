@@ -1,8 +1,8 @@
 // Задачі для iPhone: GET ?view=focus|week|later|done або ?id= (деталі з кроками і посиланнями);
-// POST { title, client_id?, due_date? }; PATCH { id, status?, title?, details?, due_date?, priority?, client_id?, item?: { id, done } | { text } }.
+// POST { title, client_id?, due_date? }; PATCH { id, status?, waiting?, title?, details?, due_date?, priority?, client_id?, item?: { id, done } | { text } }.
 import { NextResponse, type NextRequest } from "next/server";
 import { mobileAuthed, noAuth } from "@/lib/mobileAuth";
-import { addTaskItems, createTask, getTask, listTasks, setTaskItem, setTaskStatus, taskItems, taskLinks, updateTask, type TaskStatus } from "@/lib/repo/tasks";
+import { addTaskItems, createTask, getTask, listTasks, setTaskItem, setTaskStatus, setTaskWaiting, taskItems, taskLinks, updateTask, type TaskStatus } from "@/lib/repo/tasks";
 import { taskJson } from "@/lib/mobileDash";
 import { autoLogDone } from "@/lib/taskLog";
 import { refreshTaskEvent } from "@/lib/taskCalendar";
@@ -42,7 +42,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function PATCH(req: NextRequest) {
   if (!mobileAuthed(req)) return noAuth();
-  const b = (await req.json().catch(() => ({}))) as { id?: number; status?: string; title?: string; details?: string; due_date?: string | null; priority?: string; client_id?: number | null; item?: { id?: number; done?: boolean; text?: string } };
+  const b = (await req.json().catch(() => ({}))) as { id?: number; status?: string; title?: string; details?: string; due_date?: string | null; priority?: string; client_id?: number | null; waiting?: boolean; item?: { id?: number; done?: boolean; text?: string } };
   const id = Number(b.id);
   if (!getTask(id)) return NextResponse.json({ error: "Нема такої задачі" }, { status: 400 });
   if (b.status !== undefined) {
@@ -51,6 +51,7 @@ export async function PATCH(req: NextRequest) {
     if (status === "done" && getTask(id)!.status !== "done") autoLogDone(id, "");
     setTaskStatus(id, status);
   }
+  if (typeof b.waiting === "boolean") setTaskWaiting(id, b.waiting);
   const upd: Parameters<typeof updateTask>[1] = {};
   if (typeof b.title === "string" && b.title.trim()) upd.title = b.title.trim().slice(0, 300);
   if (typeof b.details === "string") upd.details = b.details.slice(0, 20000);

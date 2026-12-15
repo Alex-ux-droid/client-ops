@@ -13,6 +13,7 @@ import { mainMetricBrief } from "./repo/metrics";
 import { listPayments, moneyByClient } from "./repo/payments";
 import { listTasks } from "./repo/tasks";
 import { listWork } from "./repo/worklog";
+import { listChat } from "./repo/chat";
 import { logoSrc } from "./repo/logos";
 
 const STATUS_UA: Record<string, string> = { active: "активний", lead: "лід", paused: "пауза", archived: "архів" };
@@ -66,6 +67,7 @@ export function mobileClient(id: number) {
     payments: listPayments({ clientId: id, open: true }).slice(0, 10).map((p) => ({ id: p.id, amount: money(p.amount), due: p.due_date, note: p.note })),
     tasks: listTasks("all", id).map(taskJson),
     done: listTasks("done", id).slice(0, 5).map(taskJson),
+    chat: listChat(id, 6).map((m) => ({ id: m.id, role: m.role, text: m.content.replace(/\s+/g, " ").slice(0, 220), at: m.created_at })),
     work: listWork(id, 15).map((w) => ({ id: w.id, at: w.done_at.slice(0, 10), what: w.what, result: w.result })),
   };
 }

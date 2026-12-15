@@ -26,8 +26,12 @@ export function incidentTaskTick(): void {
     const st = stageOf(i);
     if (st === "you" && !tid) {
       const p = plainError(i.summary);
+      // Одна технічна проблема — одна задача: та сама система і причина вже мають відкриту задачу → привʼязуємо до неї.
+      const title = `${i.product_name}: ${incidentText(i)}`.slice(0, 160);
+      const same = db().prepare("SELECT id FROM tasks WHERE title = ? AND status != 'done' LIMIT 1").get(title) as { id: number } | undefined;
+      if (same) { setSetting(key(i.id), String(same.id)); continue; }
       const id = createTask({
-        title: `${i.product_name}: ${incidentText(i)}`.slice(0, 160),
+        title,
         client_id: clientOfProduct(i.product_id),
         details: [p?.impact, p?.action ? `Що зробити: ${p.action}` : "", i.fix_note ? `Нотатка: ${i.fix_note}` : "", `Помилка: ${i.summary.slice(0, 400)}`].filter(Boolean).join("\n\n"),
         priority: "high", due_date: kyivDay(0),
@@ -37,10 +41,14 @@ export function incidentTaskTick(): void {
   }
   // Помилка пішла (виправили / минула сама) → задача теж закрита.
   const linked = db().prepare("SELECT key, value FROM settings WHERE key LIKE 'inc.task.%'").all() as { key: string; value: string }[];
+  const stillOpen = new Set<string>();
   for (const r of linked) {
     const inc = db().prepare("SELECT status FROM incidents WHERE id = ?").get(Number(r.key.slice(9))) as { status: string } | undefined;
+    if (inc && inc.status !== "fixed") stillOpen.add(r.value);
+  }
+  for (const r of linked) {
     const t = getTask(Number(r.value));
-    if (t && t.status !== "done" && (!inc || inc.status === "fixed")) setTaskStatus(t.id, "done");
+    if (t && t.status !== "done" && !stillOpen.has(r.value)) setTaskStatus(t.id, "done");
   }
 }
 
