@@ -224,3 +224,7 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - API: `POST /api/mobile/clients {name, kind}` (свій/партнер → active, клієнт → lead), `PATCH /api/mobile/clients/[id] {kind?, status?}`.
 - Мобільний: `src/lib/kinds.ts` (назви й кольори), `KindChips` (фільтр), `KindPill` у рядках задач; вкладка «Проєкти» (групи за категорією, «+»), вибір категорії в картці; «Робота» — фільтр, перетягування з фільтром ставить задачі на ті самі позиції повної черги.
 - Фікс: Налаштування закривали додаток → `pageSheet` замість `formSheet` (і в «Нова задача»), тема при відкритті лише читається (`getThemePref`), без `Appearance.setColorScheme`; шторки обгорнуті в `SafeBox` (помилка рендера не валить додаток).
+
+### Кнопки «Над чим я працюю» / «Що нового» (15.12, міграція 216)
+- `lib/workPrompt.ts`: `workPrompt()` (список проєктів у системі + шаблон) і `updatePrompt(clientId)` (відкриті задачі, останнє зроблене, наступний крок → просимо тільки нове + «Закрито»). Мітка `[CLIENT-OPS:РОБОТА]`, маршрут у SYSTEM (`lib/agent/run.ts`), effort low.
+- API `GET /api/mobile/prompt?type=work|update&client=ID`. iPhone: `src/lib/sharePrompt.ts` → меню «Поділитись» iOS (без expo-clipboard, щоб не робити нову збірку).

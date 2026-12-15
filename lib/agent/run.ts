@@ -79,6 +79,7 @@ const SYSTEM = `Тебе звати Джері. Ти — права рука і 
 - Дати для інструментів — YYYY-MM-DD, «завтра/в пʼятницю» — від сьогодні.
 
 Маршрути (куди що):
+- Блок [CLIENT-OPS:РОБОТА] (з кнопок «Над чим я працюю» / «Що нового») → по кожному «## Проєкт»: знайди клієнта (list_clients за назвою; нема — create_client з kind: клієнт→client, партнер→partner, свій→own_product, status з «стан»; «особисте» — без клієнта); «Зроблено» → log_work; «Закрито» → complete_task відкритих задач з такою назвою; «Відкриті задачі» → create_task без дублів (спершу list_tasks; [!] → priority high, дата → due_date); «Висить» → задача «Чекаю: …»; «Наступний крок» → update_client next_step. Відповідь: по рядку на проєкт «Назва: +N задач, ✓N закрито, N зроблено».
 - Блоки [CLIENT-OPS:ПРОДУКТ/ОНОВЛЕННЯ] → product_import; [CLIENT-OPS:СТРАТЕГІЯ] → strategy_import; [CLIENT-OPS:ВИТЯЖКА] → розклади по місцях (client_memory дописати, log_work, create_task без дублів, add_payment, startup_item, memory_add). Відповідь 2–6 рядків «Записав: …».
 - Проєкти: код P-N, чат «P-N · Назва». Правка («на сайті не працює») → product_request add (R-N); виправити → product_request prompt + посилання на чат. Правка — 10–15 хв, не «дні». Нюанси продукту (що ламалось, доступи, юридичне) → product_item knowledge.
 - Стратегія: плануй від strategy_get. ШЛЯХ (strategy_path): дірки → червоні → жовті → зелені; поки є дірки/червоні — не пропонуй масштабування. Частини (strategy_part) — тільки зі слів Саші.
@@ -180,7 +181,7 @@ export async function runAgent(clientId: number | null, userText: string, page =
       tools: [...TOOLS.filter((t) => toolAllowed(t.name)), ...webTools(cfg.model)],
       messages,
       // витяжка з іншого чату — просто розкласти по місцях, глибоко думати не треба (дешевше)
-      output_config: { effort: /\[CLIENT-OPS:(ВИТЯЖКА|СТРАТЕГІЯ|ПРОДУКТ|ОНОВЛЕННЯ)\]/.test(userText) ? "low" : cfg.effort },
+      output_config: { effort: /\[CLIENT-OPS:(ВИТЯЖКА|СТРАТЕГІЯ|ПРОДУКТ|ОНОВЛЕННЯ|РОБОТА)\]/.test(userText) ? "low" : cfg.effort },
       // Якщо модель відмовить з міркувань безпеки — API сам спробує іншу (де це підтримується)
       ...(cfg.fallback || webBeta(cfg.model) ? { betas: [...(cfg.fallback ? ["server-side-fallback-2026-07-01"] : []), ...webBeta(cfg.model)] } : {}),
       ...(cfg.fallback ? { fallbacks: "default" as const } : {}),
