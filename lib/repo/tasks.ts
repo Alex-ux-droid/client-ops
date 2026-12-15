@@ -21,11 +21,11 @@ export type Task = {
   milestone_id: number | null;
 };
 
-export type TaskRow = Task & { client_name: string | null; items_total: number; items_done: number; links_count: number };
+export type TaskRow = Task & { client_name: string | null; client_kind?: string | null; items_total: number; items_done: number; links_count: number };
 export type TaskItem = { id: number; task_id: number; text: string; done: number; position: number };
 export type TaskLink = { id: number; task_id: number; title: string; url: string };
 
-const SELECT = `SELECT t.*, c.name AS client_name,
+const SELECT = `SELECT t.*, c.name AS client_name, c.kind AS client_kind,
   (SELECT COUNT(*) FROM task_items i WHERE i.task_id = t.id) AS items_total,
   (SELECT COUNT(*) FROM task_items i WHERE i.task_id = t.id AND i.done = 1) AS items_done,
   (SELECT COUNT(*) FROM task_links l WHERE l.task_id = t.id) AS links_count

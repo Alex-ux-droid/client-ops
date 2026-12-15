@@ -1,4 +1,4 @@
-// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Центр, Задачі, Джері, Клієнти) + картка задачі поверх усього.
+// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Центр, Робота, Джері, Проєкти) + картка задачі поверх усього.
 import { NativeTabs } from 'expo-router/native-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
@@ -7,6 +7,7 @@ import Login from '@/components/Login';
 import TaskSheet from '@/components/TaskSheet';
 import AddTaskSheet from '@/components/AddTaskSheet';
 import Settings from '@/components/Settings';
+import { SafeBox } from '@/components/SafeBox';
 import { loadThemePref } from '@/lib/prefs';
 import { loadToken, useToken } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
@@ -35,13 +36,13 @@ export default function Root() {
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.text.bubble.right', selected: 'bubble.left.and.text.bubble.right.fill' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="clients">
-        <NativeTabs.Trigger.Label>Клієнти</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} />
+        <NativeTabs.Trigger.Label>Проєкти</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'square.stack', selected: 'square.stack.fill' }} />
       </NativeTabs.Trigger>
     </NativeTabs>
-    <TaskSheet />
-    <AddTaskSheet />
-    <Settings />
+    <SafeBox name="Задача"><TaskSheet /></SafeBox>
+    <SafeBox name="Нова задача"><AddTaskSheet /></SafeBox>
+    <SafeBox name="Налаштування"><Settings /></SafeBox>
     </GestureHandlerRootView>
   );
 }

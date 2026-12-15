@@ -5,10 +5,12 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { NestedReorderableList, ScrollViewContainer, reorderItems, useReorderableDrag, type ReorderableListReorderEvent } from 'react-native-reorderable-list';
-import { Card, Empty, Pill, Section, TaskRow, dueLabel, type Task } from '@/components/ui';
+import { Card, Empty, KindPill, Pill, Section, TaskRow, dueLabel, type Task } from '@/components/ui';
+import { KindChips } from '@/components/KindChips';
 import { AddButton } from '@/components/AddTaskSheet';
 import { api, useData } from '@/lib/api';
 import { useOnTasksChanged } from '@/lib/events';
+import { type Kind } from '@/lib/kinds';
 import { openTask } from '@/lib/taskSheet';
 import { useTheme } from '@/lib/theme';
 
@@ -24,7 +26,13 @@ const dayUa = (iso: string | null) => {
 export default function WorkScreen() {
   const t = useTheme();
   const [view, setView] = useState<'now' | 'later' | 'done'>('now');
-  const { data, setData, error, refreshing, reload } = useData<Work>('/api/mobile/work');
+  const [kind, setKind] = useState<Kind | 'all'>('all');
+  const { data: raw, setData, error, refreshing, reload } = useData<Work>('/api/mobile/work');
+  // Фільтр за категорією (клієнти / партнери / свої / особисте) — на всі три вкладки.
+  const fk = (x: Task) => kind === 'all' || (x.kind ?? (x.client ? 'client' : 'personal')) === kind;
+  const data = raw && { ...raw, doing: raw.doing.filter(fk), queue: raw.queue.filter(fk), later: raw.later.filter(fk), done: raw.done.filter(fk) };
+  const openAll = raw ? [...raw.doing, ...raw.queue, ...raw.later] : [];
+  const counts = openAll.reduce<Partial<Record<Kind, number>>>((a, x) => { const k = (x.kind ?? (x.client ? 'client' : 'personal')) as Kind; a[k] = (a[k] ?? 0) + 1; return a; }, {});
   useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
 
   const setStatus = async (task: Task, status: string) => {
@@ -40,9 +48,13 @@ export default function WorkScreen() {
   const toggle = async (task: Task) => setStatus(task, task.status === 'done' ? 'todo' : 'done');
 
   const onReorder = ({ from, to }: ReorderableListReorderEvent) => {
-    if (!data || from === to) return;
-    const queue = reorderItems(data.queue, from, to);
-    setData({ ...data, queue });
+    if (!raw || !data || from === to) return;
+    // Тягну у відфільтрованому списку — нові місця ставлю на ті самі позиції в повній черзі.
+    const moved = reorderItems(data.queue, from, to);
+    const slots = raw.queue.map((x, i) => (fk(x) ? i : -1)).filter((i) => i >= 0);
+    const queue = raw.queue.slice();
+    slots.forEach((pos, i) => { queue[pos] = moved[i]; });
+    setData({ ...raw, queue });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     api('/api/mobile/work', { method: 'POST', body: { order: queue.map((q) => q.id) } }).catch((e) => Alert.alert('Порядок не збережено', String(e.message)));
   };
@@ -54,13 +66,16 @@ export default function WorkScreen() {
     return acc;
   }, []);
   const open = data ? data.doing.length + data.queue.length : 0;
+  const doneToday = kind === 'all' || !data ? raw?.doneToday ?? 0 : data.done.filter((x) => dayUa(x.doneAt) === 'Сьогодні').length;
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollViewContainer contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
         <Text style={[s.h1, { color: t.text }]}>Робота</Text>
-        {data ? <Text style={{ color: t.dim, fontSize: 14, marginTop: 2 }}>{`у черзі ${open} · сьогодні закрив ${data.doneToday}`}</Text> : null}
+        {data ? <Text style={{ color: t.dim, fontSize: 14, marginTop: 2 }}>{`у черзі ${open} · сьогодні закрив ${doneToday}`}</Text> : null}
+
+        <KindChips value={kind} onChange={setKind} counts={counts} total={openAll.length} />
 
         <View style={[s.seg, { backgroundColor: t.chip }]}>
           {([{ k: 'now', l: 'Зараз' }, { k: 'later', l: `Далі${data ? ` · ${data.later.length}` : ''}` }, { k: 'done', l: 'Зроблено' }] as const).map((v) => (
@@ -126,7 +141,7 @@ function QueueRow({ task, last, onToggle, onStart, onChange }: { task: Task; las
         <Text style={[{ fontSize: 16, lineHeight: 21, color: done ? t.dim : t.text }, done && { textDecorationLine: 'line-through' }]}>{task.title}</Text>
         <View style={s.meta}>
           {due ? <Pill text={due.text} color={due.late && !done ? t.bad : undefined} /> : <Pill text="без дати" />}
-          {task.client ? <Pill text={task.client} /> : null}
+          <KindPill task={task} />
           {task.items ? <Pill text={`☑ ${task.items}`} /> : null}
         </View>
       </View>

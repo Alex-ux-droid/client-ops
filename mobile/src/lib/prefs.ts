@@ -4,9 +4,14 @@ import { Appearance } from 'react-native';
 
 export type ThemePref = 'auto' | 'dark' | 'light';
 const KEY = 'theme_pref';
+export async function getThemePref(): Promise<ThemePref> {
+  const v = await SecureStore.getItemAsync(KEY).catch(() => null);
+  return v === 'dark' || v === 'light' ? v : 'auto';
+}
+// Тільки при старті: застосувати збережену тему. (Не викликати під час показу вікна — iOS міняє стиль усіх вікон.)
 export async function loadThemePref(): Promise<ThemePref> {
-  const v = ((await SecureStore.getItemAsync(KEY).catch(() => null)) ?? 'auto') as ThemePref;
-  Appearance.setColorScheme(v);
+  const v = await getThemePref();
+  if (v !== 'auto') Appearance.setColorScheme(v);
   return v;
 }
 export async function saveThemePref(v: ThemePref) {

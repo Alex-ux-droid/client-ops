@@ -16,6 +16,8 @@ import { listTasks, taskCounts, type TaskRow } from "./repo/tasks";
 
 export const taskJson = (t: TaskRow) => ({
   id: t.id, title: t.title, client_id: t.client_id, client: t.client_name, status: t.status, priority: t.priority,
+  // Категорія: тип клієнта (client / partner / own_product) або personal — задача без клієнта.
+  kind: t.client_id ? (t.client_kind || "client") : "personal",
   due: t.due_date, time: t.due_time, items: t.items_total ? `${t.items_done}/${t.items_total}` : null, details: t.details ? t.details.slice(0, 2000) : "",
 });
 

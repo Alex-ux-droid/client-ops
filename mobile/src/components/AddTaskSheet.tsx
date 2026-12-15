@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { api } from '@/lib/api';
 import { addTaskSheet, tasksChanged } from '@/lib/events';
 import { useTheme } from '@/lib/theme';
+const KIND_ORDER = ['client', 'partner', 'own_product'];
 
 const kyivDay = (plus: number) => new Date(Date.now() + 2 * 3600_000 + plus * 86400_000).toISOString().slice(0, 10);
 const nextMonday = () => { const d = new Date(Date.now() + 2 * 3600_000); return kyivDay(((8 - d.getUTCDay()) % 7) || 7); };
@@ -17,13 +18,13 @@ export default function AddTaskSheet() {
   const [when, setWhen] = useState(0);
   const [client, setClient] = useState<number | null>(null);
   const [high, setHigh] = useState(false);
-  const [clients, setClients] = useState<{ id: number; name: string; status: string }[]>([]);
+  const [clients, setClients] = useState<{ id: number; name: string; status: string; kind?: string }[]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setTitle(''); setWhen(0); setHigh(false); setClient(clientId ?? null);
-    api<{ clients: { id: number; name: string; status: string }[] }>('/api/mobile/clients').then((r) => setClients(r.clients.filter((c) => c.status === 'active' || c.status === 'lead'))).catch(() => {});
+    api<{ clients: { id: number; name: string; status: string; kind?: string }[] }>('/api/mobile/clients').then((r) => setClients(r.clients.filter((c) => c.status === 'active' || c.status === 'lead').sort((a, b) => KIND_ORDER.indexOf(a.kind ?? 'client') - KIND_ORDER.indexOf(b.kind ?? 'client')))).catch(() => {});
   }, [open, clientId]);
 
   const save = async () => {
@@ -45,7 +46,7 @@ export default function AddTaskSheet() {
   );
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="formSheet" onRequestClose={addTaskSheet.close}>
+    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={addTaskSheet.close}>
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <View style={s.bar}>
           <Pressable onPress={addTaskSheet.close} hitSlop={12}><Text style={{ color: t.dim, fontSize: 17 }}>Скасувати</Text></Pressable>
@@ -63,9 +64,9 @@ export default function AddTaskSheet() {
           </Pressable>
           {clients.length ? (
             <View style={{ gap: 8 }}>
-              <Text style={{ color: t.dim, fontSize: 13 }}>КЛІЄНТ</Text>
+              <Text style={{ color: t.dim, fontSize: 13 }}>ПРОЄКТ</Text>
               <View style={s.row}>
-                <Chip on={client === null} text="Без клієнта" onPress={() => setClient(null)} />
+                <Chip on={client === null} text="Особисте" onPress={() => setClient(null)} />
                 {clients.map((c) => <Chip key={c.id} on={client === c.id} text={c.name} onPress={() => setClient(c.id)} />)}
               </View>
             </View>
