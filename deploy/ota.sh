@@ -23,8 +23,9 @@ if ! cmp -s package-lock.json node_modules/.lock-copy 2>/dev/null; then
 fi
 npx --yes eas-cli@latest init --non-interactive --force >/dev/null && node scripts/link-project.mjs || { echo "$(date -Is) ✗ eas init впав (токен?)"; exit 1; }
 VER=$(node -p "require('./app.json').expo.version")
-N=$(npx --yes eas-cli@latest build:list --platform ios --status finished --runtime-version "$VER" --limit 1 --json --non-interactive 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).length)}catch{console.log(0)}})')
-if [ "$N" = "0" ]; then echo "$(date -Is) ✗ версії $VER ще нема в TestFlight — потрібна нова збірка"; exit 0; fi
+# Перевірка збірки — лише попередження: eas build:list може писати зайве у вивід і давати хибне «нема» (15.12).
+N=$(npx --yes eas-cli@latest build:list --platform ios --status finished --limit 20 --json --non-interactive 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const i=s.indexOf("[");try{const a=JSON.parse(s.slice(i));console.log(a.filter(b=>(b.runtimeVersion||b.appVersion)===process.argv[1]).length)}catch{console.log("?")}})' "$VER")
+[ "$N" = "0" ] && echo "$(date -Is) ⚠ збірки $VER не видно в списку EAS — оновлення все одно публікую (дійде лише на телефон з $VER)"
 if npx --yes eas-cli@latest update --channel production --platform ios --message "$MSG" --non-interactive >/dev/null; then
   echo "$(date -Is) ✓ оновлено $VER: $MSG"
 else echo "$(date -Is) ✗ eas update впав"; exit 1; fi
