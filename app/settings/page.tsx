@@ -22,7 +22,8 @@ import { listVoices, VOICE_MODELS, voiceConfig, type Voice } from "@/lib/voice";
 import { AUTO, AUTO_GROUPS, CAPS, autoOn, capOn, paid } from "@/lib/agent/caps";
 import { TIP_EVERY, tipEvery, tipStats } from "@/lib/repo/tips";
 import { TipNowButton } from "@/components/JerryTip";
-import { saveCapsAction } from "./actions";
+import { runOtaAction, saveCapsAction, saveExpoTokenAction } from "./actions";
+import { hasExpoToken, otaLog } from "@/lib/ota";
 import { connectGithubAction, disconnectGithubAction } from "./actions";
 import { githubLogin, githubToken } from "@/lib/github";
 import { backupNowAction, saveDigestAction, sendAvatarsAction, sendDigestNowAction } from "./actions";
@@ -768,6 +769,17 @@ function Access() {
         <h2>Конектор для Claude (MCP)</h2>
         <div className="mono" style={{ color: "var(--dim)" }}>Щоб Claude в чаті (claude.ai, телефон, Desktop) керував Client Ops. У claude.ai: Налаштування → Конектори → «Додати свій конектор», адреса https://ops.alexbentsa.com/mcp, у заголовках Authorization: Bearer і цей ключ. Видалення, бюджети й повідомлення клієнтам — тільки з підтвердженням; кожен виклик у журналі (Джері: «що робив конектор»). Вимкнути — кнопкою тут або тумблером у Можливостях.</div>
         <AgentAccess active={hasMcpToken()} kind="mcp" />
+      </div>
+      <div className="card stack">
+        <h2>iPhone: оновлення по повітрю</h2>
+        <div className="mono" style={{ color: "var(--dim)" }}>Сервер сам публікує оновлення додатку, коли змінюється код iPhone (без GitHub Actions). Потрібен токен Expo (робот у alex689s-team, лежить у Bitwarden).</div>
+        <div className="mono">Токен: {hasExpoToken() ? <span style={{ color: "var(--ok)" }}>збережено</span> : <span style={{ color: "var(--warn)" }}>не задано</span>}</div>
+        <form action={saveExpoTokenAction} className="inline">
+          <input name="key" type="password" autoComplete="off" placeholder={hasExpoToken() ? "новий токен, якщо треба замінити" : "токен Expo"} aria-label="Токен Expo" />
+          <button className="ghost">Зберегти</button>
+        </form>
+        {hasExpoToken() && <form action={runOtaAction}><button className="ghost small">Оновити iPhone зараз</button></form>}
+        {otaLog().map((l, i) => <div key={i} className="mono" style={{ color: "var(--dim)" }}>{l}</div>)}
       </div>
     </div>
   );

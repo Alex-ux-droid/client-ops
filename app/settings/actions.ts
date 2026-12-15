@@ -10,6 +10,7 @@ import { disconnectGoogle, saveGoogleClient } from "@/lib/google";
 import { CURRENCIES } from "@/lib/config";
 import { setSetting } from "@/lib/repo/settings";
 import { listVoices, saveVoiceChoice, saveVoiceKey } from "@/lib/voice";
+import { hasExpoToken, runOta, saveExpoToken } from "@/lib/ota";
 import { connectBot, disconnectBot, sendAvatars, syncChatFiles } from "@/lib/telegram";
 import { sendDigest } from "@/lib/digest";
 import { backupToDrive } from "@/lib/backup";
@@ -110,6 +111,21 @@ export async function saveMemoryAction(fd: FormData) {
   if (text.length > MEMORY_MAX) back(`Задовго: ${text.length} символів, максимум ${MEMORY_MAX}. Скороти і збережи ще раз.`, false, "agent");
   setAgentMemory(text);
   back("Пам'ять помічника збережено.", true, "agent");
+}
+
+// ---- iPhone: оновлення по повітрю з сервера
+export async function saveExpoTokenAction(fd: FormData) {
+  await requireUser();
+  const key = String(fd.get("key") ?? "").trim();
+  if (key.length < 20 || /\s/.test(key)) back("Токен Expo виглядає неправильно.", false, "access");
+  saveExpoToken(key);
+  runOta();
+  back("Токен збережено. Запустив оновлення iPhone — результат за кілька хвилин тут.", true, "access");
+}
+export async function runOtaAction() {
+  await requireUser();
+  if (!hasExpoToken()) back("Спершу встав токен Expo.", false, "access");
+  back(runOta() ? "Оновлення iPhone запущено — результат за кілька хвилин." : "Нема скрипта оновлення на сервері.", true, "access");
 }
 
 // ---- Голос (ElevenLabs)

@@ -3,10 +3,8 @@
 #   • нова версія або ще нема збірки → збірка в хмарі EAS → TestFlight.
 # Секрети репо: EXPO_TOKEN, ASC_KEY_P8 (вміст .p8), ASC_KEY_ID, ASC_ISSUER_ID, APPLE_TEAM_ID.
 name: iOS app
+# 15.12: ліміт GitHub Actions вичерпано → OTA робить сервер (deploy/ota.sh). Тут лише ручний запуск — нова збірка в TestFlight.
 on:
-  push:
-    branches: [main]
-    paths: ["mobile/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
     inputs:
       mode:
