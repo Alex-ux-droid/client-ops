@@ -81,8 +81,8 @@ export default function WorkScreen() {
           <TextInput value={title} onChangeText={setTitle} onSubmitEditing={add} placeholder="Нова задача…" placeholderTextColor={t.dim} returnKeyType="done" style={[s.input, { color: t.text }]} />
           <View style={s.row}>
             {WHEN.map((w) => (
-              <Pressable key={w.k} onPress={() => { Haptics.selectionAsync(); setWhen(w.k); }} style={[s.chip, { backgroundColor: when === w.k ? t.accent : t.chip }]}>
-                <Text style={{ color: when === w.k ? t.onAccent : t.text, fontSize: 14 }}>{w.l}</Text>
+              <Pressable key={w.k} onPress={() => { Haptics.selectionAsync(); setWhen(w.k); }} style={[s.chip, { backgroundColor: when === w.k ? t.ink : t.chip }]}>
+                <Text style={{ color: when === w.k ? t.onInk : t.text, fontSize: 14, fontWeight: when === w.k ? '600' : '400' }}>{w.l}</Text>
               </Pressable>
             ))}
             <Pressable onPress={add} disabled={!title.trim() || saving} style={[s.add, { backgroundColor: t.accent, opacity: title.trim() && !saving ? 1 : 0.4 }]}>
@@ -93,17 +93,16 @@ export default function WorkScreen() {
 
         <View style={[s.seg, { backgroundColor: t.chip }]}>
           {([{ k: 'now', l: 'Зараз' }, { k: 'later', l: `Далі${data ? ` · ${data.later.length}` : ''}` }, { k: 'done', l: 'Зроблено' }] as const).map((v) => (
-            <Pressable key={v.k} onPress={() => { Haptics.selectionAsync(); setView(v.k); }} style={[s.segI, view === v.k && { backgroundColor: t.card }]}>
+            <Pressable key={v.k} onPress={() => { Haptics.selectionAsync(); setView(v.k); }} style={[s.segI, view === v.k && { backgroundColor: t.raised }]}>
               <Text style={{ color: t.text, fontSize: 14, fontWeight: view === v.k ? '600' : '400' }}>{v.l}</Text>
             </Pressable>
           ))}
         </View>
 
-        {error && !data ? <Text style={{ color: t.bad, marginTop: 16 }}>{error}</Text> : null}
-        {!data ? <Card style={{ marginTop: 12 }}><Empty text="Завантажую…" /></Card> : view === 'now' ? (
+        {!data ? <Card style={{ marginTop: 12 }}><Empty text={error ? `Не вийшло завантажити (${error}). Потягни екран вниз.` : 'Завантажую…'} /></Card> : view === 'now' ? (
           <>
             <Section title="В роботі" right={data.doing.length ? `${data.doing.length}` : undefined} />
-            <Card style={{ borderColor: data.doing.length ? t.accent : t.line, borderWidth: data.doing.length ? 1.5 : StyleSheet.hairlineWidth }}>
+            <Card style={data.doing.length ? { borderColor: t.accent, borderWidth: 1.5, backgroundColor: t.accentSoft } : undefined}>
               {data.doing.length ? data.doing.map((x, i) => (
                 <View key={x.id}>
                   <TaskRow task={x} onToggle={toggle} onChange={reload} last />
@@ -160,8 +159,8 @@ function QueueRow({ task, last, onToggle, onStart, onChange }: { task: Task; las
         </View>
       </View>
       {!done ? (
-        <Pressable hitSlop={10} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onStart(); }} style={[s.play, { backgroundColor: t.chip }]}>
-          <SymbolView name="play.fill" size={14} tintColor={t.text} />
+        <Pressable hitSlop={10} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onStart(); }} style={[s.play, { backgroundColor: t.accentSoft }]}>
+          <SymbolView name="play.fill" size={13} tintColor={t.accent} />
         </Pressable>
       ) : null}
       <SymbolView name="line.3.horizontal" size={16} tintColor={t.dim} />
@@ -171,7 +170,7 @@ function QueueRow({ task, last, onToggle, onStart, onChange }: { task: Task; las
 
 const s = StyleSheet.create({
   page: { padding: 16, paddingBottom: 110 },
-  h1: { fontSize: 30, fontWeight: '800' },
+  h1: { fontSize: 34, fontWeight: '800', letterSpacing: -0.8 },
   input: { fontSize: 17, paddingVertical: 6 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },

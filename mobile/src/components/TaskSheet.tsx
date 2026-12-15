@@ -73,8 +73,8 @@ export default function TaskSheet() {
                 <View style={s.meta}>
                   {[{ l: 'Сьогодні', d: kyivDay(0) }, { l: 'Завтра', d: kyivDay(1) }, { l: 'Пн', d: nextMonday() }, { l: '+7 дн.', d: kyivDay(7) }, { l: 'Без дати', d: null }].map((x) => (
                     <Pressable key={x.l} onPress={() => { Haptics.selectionAsync(); patch({ due_date: x.d }); }}
-                      style={[s.chip, { backgroundColor: task.due === x.d ? t.accent : t.chip }]}>
-                      <Text style={{ color: task.due === x.d ? t.onAccent : t.text, fontSize: 15 }}>{x.l}</Text>
+                      style={[s.chip, { backgroundColor: task.due === x.d ? t.ink : t.chip }]}>
+                      <Text style={{ color: task.due === x.d ? t.onInk : t.text, fontSize: 15, fontWeight: task.due === x.d ? '600' : '400' }}>{x.l}</Text>
                     </Pressable>
                   ))}
                 </View>

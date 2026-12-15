@@ -175,7 +175,7 @@ function Btn({ icon, text, onPress }: { icon: string; text: string; onPress: () 
   const t = useTheme();
   return (
     <Pressable onPress={() => { Haptics.selectionAsync(); onPress(); }} style={[s.btn, { backgroundColor: t.card, borderColor: t.line }]}>
-      <SymbolView name={icon as never} size={20} tintColor={t.text} />
+      <SymbolView name={icon as never} size={20} tintColor={t.accent} />
       <Text style={{ color: t.text, fontSize: 13 }}>{text}</Text>
     </Pressable>
   );
@@ -192,7 +192,7 @@ function Block({ l, v }: { l: string; v: string }): ReactNode {
 
 const s = StyleSheet.create({
   page: { padding: 16, paddingTop: 4, paddingBottom: 110 },
-  h1: { fontSize: 28, fontWeight: '800' },
+  h1: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
   btns: { flexDirection: 'row', gap: 8, marginTop: 14 },
   btn: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
   flag: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11 },
