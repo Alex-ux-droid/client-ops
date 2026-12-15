@@ -3,9 +3,10 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { openTask } from '@/lib/taskSheet';
 import { useTheme, type Theme } from '@/lib/theme';
 
-export type Task = { id: number; title: string; client: string | null; status: string; priority: string; due: string | null; time: string | null; items: string | null };
+export type Task = { id: number; title: string; client_id?: number | null; client: string | null; status: string; priority: string; due: string | null; time: string | null; items: string | null };
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const t = useTheme();
@@ -37,8 +38,8 @@ export function dueLabel(due: string | null, time: string | null): { text: strin
   return { text: time ? `${text} ${time}` : text, late };
 }
 
-// Рядок задачі: кружечок — «готово» (з вібрацією), повторний тап — повернути.
-export function TaskRow({ task, onToggle, last }: { task: Task; onToggle: (t: Task) => Promise<void>; last?: boolean }) {
+// Рядок задачі: кружечок — «готово» (з вібрацією), повторний тап — повернути; тап по тексту — картка задачі.
+export function TaskRow({ task, onToggle, last, onChange }: { task: Task; onToggle: (t: Task) => Promise<void>; last?: boolean; onChange?: () => void }) {
   const t = useTheme();
   const [busy, setBusy] = useState(false);
   const done = task.status === 'done';
@@ -55,7 +56,7 @@ export function TaskRow({ task, onToggle, last }: { task: Task; onToggle: (t: Ta
         }}>
         <SymbolView name={done ? 'checkmark.circle.fill' : 'circle'} size={24} tintColor={done ? t.ok : task.priority === 'high' ? t.bad : t.dim} />
       </Pressable>
-      <View style={{ flex: 1, gap: 4 }}>
+      <Pressable onPress={() => openTask(task.id, onChange)} style={{ flex: 1, gap: 4 }}>
         <Text style={[s.taskT, { color: done ? t.dim : t.text }, done && { textDecorationLine: 'line-through' }]}>{task.title}</Text>
         {(task.client || due || task.items) ? (
           <View style={s.meta}>
@@ -64,7 +65,7 @@ export function TaskRow({ task, onToggle, last }: { task: Task; onToggle: (t: Ta
             {task.items ? <Pill text={`☑ ${task.items}`} /> : null}
           </View>
         ) : null}
-      </View>
+      </Pressable>
     </View>
   );
 }

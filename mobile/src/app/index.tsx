@@ -54,7 +54,7 @@ export default function Center() {
           {d.important.length ? (
             <Card style={{ marginTop: 16 }}>
               {d.important.map((x, i) => (
-                <Pressable key={i} onPress={() => (x.to === 'tasks' ? router.navigate('/tasks') : Alert.alert(x.text, x.why))}
+                <Pressable key={i} onPress={() => (x.to === 'tasks' ? router.navigate('/tasks') : x.to.startsWith('client:') ? router.navigate(`/clients/${x.to.slice(7)}`) : Alert.alert(x.text, x.why))}
                   style={[s.imp, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
                   <Text style={[s.impN, { backgroundColor: x.bad ? t.bad : t.accent, color: x.bad ? '#fff' : t.onAccent }]}>{i + 1}</Text>
                   <Text style={[s.impT, { color: t.text }]}>{x.text}</Text>
@@ -78,7 +78,7 @@ export default function Center() {
 
           {/* Фокус */}
           <Section title="Фокус на сьогодні" right={`${d.focus.filter((f) => f.status !== 'done').length}`} />
-          <Card>{d.focus.length ? d.focus.map((f, i) => <TaskRow key={f.id} task={f} onToggle={toggle} last={i === d.focus.length - 1} />) : <Empty text="На сьогодні нічого. Все чисто." />}</Card>
+          <Card>{d.focus.length ? d.focus.map((f, i) => <TaskRow key={f.id} task={f} onToggle={toggle} onChange={reload} last={i === d.focus.length - 1} />) : <Empty text="На сьогодні нічого. Все чисто." />}</Card>
 
           {/* Підтверди */}
           {d.confirms.length ? (
@@ -117,7 +117,8 @@ export default function Center() {
           <Section title="Бізнеси" right={`${d.biz.length}`} />
           <View style={{ gap: 10 }}>
             {d.biz.map((b) => (
-              <Card key={b.id} style={{ padding: 14, gap: 10 }}>
+              <Pressable key={b.id} onPress={() => router.navigate(`/clients/${b.id}`)}>
+              <Card style={{ padding: 14, gap: 10 }}>
                 <View style={{ gap: 2 }}>
                   <Text style={[s.bizN, { color: t.text }]}>{b.name}</Text>
                   {b.main ? <Text style={{ color: tone(t, b.main.tone), fontSize: 14 }}>★ {b.main.text}</Text> : null}
@@ -139,6 +140,7 @@ export default function Center() {
                   {!b.hasMeta ? <Pill text="без Meta" /> : null}
                 </View>
               </Card>
+              </Pressable>
             ))}
             {!d.biz.length ? <Card><Empty text="Активних клієнтів ще нема." /></Card> : null}
           </View>
@@ -175,7 +177,7 @@ function Stat({ l, v, c }: { l: string; v: string | number; c?: string }) {
 }
 
 const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 40 },
+  page: { padding: 16, paddingBottom: 110 },
   kicker: { fontSize: 14, textTransform: 'capitalize' },
   h1: { fontSize: 30, fontWeight: '800', marginTop: 2 },
   imp: { flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' },

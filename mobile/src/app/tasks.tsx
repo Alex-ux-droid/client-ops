@@ -87,7 +87,7 @@ export default function Tasks() {
 
         {error && !data ? <Text style={{ color: t.bad, marginTop: 16 }}>{error}</Text> : null}
         <Card style={{ marginTop: 12 }}>
-          {list.length ? list.map((x, i) => <TaskRow key={x.id} task={x} onToggle={toggle} last={i === list.length - 1} />)
+          {list.length ? list.map((x, i) => <TaskRow key={x.id} task={x} onToggle={toggle} onChange={reload} last={i === list.length - 1} />)
             : <Empty text={!data ? 'Завантажую…' : view === 'done' ? 'Ще нічого не закрито.' : 'Тут порожньо.'} />}
         </Card>
       </ScrollView>
@@ -96,7 +96,7 @@ export default function Tasks() {
 }
 
 const s = StyleSheet.create({
-  page: { padding: 16, paddingBottom: 40 },
+  page: { padding: 16, paddingBottom: 110 },
   h1: { fontSize: 30, fontWeight: '800' },
   input: { fontSize: 17, paddingVertical: 6 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },

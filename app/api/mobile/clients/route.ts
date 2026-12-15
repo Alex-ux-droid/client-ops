@@ -1,10 +1,10 @@
-// Короткий список клієнтів для iPhone (вибір клієнта в задачі).
+// Клієнти для iPhone: список (усі, крім архіву) з прапорцями, ★ метрикою, задачами і боргом.
 import { NextResponse, type NextRequest } from "next/server";
 import { mobileAuthed, noAuth } from "@/lib/mobileAuth";
-import { listClients } from "@/lib/repo/clients";
+import { mobileClients } from "@/lib/mobileClient";
 
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   if (!mobileAuthed(req)) return noAuth();
-  return NextResponse.json({ clients: listClients().filter((c) => c.status === "active" || c.status === "lead").map((c) => ({ id: c.id, name: c.name, status: c.status })) });
+  return NextResponse.json({ clients: mobileClients() });
 }
