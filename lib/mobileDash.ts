@@ -13,6 +13,8 @@ import { clientFlags, listClients, type Flag } from "./repo/clients";
 import { mainMetricBrief } from "./repo/metrics";
 import { listPayments, moneyByClient, moneySummary } from "./repo/payments";
 import { listTasks, taskCounts, type TaskRow } from "./repo/tasks";
+import { logoSrc } from "./repo/logos";
+import { mobileWork } from "./mobileWork";
 
 export const taskJson = (t: TaskRow) => ({
   id: t.id, title: t.title, client_id: t.client_id, client: t.client_name, status: t.status, priority: t.priority,
@@ -23,6 +25,58 @@ export const taskJson = (t: TaskRow) => ({
 
 const score = (fs: Flag[]) => fs.filter((f) => f.level === "bad").length * 10 + (fs.some((f) => f.kind === "money" || f.kind === "sales") ? 5 : 0);
 const delta = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
+
+const kyivDate = (utc: string | null) => (utc ? new Date(utc.replace(" ", "T") + "Z").toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).slice(0, 10) : "");
+
+/** Центр v2 (Саша 15.12): тільки сьогоднішній день — над чим працюю, що зробив, що далі, що покращити. */
+export function mobileToday() {
+  const now = new Date();
+  const todayK = now.toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).slice(0, 10);
+  const hourK = Number(now.toLocaleString("en-GB", { timeZone: "Europe/Kyiv", hour: "2-digit", hour12: false }));
+  const w = mobileWork();
+  const clients = listClients();
+  const byId = new Map(clients.map((c) => [c.id, c]));
+  const proj = (id: number | null) => {
+    const c = id ? byId.get(id) : null;
+    return c ? { id: c.id, name: c.name, kind: c.kind || "client", logo: logoSrc("client", c.id) || null, nextStep: c.next_step || "" }
+      : { id: null, name: "Особисте", kind: "personal", logo: null, nextStep: "" };
+  };
+
+  // 1. Над чим працюю: проєкт першої задачі «в роботі» (або першої в черзі) + його задачі в роботі.
+  const lead = w.doing[0] ?? w.queue[0] ?? null;
+  const nowP = lead ? { ...proj(lead.client_id), tasks: [...w.doing, ...(w.doing.length ? [] : [lead])].filter((x) => x.client_id === lead.client_id).slice(0, 3), doing: w.doing.length > 0 } : null;
+  const shown = new Set((nowP?.tasks ?? []).map((x) => x.id));
+
+  // 2. Що сьогодні зробив.
+  const done = w.done.filter((x) => kyivDate(x.doneAt) === todayK);
+
+  // 3. Далі: інші «в роботі» + черга в моєму порядку.
+  const next = [...w.doing, ...w.queue].filter((x) => !shown.has(x.id)).slice(0, 5);
+
+  // 4. Що покращити: прапорці проєктів (червоні першими) + прострочка + «Підтверди». Щодня інша частина списку.
+  type Imp = { key: string; text: string; why: string; bad: boolean; to: string; logo: string | null; kind: string };
+  const flags: Imp[] = clients.filter((c) => (c.status === "active" || c.status === "lead") && !c.deleted_at)
+    .flatMap((c) => clientFlags(c).filter((f) => !/наступного кроку/i.test(f.text)).slice(0, 2).map((f) => ({
+      key: `${c.id}:${f.text}`, text: `${c.name}: ${f.text}`, why: f.reason ?? "", bad: f.level === "bad", to: `client:${c.id}`, logo: logoSrc("client", c.id) || null, kind: c.kind || "client",
+    })));
+  const t = taskCounts();
+  const confirms = pendingConfirms();
+  const extra: Imp[] = [
+    ...(t.overdue ? [{ key: "overdue", text: `Прострочено задач: ${t.overdue}`, why: "", bad: false, to: "tasks", logo: null, kind: "personal" }] : []),
+    ...(confirms.length ? [{ key: "confirm", text: `Підтверди записи Джері: ${confirms.length}`, why: "", bad: false, to: "menu", logo: null, kind: "personal" }] : []),
+  ];
+  const bad = flags.filter((f) => f.bad), rest = [...extra, ...flags.filter((f) => !f.bad)];
+  const day = Math.floor(Date.parse(todayK) / 86400_000);
+  const rot = <T,>(a: T[]) => (a.length ? [...a.slice(day % a.length), ...a.slice(0, day % a.length)] : a);
+  const improve = [...rot(bad).slice(0, 2), ...rot(rest)].slice(0, 3);
+
+  return {
+    date: now.toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv", weekday: "long", day: "numeric", month: "long" }),
+    greeting: hourK < 5 ? "Доброї ночі" : hourK < 12 ? "Доброго ранку" : hourK < 18 ? "Доброго дня" : "Доброго вечора",
+    now: nowP, done, next, improve,
+    counts: { done: done.length, open: w.doing.length + w.queue.length },
+  };
+}
 
 export function mobileDashboard() {
   const now = new Date();

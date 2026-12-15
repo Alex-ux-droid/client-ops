@@ -33,10 +33,12 @@ export async function register() {
   const { metaGuardTick } = await import("./lib/metaGuard");
   const { pushTick } = await import("./lib/push");
   const { autoLogoTick } = await import("./lib/autoLogo");
+  const { incidentTaskTick } = await import("./lib/incidentTasks");
   const tick = async () => {
     await digestTick().catch((e) => logError("digest", e));
     await pushTick().catch((e) => logError("push", e));
     await autoLogoTick().catch((e) => logError("auto-logo", e));
+    try { incidentTaskTick(); } catch (e) { logError("inc-tasks", e); }
     await backupTick().catch((e) => logError("backup", e));
     await avatarsOnce().catch((e) => logError("tg-avatar", e));
     await ensureWebhookUpdates().catch((e) => logError("tg-webhook", e));

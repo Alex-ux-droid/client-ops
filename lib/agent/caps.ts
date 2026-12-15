@@ -58,6 +58,7 @@ export const AUTO = [
   { key: "crm_sync", label: "CRM клієнта: продажі", desc: "приймає події з CRM (новий лід, етап, продаж, оплата, відмова) і раз на 30 хв дозабирає зміни — щоб бачити продажі й гроші по кожному оголошенню; безкоштовно", setting: "auto.crm_sync" },
   { key: "crm_notify", label: "Продаж у CRM → мені в Telegram", desc: "коротке повідомлення, коли менеджер закрив продаж або прийшла оплата: сума, менеджер, з якої реклами", setting: "auto.crm_notify" },
   { key: "product_alerts", label: "Помилки й відгуки з наших програм → мені в Telegram", desc: "програма, підключена через Client Ops Connect, повідомила про помилку або відгук користувача — коротко тобі", setting: "auto.product_alerts" },
+  { key: "inc_tasks", label: "Помилки, де потрібен я → задача", desc: "помилка програми, яку треба зробити мені (ключ, оплата, кабінет), сама стає задачею в її проєкті; виправилась — задача закривається. Що лагодить Claude — тільки в журналі", setting: "auto.inc_tasks" },
   { key: "auto_fix", label: "Помилки програм → Claude лагодить сам", desc: "нова помилка в програмі з репозиторієм на GitHub: через 10 хв (зібрати пачку) Client Ops створює задачу з міткою client-ops-fix, її підхоплює Claude (GitHub Action у репозиторії) і робить PR; гроші й ключі — не Claude, а тобі. Токени Claude — з ключа в секретах репозиторію", setting: "auto.auto_fix" },
   { key: "release_notes", label: "Оновлення проєктів → мені в Telegram", desc: "одне зведення о 19:00 за Києвом: що змінилось за день у всіх проєктах, простими словами; службові правки мовчать (Haiku, частки цента)", setting: "auto.release_notes" },
   { key: "svc_alerts", label: "Сервіси: попередження про кредити", desc: "раз на годину дивиться кредити ElevenLabs; на 80% і 100% — одне повідомлення тобі в Telegram за період (безкоштовно)", setting: "auto.svc_alerts" },
@@ -80,7 +81,7 @@ export const AUTO_GROUPS: { title: string; keys: readonly string[] }[] = [
   { title: "Реклама і заявки", keys: ["leads", "leads_remind", "meta_guard", "meta_analysis", "weekly_report", "competitor_watch", "crm_sync"] },
   { title: "Клієнти і групи", keys: ["logos", "tg_files", "comm_profile", "promises", "confirm_queue", "confirm_live", "invoices", "content_publish", "content_review"] },
   { title: "Джері сам", keys: ["context", "client_memory", "reflect", "tips", "tips_gen", "dict_fix", "live_dictation", "ai_radar", "connect_guide"] },
-  { title: "Система", keys: ["backup", "auto_fix", "mcp"] },
+  { title: "Система", keys: ["backup", "auto_fix", "inc_tasks", "mcp"] },
 ];
 /** Чи коштує гроші (з опису) */
 export const paid = (desc: string) => /цент|\$|кредит|токен|дорож/i.test(desc);
