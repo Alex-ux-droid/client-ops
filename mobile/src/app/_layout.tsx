@@ -1,4 +1,4 @@
-// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Центр, Робота, Джері, Проєкти) + картка задачі поверх усього.
+// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Центр, Робота, Джері, Проєкти, Меню) + картка задачі поверх усього.
 import { NativeTabs } from 'expo-router/native-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SplashScreen from 'expo-splash-screen';
@@ -43,6 +43,10 @@ export default function Root() {
       <NativeTabs.Trigger name="clients">
         <NativeTabs.Trigger.Label>Проєкти</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'square.stack', selected: 'square.stack.fill' }} />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="menu">
+        <NativeTabs.Trigger.Label>Меню</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'line.3.horizontal', selected: 'line.3.horizontal' }} />
       </NativeTabs.Trigger>
     </NativeTabs>
     <SafeBox name="Задача" onReset={closeTask}><TaskSheet /></SafeBox>

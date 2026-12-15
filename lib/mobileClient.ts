@@ -5,6 +5,7 @@ import { money } from "./config";
 import { ymd } from "./dates";
 import { taskJson } from "./mobileDash";
 import { getClientMemory } from "./repo/clientMemory";
+import { clientIncidents } from "./incidentTasks";
 import { clientFlags, earnText, getClientRow, listClients, type ClientRow } from "./repo/clients";
 import { getCrmLink } from "./repo/crm";
 import { accountsForClient, kyivDay, totals as metaTotals } from "./repo/meta";
@@ -55,6 +56,7 @@ export function mobileClient(id: number) {
   return {
     ...brief(c),
     flags: clientFlags(c).map((f) => ({ text: f.text, level: f.level, reason: f.reason ?? "" })),
+    errors: clientIncidents(id),
     earn: earnText(c, money), owner: c.owner_name, city: c.city, phone: c.phone, email: c.email,
     nextStepAt: c.next_step_at, needs: c.needs, myVision: c.my_vision, clientVision: c.client_vision, notes: c.notes,
     memory: mem?.text ?? "",

@@ -14,7 +14,7 @@ import { tone, useTheme } from '@/lib/theme';
 type Ads = { today: number; leads7: number; leadsD: number | null; leadsTone: string; cpl: string | null; cplD: number | null; cplTone: string; spend7: string; clicks7: number; synced: string | null };
 type Client = {
   id: number; name: string; niche: string; kind: string; logo: string | null; status: string; statusUa: string; earn: string; owner: string; city: string; phone: string; email: string;
-  flags: { text: string; level: string; reason: string }[]; main: { text: string; tone: string; title: string } | null;
+  flags: { text: string; level: string; reason: string }[]; errors?: { id: number; text: string; app: string; who: string }[]; main: { text: string; tone: string; title: string } | null;
   nextStep: string | null; nextStepAt: string | null; needs: string; myVision: string; clientVision: string; notes: string; memory: string;
   ads: Ads | null; crm: { leads: number; sales: number } | null; money: { received: string; debt: string | null };
   payments: { id: number; amount: string; due: string; note: string }[];
@@ -110,6 +110,20 @@ export default function ClientCard() {
                     <Text style={{ color: t.text, fontSize: 15, flex: 1 }}>{f.text}</Text>
                     {f.reason ? <SymbolView name="info.circle" size={16} tintColor={t.dim} /> : null}
                   </Pressable>
+                ))}
+              </Card>
+            ) : null}
+
+            {c.errors?.length ? (
+              <Card style={{ marginTop: 12 }}>
+                {c.errors.map((e, i) => (
+                  <View key={e.id} style={[s.flag, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
+                    <SymbolView name={e.who === 'you' ? 'wrench.adjustable.fill' : 'gearshape.2'} size={17} tintColor={e.who === 'you' ? t.bad : t.dim} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: t.text, fontSize: 15 }}>{e.text}</Text>
+                      <Text style={{ color: t.dim, fontSize: 13 }}>{e.app} · {e.who === 'you' ? 'треба тобі, є задача' : 'лагодиться само'}</Text>
+                    </View>
+                  </View>
                 ))}
               </Card>
             ) : null}

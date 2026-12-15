@@ -1,147 +1,93 @@
-// Центр — перший екран: що важливо, задачі, гроші, бізнеси, «Підтверди», борги. Дані: /api/mobile/dashboard.
-import * as Haptics from 'expo-haptics';
+// Центр — перший екран, тільки сьогоднішній день (Саша 15.12): над чим працюю, що зробив, що далі, що покращити.
+// Гроші, борги, помилки, промпти — у вкладці «Меню» і в проєктах. Дані: /api/mobile/dashboard.
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Card, Empty, Pill, Section, TaskRow, type Task } from '@/components/ui';
+import { Card, TaskRow, type Task } from '@/components/ui';
 import { AddButton } from '@/components/AddTaskSheet';
+import { Logo } from '@/components/Logo';
 import { api, useData } from '@/lib/api';
-import { settingsSheet, useOnTasksChanged } from '@/lib/events';
-import { PROMPT_HINT, sharePrompt } from '@/lib/sharePrompt';
-import { tone, useTheme } from '@/lib/theme';
+import { useOnTasksChanged } from '@/lib/events';
+import { kindOf } from '@/lib/kinds';
+import { useTheme } from '@/lib/theme';
 
-type Biz = {
-  id: number; name: string; hasMeta: boolean; today: number | null; leads7: number | null; leadsD: number | null; leadsTone: string;
-  cpl: string | null; cplD: number | null; cplTone: string; spend7: string | null; sales30: number | null; received: string | null; debt: string | null;
-  inc: number; main: { text: string; tone: string } | null; flags: { text: string; level: string }[];
-};
-type Dash = {
+type Proj = { id: number | null; name: string; kind: string; logo: string | null; nextStep: string };
+type Imp = { key: string; text: string; why: string; bad: boolean; to: string; logo: string | null; kind: string };
+type Today = {
   date: string; greeting: string;
-  important: { text: string; bad: boolean; why: string; to: string }[];
-  tasks: { overdue: number; today: number; doneToday: number; week: number };
-  money: { month: string; received: string; spent: string; net: string; debt: string | null; spentKnown: boolean };
-  biz: Biz[]; focus: Task[];
-  confirms: { id: number; client: string; kind: string; title: string; evidence: string }[];
-  debts: { id: number; client: string; amount: string; days: number }[];
+  now: (Proj & { tasks: Task[]; doing: boolean }) | null;
+  done: Task[]; next: Task[]; improve: Imp[];
+  counts: { done: number; open: number };
 };
-
-const arrow = (d: number | null) => (d == null ? '' : ` ${d > 0 ? '↑' : d < 0 ? '↓' : ''}${Math.abs(d)}%`);
 
 export default function Center() {
   const t = useTheme();
-  const { data: d, setData, error, refreshing, reload } = useData<Dash>('/api/mobile/dashboard');
+  const { data: d, setData, error, refreshing, reload } = useData<Today>('/api/mobile/dashboard');
   useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
 
   const toggle = async (task: Task) => {
     const status = task.status === 'done' ? 'todo' : 'done';
-    setData((x) => x && { ...x, focus: x.focus.map((f) => (f.id === task.id ? { ...f, status } : f)) });
+    const upd = (l: Task[]) => l.map((f) => (f.id === task.id ? { ...f, status } : f));
+    setData((x) => x && { ...x, next: upd(x.next), done: upd(x.done), now: x.now && { ...x.now, tasks: upd(x.now.tasks) } });
     await api('/api/mobile/tasks', { method: 'PATCH', body: { id: task.id, status } }).catch((e) => Alert.alert('Не вийшло', String(e.message)));
+    reload();
   };
-  const decide = async (id: number, op: 'ok' | 'skip') => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setData((x) => x && { ...x, confirms: x.confirms.filter((c) => c.id !== id) });
-    await api('/api/mobile/confirm', { method: 'POST', body: { id, op } }).catch((e) => Alert.alert('Не вийшло', String(e.message)));
-  };
+  const go = (to: string) => (to === 'tasks' ? router.navigate('/tasks') : to === 'menu' ? router.navigate('/menu') : to.startsWith('client:') ? router.navigate(`/clients/${to.slice(7)}`) : null);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-    <ScrollView
-      style={{ backgroundColor: t.bg }}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={s.page}
+    <ScrollView style={{ backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.page}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
       {!d ? <Text style={{ color: error ? t.bad : t.dim, marginTop: 80, textAlign: 'center' }}>{error ? `Не вийшло завантажити (${error}). Потягни вниз.` : 'Завантажую…'}</Text> : (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
-              <Text style={[s.kicker, { color: t.dim }]}>{d.date}</Text>
-              <Text style={[s.h1, { color: t.text }]}>{d.greeting}, <Text style={{ color: t.accent }}>Саша</Text></Text>
-            </View>
-            <Pressable onPress={() => settingsSheet.open()} hitSlop={12} style={[s.gear, { backgroundColor: t.chip }]}>
-              <SymbolView name="gearshape" size={19} tintColor={t.text} />
-            </Pressable>
-          </View>
+          <Text style={[s.kicker, { color: t.dim }]}>{d.date}</Text>
+          <Text style={[s.h1, { color: t.text }]}>{d.greeting}, <Text style={{ color: t.accent }}>Саша</Text></Text>
           {error ? <Text style={{ color: t.bad, marginTop: 6 }}>Немає звʼязку, показую останнє</Text> : null}
 
-          {/* Над чим я працюю: промпт у чат → відповідь у Джері */}
-          <Pressable onPress={() => sharePrompt('work')} style={({ pressed }) => [s.chatBtn, { backgroundColor: t.card, borderColor: t.line }, pressed && { opacity: 0.7 }]}>
-            <SymbolView name="text.bubble" size={20} tintColor={t.accent} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>Над чим я працюю</Text>
-              <Text style={{ color: t.dim, fontSize: 13 }}>{PROMPT_HINT}</Text>
-            </View>
-            <SymbolView name="square.and.arrow.up" size={17} tintColor={t.dim} />
-          </Pressable>
-
-          {/* Зараз важливо */}
-          {d.important.length ? (
-            <Card style={{ marginTop: 16 }}>
-              {d.important.map((x, i) => (
-                <Pressable key={i} onPress={() => (x.to === 'tasks' ? router.navigate('/tasks') : x.to.startsWith('client:') ? router.navigate(`/clients/${x.to.slice(7)}`) : Alert.alert(x.text, x.why))}
-                  style={[s.imp, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
-                  <Text style={[s.impN, { backgroundColor: x.bad ? t.bad : t.accent, color: '#fff' }]}>{i + 1}</Text>
-                  <Text style={[s.impT, { color: t.text }]}>{x.text}</Text>
-                </Pressable>
-              ))}
-            </Card>
-          ) : <Text style={{ color: t.ok, marginTop: 12, fontSize: 16 }}>Усе чисто ✓</Text>}
-
-          {/* Задачі — три цифри */}
-          <View style={s.kpis}>
-            {[
-              { n: d.tasks.overdue, l: 'прострочено', c: d.tasks.overdue ? t.bad : t.text },
-              { n: d.tasks.today, l: 'на сьогодні', c: d.tasks.today ? t.accent : t.text },
-              { n: d.tasks.doneToday, l: 'зроблено', c: d.tasks.doneToday ? t.ok : t.text },
-            ].map((k) => (
-              <Pressable key={k.l} onPress={() => router.navigate('/tasks')} style={{ flex: 1 }}>
-                <Card style={s.kpi}><Text style={[s.kpiN, { color: k.c }]}>{k.n}</Text><Text style={{ color: t.dim, fontSize: 13 }}>{k.l}</Text></Card>
+          {/* 1. Над чим працюю */}
+          <Label text={d.now?.doing ? 'Зараз працюю' : 'Почни з цього'} />
+          {d.now ? (
+            <Card style={{ overflow: 'hidden' }}>
+              <Pressable disabled={!d.now.id} onPress={() => d.now?.id && router.navigate(`/clients/${d.now.id}`)}
+                style={({ pressed }) => [s.proj, { borderBottomColor: t.line }, pressed && { opacity: 0.7 }]}>
+                <Logo name={d.now.name} kind={d.now.kind} logo={d.now.logo} size={48} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[s.projN, { color: t.text }]} numberOfLines={1}>{d.now.name}</Text>
+                  <Text style={{ color: kindOf(d.now.kind).color, fontSize: 13, fontWeight: '600' }}>{kindOf(d.now.kind).one}</Text>
+                </View>
+                {d.now.id ? <SymbolView name="chevron.right" size={14} tintColor={t.dim} /> : null}
               </Pressable>
-            ))}
-          </View>
+              {d.now.tasks.map((x, i) => <TaskRow key={x.id} task={{ ...x, client: null, kind: undefined }} onToggle={toggle} onChange={reload} last={i === d.now!.tasks.length - 1} />)}
+            </Card>
+          ) : <Card style={s.empty}><Text style={{ color: t.dim, fontSize: 15 }}>Нічого не в роботі. Додай задачу кнопкою +</Text></Card>}
 
-          {/* Фокус */}
-          <Section title="Фокус на сьогодні" right={`${d.focus.filter((f) => f.status !== 'done').length}`} />
-          <Card>{d.focus.length ? d.focus.map((f, i) => <TaskRow key={f.id} task={f} onToggle={toggle} onChange={reload} last={i === d.focus.length - 1} />) : <Empty text="На сьогодні нічого. Все чисто." />}</Card>
+          {/* 2. Що сьогодні зробив */}
+          <Label text="Сьогодні зробив" right={d.counts.done ? String(d.counts.done) : undefined} />
+          {d.done.length ? (
+            <Card>{d.done.map((x, i) => <TaskRow key={x.id} task={x} onToggle={toggle} onChange={reload} last={i === d.done.length - 1} />)}</Card>
+          ) : <Card style={s.empty}><Text style={{ color: t.dim, fontSize: 15 }}>Поки нічого. Перша закрита задача зʼявиться тут.</Text></Card>}
 
-          {/* Підтверди */}
-          {d.confirms.length ? (
+          {/* 3. Далі */}
+          {d.next.length ? (
             <>
-              <Section title="Підтверди" right={`${d.confirms.length}`} />
-              <Card>
-                {d.confirms.map((c, i) => (
-                  <View key={c.id} style={[s.cf, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
-                    <Text style={{ color: t.dim, fontSize: 13 }}>{c.client} · {c.kind}</Text>
-                    <Text style={{ color: t.text, fontSize: 16 }}>{c.title}</Text>
-                    {c.evidence ? <Text numberOfLines={3} style={{ color: t.dim, fontSize: 14 }}>{c.evidence}</Text> : null}
-                    <View style={s.cfB}>
-                      <Pressable onPress={() => decide(c.id, 'ok')} style={[s.cfBtn, { backgroundColor: t.accent }]}><Text style={{ color: t.onAccent, fontWeight: '600' }}>✓ Так</Text></Pressable>
-                      <Pressable onPress={() => decide(c.id, 'skip')} style={[s.cfBtn, { backgroundColor: t.chip }]}><Text style={{ color: t.text }}>✕ Ні</Text></Pressable>
-                    </View>
-                  </View>
-                ))}
-              </Card>
+              <Label text="Далі" right={d.counts.open > d.next.length ? `усі ${d.counts.open}` : undefined} onRight={() => router.navigate('/tasks')} />
+              <Card>{d.next.map((x, i) => <TaskRow key={x.id} task={x} onToggle={toggle} onChange={reload} last={i === d.next.length - 1} />)}</Card>
             </>
           ) : null}
 
-          {/* Гроші: тільки суть — скільки прийшло і скільки винні */}
-          <Section title={`Гроші · ${d.money.month}`} />
-          <Card style={s.money}>
-            <View style={s.moneyI}><Text style={{ color: t.dim, fontSize: 13 }}>отримано</Text><Text style={[s.moneyV, { color: t.ok }]}>{d.money.received}</Text></View>
-            <View style={s.moneyI}><Text style={{ color: t.dim, fontSize: 13 }}>мені винні</Text><Text style={[s.moneyV, { color: d.money.debt ? t.bad : t.text }]}>{d.money.debt ?? '—'}</Text></View>
-          </Card>
-
-          {/* Борги */}
-          {d.debts.length ? (
+          {/* 4. Що покращити */}
+          {d.improve.length ? (
             <>
-              <Section title="Хто винен" />
+              <Label text="Що покращити" />
               <Card>
-                {d.debts.map((x, i) => (
-                  <View key={x.id} style={[s.debt, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
-                    <Text style={{ color: t.text, fontSize: 16, flex: 1 }}>{x.client}</Text>
-                    <Text style={{ color: t.bad, fontSize: 16, fontWeight: '600' }}>{x.amount}</Text>
-                    <Text style={{ color: t.dim, fontSize: 13, width: 70, textAlign: 'right' }}>{x.days} дн.</Text>
-                  </View>
+                {d.improve.map((x, i) => (
+                  <Pressable key={x.key} onPress={() => (x.to ? go(x.to) : Alert.alert(x.text, x.why))} onLongPress={() => x.why && Alert.alert(x.text, x.why)}
+                    style={({ pressed }) => [s.imp, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }, pressed && { opacity: 0.7 }]}>
+                    <View style={[s.dot, { backgroundColor: x.bad ? t.bad : t.warn }]} />
+                    <Text style={{ color: t.text, fontSize: 16, flex: 1 }}>{x.text}</Text>
+                    <SymbolView name="chevron.right" size={13} tintColor={t.dim} />
+                  </Pressable>
                 ))}
               </Card>
             </>
@@ -154,37 +100,25 @@ export default function Center() {
   );
 }
 
-function Stat({ l, v, c }: { l: string; v: string | number; c?: string }) {
+function Label({ text, right, onRight }: { text: string; right?: string; onRight?: () => void }) {
   const t = useTheme();
   return (
-    <View style={s.stat}>
-      <Text style={{ color: t.dim, fontSize: 13 }}>{l}</Text>
-      <Text style={{ color: c ?? t.text, fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{v}</Text>
+    <View style={s.label}>
+      <Text style={[s.labelT, { color: t.dim }]}>{text}</Text>
+      {right ? <Text onPress={onRight} style={{ color: onRight ? t.accent : t.dim, fontSize: 14, fontWeight: '600' }}>{right}</Text> : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  chatBtn: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, marginTop: 14 },
-  page: { padding: 16, paddingBottom: 180 },
-  kicker: { fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: '600' },
-  gear: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  h1: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
-  imp: { flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' },
-  impN: { width: 24, height: 24, borderRadius: 12, overflow: 'hidden', textAlign: 'center', lineHeight: 24, fontWeight: '700', fontSize: 13 },
-  impT: { flex: 1, fontSize: 16, lineHeight: 21 },
-  kpis: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  kpi: { padding: 12, gap: 2 },
-  kpiN: { fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  cf: { padding: 14, gap: 4 },
-  cfB: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  cfBtn: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
-  money: { flexDirection: 'row', flexWrap: 'wrap', padding: 6 },
-  moneyI: { width: '50%', padding: 8, gap: 2 },
-  moneyV: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  bizN: { fontSize: 17, fontWeight: '700' },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
-  stat: { width: '50%', gap: 1 },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  debt: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 10 },
+  page: { padding: 16, paddingBottom: 200 },
+  kicker: { fontSize: 13, fontWeight: '600' },
+  h1: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
+  label: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 24, marginBottom: 8, paddingHorizontal: 4 },
+  labelT: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+  proj: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  projN: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  empty: { padding: 16 },
+  imp: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
 });

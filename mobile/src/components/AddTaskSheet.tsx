@@ -93,6 +93,6 @@ const s = StyleSheet.create({
   input: { fontSize: 20, fontWeight: '500', minHeight: 60 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  fab: { position: 'absolute', right: 20, bottom: 104, width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center',
+  fab: { position: 'absolute', right: 20, bottom: 124, width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center',
     shadowColor: '#FF5A1F', shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
 });
