@@ -8,6 +8,8 @@ import TaskSheet from '@/components/TaskSheet';
 import AddTaskSheet from '@/components/AddTaskSheet';
 import Settings from '@/components/Settings';
 import { SafeBox } from '@/components/SafeBox';
+import { addTaskSheet, settingsSheet } from '@/lib/events';
+import { closeTask } from '@/lib/taskSheet';
 import { loadThemePref } from '@/lib/prefs';
 import { loadToken, useToken } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
@@ -40,9 +42,9 @@ export default function Root() {
         <NativeTabs.Trigger.Icon sf={{ default: 'square.stack', selected: 'square.stack.fill' }} />
       </NativeTabs.Trigger>
     </NativeTabs>
-    <SafeBox name="Задача"><TaskSheet /></SafeBox>
-    <SafeBox name="Нова задача"><AddTaskSheet /></SafeBox>
-    <SafeBox name="Налаштування"><Settings /></SafeBox>
+    <SafeBox name="Задача" onReset={closeTask}><TaskSheet /></SafeBox>
+    <SafeBox name="Нова задача" onReset={addTaskSheet.close}><AddTaskSheet /></SafeBox>
+    <SafeBox name="Налаштування" onReset={settingsSheet.close}><Settings /></SafeBox>
     </GestureHandlerRootView>
   );
 }
