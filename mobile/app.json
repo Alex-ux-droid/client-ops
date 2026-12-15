@@ -2,7 +2,7 @@
   "expo": {
     "name": "Client Ops",
     "slug": "client-ops",
-    "version": "1.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "clientops",
@@ -29,12 +29,6 @@
           "backgroundColor": "#04060a",
           "image": "./assets/splash.png",
           "imageWidth": 160
-        }
-      ],
-      [
-        "expo-notifications",
-        {
-          "color": "#FF5A1F"
         }
       ]
     ],
