@@ -1,8 +1,9 @@
-// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Центр, Задачі).
+// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Центр, Задачі, Джері, Клієнти) + картка задачі поверх усього.
 import { NativeTabs } from 'expo-router/native-tabs';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import Login from '@/components/Login';
+import TaskSheet from '@/components/TaskSheet';
 import { loadToken, useToken } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
 
@@ -15,6 +16,7 @@ export default function Root() {
   if (token === undefined) return null;
   if (!token) return <Login />;
   return (
+    <>
     <NativeTabs tintColor={t.accent}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Центр</NativeTabs.Trigger.Label>
@@ -24,6 +26,16 @@ export default function Root() {
         <NativeTabs.Trigger.Label>Задачі</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'checklist', selected: 'checklist' }} />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="jerry">
+        <NativeTabs.Trigger.Label>Джері</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.text.bubble.right', selected: 'bubble.left.and.text.bubble.right.fill' }} />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="clients">
+        <NativeTabs.Trigger.Label>Клієнти</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} />
+      </NativeTabs.Trigger>
     </NativeTabs>
+    <TaskSheet />
+    </>
   );
 }
