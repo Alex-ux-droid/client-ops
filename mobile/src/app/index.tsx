@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ProgressBar } from '@/components/motion';
 import { Card, ErrorBar, Group, IconBtn, Loading, Screen, Sep, TaskRow, type Task } from '@/components/ui';
 import { useData } from '@/lib/api';
 import { reviewSheet, useOnTasksChanged } from '@/lib/events';
@@ -65,7 +66,7 @@ export default function HomeScreen() {
           {main ? <MainBlock key={`${main.id}:${main.status}:${main.spent ?? 0}`} task={main} /> : null}
 
           <Group title="Задачі на сьогодні" count={list.length || undefined}>
-            {list.length ? list.map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} />) : null}
+            {list.length ? list.map((x, i) => <TaskRow key={x.id} task={x} index={i} first={i === 0} />) : null}
           </Group>
           {!list.length && !main ? (
             <Card style={{ marginTop: SP.l }}><AllClear /></Card>
@@ -166,9 +167,7 @@ function MyDayInner({ d }: { d: Today }) {
           <Text style={[TYPE.headline, { color }]}>{label}</Text>
           <Text style={[TYPE.foot, { color: t.dim, fontVariant: ['tabular-nums'] }]}>{day.score}%</Text>
         </View>
-        <View style={[s.bar, { backgroundColor: t.fill }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: day.score }}>
-          <View style={[s.barFill, { width: `${Math.max(day.score, day.score ? 4 : 0)}%`, backgroundColor: day.mood === 'good' ? t.ok : t.text }]} />
-        </View>
+        <ProgressBar value={Math.max(day.score, day.score ? 4 : 0) / 100} height={8} color={day.mood === 'good' ? t.ok : t.text} />
         <View style={{ flexDirection: 'row', gap: SP.l }}>
           <Mini icon="checkmark.circle" text={`${day.done} з ${day.planned} задач`} />
           <Mini icon="clock" text={day.minutes ? `${mins(day.minutes)} з ${mins(day.targetMinutes)}` : 'таймер не вмикав'} />
@@ -218,8 +217,6 @@ const s = StyleSheet.create({
   main: { borderRadius: R.card, marginTop: SP.m, overflow: 'hidden', borderCurve: 'continuous' },
   mainActs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
   mainBtn: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', minHeight: 46 },
-  bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 4 },
   line: { flexDirection: 'row', alignItems: 'center', gap: SP.s, paddingHorizontal: SP.l, paddingVertical: SP.s + 2, minHeight: 48 },
   time: { width: 42, fontVariant: ['tabular-nums'] },
   more: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },

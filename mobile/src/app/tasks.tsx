@@ -9,7 +9,7 @@ import { ActionSheetIOS, Alert, Pressable, RefreshControl, StyleSheet, Text, Tex
 import { NestedReorderableList, ScrollViewContainer, reorderItems, useReorderableDrag, type ReorderableListReorderEvent } from 'react-native-reorderable-list';
 import { Card, Empty, ErrorBar, Header, IconBtn, Loading, Segmented, Sep, TaskMeta, TaskRow, type Task } from '@/components/ui';
 import { Logo } from '@/components/Logo';
-import { ProgressBar } from '@/components/motion';
+import { CheckCircle, ProgressBar } from '@/components/motion';
 import { api, useData } from '@/lib/api';
 import { tasksChanged, useOnTasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
@@ -197,10 +197,7 @@ function GoalBlock({ g, first, period, showDone }: { g: Goal; first: boolean; pe
     <View>
       {!first ? <Sep /> : null}
       <View style={s.goal}>
-        <Pressable hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: g.done }} accessibilityLabel="Ціль досягнута"
-          onPress={() => planOp({ op: 'goal_edit', id: g.id, done: !g.done })} style={s.check}>
-          <SymbolView name={g.done ? 'checkmark.circle.fill' : 'target'} size={24} tintColor={g.done ? t.ok : t.text} />
-        </Pressable>
+        <CheckCircle done={g.done} icon="target" onToggle={() => planOp({ op: 'goal_edit', id: g.id, done: !g.done })} />
         <Pressable style={{ flex: 1, gap: 6, paddingVertical: SP.m }} onPress={() => { Haptics.selectionAsync(); setOpen((v) => !v); }} onLongPress={menu} delayLongPress={300}>
           <Text style={[TYPE.headline, { color: g.done ? t.dim : t.text }, g.done && { textDecorationLine: 'line-through' }]} numberOfLines={3}>{g.title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SP.s }}>

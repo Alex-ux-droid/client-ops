@@ -6,6 +6,7 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ProgressBar } from '@/components/motion';
 import { Card, ErrorBar, Group, Loading, Row, TaskRow, type Task } from '@/components/ui';
 import { api, useData } from '@/lib/api';
 import { reviewSheet, tasksChanged, useOnTasksChanged, useReviewSheet } from '@/lib/events';
@@ -78,7 +79,7 @@ function Body() {
                 <Text style={[TYPE.title, { color: INK.text }]}>{doneN} {plural(doneN, 'задача', 'задачі', 'задач')} зроблено</Text>
                 {d.minutes ? <Text style={[TYPE.sub, { color: INK.text2 }]}>{mins(d.minutes)}</Text> : null}
               </View>
-              <View style={[s.track, { backgroundColor: INK.fill }]}><View style={[s.fill, { width: `${Math.round(share * 100)}%`, backgroundColor: INK.ok }]} /></View>
+              <ProgressBar value={share} height={8} track={INK.fill} color={INK.ok} />
               <Text style={[TYPE.foot, { color: INK.text2 }]}>
                 {leftN ? `Лишилось ${leftN}. Закрий, перенеси на завтра — і день чистий.` : doneN ? 'Усе на сьогодні закрито. Сильний день.' : 'На сьогодні нічого не було заплановано.'}
               </Text>
@@ -127,8 +128,6 @@ function Body() {
 const s = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 6 },
   page: { paddingHorizontal: SP.screen, paddingTop: SP.m, paddingBottom: SP.xxl * 2 },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
   hint: { marginTop: SP.s, paddingHorizontal: SP.xs },
   add: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l },
   closeBtn: { marginTop: SP.xl, minHeight: 52, borderRadius: R.card, flexDirection: 'row', gap: SP.s, alignItems: 'center', justifyContent: 'center' },
