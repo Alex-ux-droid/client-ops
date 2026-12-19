@@ -286,3 +286,9 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - Тапи: `clientops://widget?task=ID` / `?day=…` → `mobile/src/app/+native-intent.tsx` (картка задачі / вкладка задач).
 - Розміри: small (задачі), medium (місяць + задачі), large (місяць зверху). Фон #18191B, сьогодні — білий кружок, крапка = є задачі, червона = прострочено.
 - Версію (1.1.0) НЕ піднімали: JS віджета захищений try/catch (у старій збірці модуля нема — тихо нічого), тож OTA іде і на стару, і на нову збірку. Нова збірка — `ios.yml` з mode=build. `link-project.mjs` вписує `ios.appleTeamId` з `EXPO_APPLE_TEAM_ID` (потрібно плагіну для підпису віджета). Swift тут не компілюється (нема macOS) — перша збірка в EAS і є перевіркою.
+
+
+## iPhone: швидке додавання голосом (19.12)
+- Велика «+» (`QuickFab` у `mobile/src/components/QuickAdd.tsx`), абсолютна над NativeTabs (`bottom = insets.bottom + 60`), на всіх вкладках; маленькі «+» у шапках Сьогодні/Задачі прибрано, старий `AddTaskSheet.tsx` видалено. `addTaskSheet.open(clientId, text)` відкриває `QuickAdd` (text=true — без голосу, так відкриває довгий тап).
+- Попап: запис → `POST /api/mobile/quick` multipart `audio` (ElevenLabs `transcribe`) → розбір `askJson` (Kyiv-дата/день тижня, список активних проєктів) → чернетки `{title, due_date, due_time, client_id, priority}`; `{text}` — розбір тексту; `{tasks:[...]}` — створення (нормалізація ще раз на сервері). До «Додати» в базу нічого не пишеться.
+- Мікрофон: `expo-audio` (нативний). `lib/recorder.ts` вантажить його лише якщо `requireOptionalNativeModule('ExpoAudio')` є → стара збірка 1.1.0 без модуля НЕ падає, а показує поле з iOS-диктовкою. Тому version НЕ піднімали: одна OTA для старої і нової збірки; мікрофон кнопкою — після нової збірки (ios.yml, mode=build). Дозвіл мікрофона — плагін `expo-audio` у app.json.
