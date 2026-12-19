@@ -8,7 +8,7 @@ import { ActionSheetIOS, Alert, Pressable, RefreshControl, StyleSheet, Text, Tex
 import { NestedReorderableList, ScrollViewContainer, reorderItems, useReorderableDrag, type ReorderableListReorderEvent } from 'react-native-reorderable-list';
 import { Card, Chip, ChipRow, Empty, ErrorBar, Group, Header, IconBtn, Loading, Search, Sep, TaskMeta, TaskRow, type Task } from '@/components/ui';
 import { api, useData } from '@/lib/api';
-import { addTaskSheet, tasksChanged, useOnTasksChanged } from '@/lib/events';
+import { tasksChanged, useOnTasksChanged } from '@/lib/events';
 import { kindOf } from '@/lib/kinds';
 import { openTask } from '@/lib/taskSheet';
 import { kyivDay } from '@/lib/taskOps';
@@ -85,7 +85,6 @@ export default function TasksScreen() {
       contentContainerStyle={s.page} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
       <Header title="Задачі" sub={data ? `відкрито ${openCount} · сьогодні закрив ${data.doneToday}` : ''}>
         <IconBtn icon="arrow.up.arrow.down" label="Порядок черги" tint={order ? t.accent : undefined} onPress={() => setOrder((v) => !v)} />
-        <IconBtn icon="plus" label="Нова задача" filled onPress={() => addTaskSheet.open(proj?.id ?? null)} />
       </Header>
       <ErrorBar error={error} hasData={!!data} onRetry={() => reload(true)} />
 

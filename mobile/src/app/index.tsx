@@ -6,10 +6,10 @@ import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Card, ErrorBar, Group, Header, IconBtn, Loading, Row, Screen, Sep, Stat, TaskMeta, TaskRow, type Task } from '@/components/ui';
+import { Card, ErrorBar, Group, Header, Loading, Row, Screen, Sep, Stat, TaskMeta, TaskRow, type Task } from '@/components/ui';
 import { Logo } from '@/components/Logo';
 import { useData } from '@/lib/api';
-import { addTaskSheet, useOnTasksChanged } from '@/lib/events';
+import { useOnTasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
 import { mins, startPause, toggleDone } from '@/lib/taskOps';
 import { R, SP, TYPE, useTheme } from '@/lib/theme';
@@ -38,9 +38,7 @@ export default function TodayScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={() => reload(true)}>
-      <Header title={d?.greeting ?? 'Сьогодні'} sub={d?.date ?? ''}>
-        <IconBtn icon="plus" label="Нова задача" filled onPress={() => addTaskSheet.open()} />
-      </Header>
+      <Header title={d?.greeting ?? 'Сьогодні'} sub={d?.date ?? ''} />
       <ErrorBar error={error} hasData={!!d} onRetry={() => reload(true)} />
       {!d ? (error ? null : <Loading />) : (
         <>

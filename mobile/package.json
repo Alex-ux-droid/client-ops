@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "expo": "~58.1.3",
+    "expo-audio": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-haptics": "~58.0.8",
     "expo-linking": "~58.0.17",
