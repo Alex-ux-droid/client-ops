@@ -128,7 +128,7 @@ export default function TasksScreen() {
                 return (
                   <Group key={g.k} title={g.l} count={rows.length} tint={g.k === 'doing' ? t.ok : undefined}
                     action={isDone && only !== 'done' ? (showDone ? 'Сховати' : 'Показати') : undefined} onAction={() => setShowDone((v) => !v)}>
-                    {open ? rows.slice(0, isDone ? 40 : 200).map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} hideProject={!!proj} />)
+                    {open ? rows.slice(0, isDone ? 40 : 200).map((x, i) => <TaskRow key={x.id} task={x} index={i} first={i === 0} hideProject={!!proj} />)
                       : <Empty text={`За 7 днів: ${rows.length}`} />}
                   </Group>
                 );

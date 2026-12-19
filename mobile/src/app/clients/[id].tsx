@@ -25,10 +25,10 @@ type Client = {
   tasks: Task[]; done: Task[]; work: { id: number; at: string; what: string; result: string }[];
   chat?: { id: number; role: string; text: string; at: string }[];
 };
-type Tab = 'overview' | 'tasks' | 'money' | 'progress' | 'tech' | 'notes' | 'history' | 'jerry';
+type Tab = 'overview' | 'tasks' | 'money' | 'progress' | 'tech' | 'notes' | 'history';
 const TABS: { k: Tab; l: string }[] = [
   { k: 'overview', l: 'Огляд' }, { k: 'tasks', l: 'Задачі' }, { k: 'money', l: 'Гроші' }, { k: 'progress', l: 'Прогрес' },
-  { k: 'tech', l: 'Техніка' }, { k: 'notes', l: 'Нотатки' }, { k: 'history', l: 'Історія' }, { k: 'jerry', l: 'Джері' },
+  { k: 'tech', l: 'Техніка' }, { k: 'notes', l: 'Нотатки' }, { k: 'history', l: 'Історія' },
 ];
 const arrow = (d: number | null) => (d == null ? '' : ` ${d > 0 ? '↑' : d < 0 ? '↓' : ''}${Math.abs(d)}%`);
 const ua = (d: string) => d.slice(0, 10).split('-').reverse().slice(0, 2).join('.');
@@ -51,7 +51,6 @@ export default function ProjectCard() {
       await api('/api/mobile/clients/' + c.id, { method: 'PATCH', body: { kind: opts[i].k } }).catch((e) => { Alert.alert('Не вийшло', String(e.message)); reload(); });
     });
   };
-  const jerry = () => router.navigate({ pathname: '/jerry', params: { client: String(c?.id ?? '') } });
 
   return (
     <>
@@ -77,7 +76,6 @@ export default function ProjectCard() {
 
             {/* Дії */}
             <View style={s.acts}>
-              <Act icon="sparkles" text="Джері" onPress={jerry} />
               <Act icon="text.bubble" text="Що нового" onPress={() => sharePrompt('update', c.id)} />
               {c.phone ? <Act icon="phone.fill" text="Дзвінок" onPress={() => Linking.openURL(`tel:${c.phone.replace(/[^\d+]/g, '')}`)} /> : null}
               {c.phone ? <Act icon="paperplane.fill" text="Telegram" onPress={() => Linking.openURL(`https://t.me/+${c.phone.replace(/\D/g, '')}`)} /> : null}
@@ -95,7 +93,6 @@ export default function ProjectCard() {
             {tab === 'tech' ? <Tech c={c} /> : null}
             {tab === 'notes' ? <Notes c={c} /> : null}
             {tab === 'history' ? <History c={c} /> : null}
-            {tab === 'jerry' ? <Dialogs c={c} open={jerry} /> : null}
           </>
         )}
       </Screen>
@@ -135,7 +132,7 @@ function Overview({ c, go }: { c: Client; go: (t: Tab) => void }) {
       ) : null}
       {top.length ? (
         <Group title="Задачі" count={c.tasks.length} action={c.tasks.length > 3 ? 'Усі' : undefined} onAction={() => go('tasks')}>
-          {top.map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} hideProject />)}
+          {top.map((x, i) => <TaskRow key={x.id} task={x} index={i} first={i === 0} hideProject />)}
         </Group>
       ) : null}
       {c.ads || c.crm ? <Numbers c={c} /> : null}
@@ -186,7 +183,7 @@ function Tasks({ c }: { c: Client }) {
         </View>
       </Card>
       <Group title="Відкриті" count={c.tasks.length}>
-        {c.tasks.length ? c.tasks.map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} hideProject />) : null}
+        {c.tasks.length ? c.tasks.map((x, i) => <TaskRow key={x.id} task={x} index={i} first={i === 0} hideProject />) : null}
       </Group>
       {!c.tasks.length ? <Empty text="Відкритих задач нема." icon="checkmark.circle" /> : null}
       {c.done.length ? (
@@ -295,25 +292,6 @@ function History({ c }: { c: Client }) {
   );
 }
 
-function Dialogs({ c, open }: { c: Client; open: () => void }) {
-  const t = useTheme();
-  const chat = c.chat ?? [];
-  return (
-    <>
-      <Pressable onPress={open} style={({ pressed }) => [s.jerryBtn, { backgroundColor: t.accent }, pressed && { opacity: 0.8 }]}>
-        <SymbolView name="sparkles" size={18} tintColor={t.onAccent} />
-        <Text style={[TYPE.headline, { color: t.onAccent }]}>Відкрити діалог з Джері</Text>
-      </Pressable>
-      <Group title="Останні повідомлення">
-        {chat.length ? chat.slice().reverse().map((m, i) => (
-          <Row key={m.id} first={i === 0} icon={m.role === 'user' ? 'person.fill' : 'sparkles'} 
-            title={m.text} sub={`${ua(m.at)} ${m.at.slice(11, 16)}`} numberOfLines={3} onPress={open} />
-        )) : null}
-      </Group>
-      {!chat.length ? <Empty text="З Джері про цей проєкт ще не говорили." icon="bubble.left.and.bubble.right" /> : null}
-    </>
-  );
-}
 
 function Act({ icon, text, onPress }: { icon: SFSymbol; text: string; onPress: () => void }) {
   const t = useTheme();
@@ -333,5 +311,4 @@ const s = StyleSheet.create({
   stats: { flexDirection: 'row', gap: SP.s, marginTop: SP.l },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l, minHeight: 52 },
   work: { flexDirection: 'row', gap: SP.s, padding: SP.l },
-  jerryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SP.s, minHeight: 48, borderRadius: R.card, marginTop: SP.l },
 });
