@@ -15,6 +15,11 @@
       },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.alexbentsa.clientops"
+        ]
       }
     },
     "runtimeVersion": {
@@ -36,7 +41,8 @@
         {
           "color": "#FF5A1F"
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,
