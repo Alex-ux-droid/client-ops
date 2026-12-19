@@ -5,8 +5,8 @@
 // Відступи — сітка 4/8 (SP), заокруглення помірні (R), шрифт — системний SF Pro (fontFamily не задаємо), розміри — TYPE.
 import { createContext, createElement, type ReactNode, useContext } from 'react';
 
-/** Темний асфальт — колір блоків (той самий, що в бічному меню веб-версії). */
-export const ASPHALT = '#23272D';
+/** Темний асфальт — колір блоків: майже чорний з ледь сірим відтінком (Саша 19.12: «ще темніший»). */
+export const ASPHALT = '#18191B';
 
 const PAGE = {
   bg: '#FFFFFF', card: ASPHALT, raised: '#FFFFFF', field: '#F2F3F5', text: '#0E0F11', text2: 'rgba(14, 15, 17, 0.68)', dim: '#8B9098', line: 'rgba(14, 15, 17, 0.10)',
@@ -18,7 +18,7 @@ const PAGE = {
 export type Theme = typeof PAGE;
 /** Палітра всередині темного блоку. */
 export const INK: Theme = {
-  bg: ASPHALT, card: ASPHALT, raised: '#30353C', field: 'rgba(255, 255, 255, 0.08)', text: '#FFFFFF', text2: 'rgba(255, 255, 255, 0.74)', dim: '#8E949C', line: 'rgba(255, 255, 255, 0.09)',
+  bg: ASPHALT, card: ASPHALT, raised: '#26282B', field: 'rgba(255, 255, 255, 0.08)', text: '#FFFFFF', text2: 'rgba(255, 255, 255, 0.74)', dim: '#8E949C', line: 'rgba(255, 255, 255, 0.09)',
   accent: '#FFFFFF', onAccent: '#0E0F11', accentSoft: 'rgba(255, 255, 255, 0.12)',
   ink: '#FFFFFF', onInk: '#0E0F11',
   ok: '#34D46B', warn: '#F2B21B', bad: '#FF5A4E', chip: 'rgba(255, 255, 255, 0.10)', fill: 'rgba(255, 255, 255, 0.08)',
