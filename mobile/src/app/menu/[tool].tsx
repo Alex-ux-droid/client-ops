@@ -12,7 +12,7 @@ import { APP_VERSION } from '@/lib/config';
 import { tasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
 import { mins } from '@/lib/taskOps';
-import { R, SP, TYPE, useTheme } from '@/lib/theme';
+import { INK, R, SP, TYPE, useTheme } from '@/lib/theme';
 
 const TITLES: Record<string, string> = {
   confirm: 'Підтверди', errors: 'Помилки', monitor: 'Моніторинг', finance: 'Фінанси', progress: 'Прогрес', history: 'Історія подій',
@@ -71,12 +71,12 @@ function Confirm({ d, set }: { d: { items: CItem[] }; set: (f: (x: { items: CIte
     <>
       {d.items.map((c) => (
         <Card key={c.id} style={{ padding: SP.l, marginTop: SP.m, gap: SP.xs }}>
-          <Text style={[TYPE.foot, { color: t.dim }]}>{[c.client, c.kind].filter(Boolean).join(' · ')}</Text>
-          <Text style={[TYPE.body, { color: t.text }]}>{c.title}</Text>
-          {c.evidence ? <Text numberOfLines={4} style={[TYPE.foot, { color: t.dim }]}>{c.evidence}</Text> : null}
+          <Text style={[TYPE.foot, { color: INK.dim }]}>{[c.client, c.kind].filter(Boolean).join(' · ')}</Text>
+          <Text style={[TYPE.body, { color: INK.text }]}>{c.title}</Text>
+          {c.evidence ? <Text numberOfLines={4} style={[TYPE.foot, { color: INK.dim }]}>{c.evidence}</Text> : null}
           <View style={s.two}>
-            <Pressable onPress={() => decide(c.id, 'ok')} style={[btn(t), { flex: 1 }]}><Text style={[TYPE.headline, { color: t.onAccent }]}>Так</Text></Pressable>
-            <Pressable onPress={() => decide(c.id, 'skip')} style={[btn(t), { flex: 1, backgroundColor: t.fill }]}><Text style={[TYPE.headline, { color: t.text }]}>Ні</Text></Pressable>
+            <Pressable onPress={() => decide(c.id, 'ok')} style={[btn(INK), { flex: 1 }]}><Text style={[TYPE.headline, { color: INK.onAccent }]}>Так</Text></Pressable>
+            <Pressable onPress={() => decide(c.id, 'skip')} style={[btn(INK), { flex: 1, backgroundColor: INK.fill }]}><Text style={[TYPE.headline, { color: INK.text }]}>Ні</Text></Pressable>
           </View>
         </Card>
       ))}
@@ -107,17 +107,17 @@ function Errors({ d }: { d: { groups: EG[] } }) {
         return (
           <Group key={L.k} title={L.l} count={rows.length} tint={L.k === 'critical' ? t.bad : undefined}
             action={L.k === 'resolved' ? (showResolved ? 'Сховати' : 'Показати') : undefined} onAction={() => setShowResolved((v) => !v)}>
-            {hidden ? <Row first icon={L.icon} iconColor={t.ok} title={`Виправлено за 30 днів: ${rows.length}`} chevron={false} /> : rows.map((g, i) => (
+            {hidden ? <Row first icon={L.icon} iconColor={INK.ok} title={`Виправлено за 30 днів: ${rows.length}`} chevron={false} /> : rows.map((g, i) => (
               <View key={g.key}>
                 <Row first={i === 0} icon={L.icon} iconColor={color(g.level)} title={g.cause} numberOfLines={2}
                   sub={[g.system, g.hits > 1 ? `${g.hits} разів` : '', g.count > 1 ? `${g.count} випадки` : '', `востаннє ${dmt(g.last)}`].filter(Boolean).join(' · ')}
                   onPress={() => setOpen(open === g.key ? null : g.key)} />
                 {open === g.key ? (
-                  <View style={[s.detail, { backgroundColor: t.fill }]}>
-                    {g.what ? <Text style={[TYPE.foot, { color: t.text }]}>{g.what}</Text> : null}
-                    {g.todo && g.level !== 'resolved' ? <Text style={[TYPE.foot, { color: t.text }]}><Text style={{ fontWeight: '600' }}>Що зробити: </Text>{g.todo}</Text> : null}
-                    {g.note ? <Text style={[TYPE.foot, { color: t.dim }]}>{g.note}</Text> : null}
-                    <Text style={[TYPE.cap, { color: t.dim }]}>Вперше: {dmt(g.first)}</Text>
+                  <View style={[s.detail, { backgroundColor: INK.fill }]}>
+                    {g.what ? <Text style={[TYPE.foot, { color: INK.text }]}>{g.what}</Text> : null}
+                    {g.todo && g.level !== 'resolved' ? <Text style={[TYPE.foot, { color: INK.text }]}><Text style={{ fontWeight: '600' }}>Що зробити: </Text>{g.todo}</Text> : null}
+                    {g.note ? <Text style={[TYPE.foot, { color: INK.dim }]}>{g.note}</Text> : null}
+                    <Text style={[TYPE.cap, { color: INK.dim }]}>Вперше: {dmt(g.first)}</Text>
                   </View>
                 ) : null}
               </View>
@@ -137,15 +137,15 @@ function Monitor({ d }: { d: Mon }) {
   return (
     <>
       <Group title="Сервер" style={{ marginTop: SP.l }}>
-        <Row first icon="server.rack" iconColor={t.ok} title="Client Ops" sub={`працює ${up}`} chevron={false} />
-        <Row icon="sparkles" iconColor={d.server.aiKey ? t.ok : t.bad} title="ШІ (Джері)" value={d.server.aiKey ? d.server.model : 'нема ключа'} valueColor={d.server.aiKey ? undefined : t.bad} chevron={false} />
-        <Row icon="cylinder.split.1x2" iconColor={t.dim} title="База" value={`${Math.round(d.server.dbKb / 1024)} МБ`} chevron={false} />
-        <Row icon="arrow.down.circle" iconColor={t.dim} title="Оновлено" sub={d.server.message} value={dmt(d.server.updated)} chevron={false} />
+        <Row first icon="server.rack" iconColor={INK.ok} title="Client Ops" sub={`працює ${up}`} chevron={false} />
+        <Row icon="sparkles" iconColor={d.server.aiKey ? INK.ok : INK.bad} title="ШІ (Джері)" value={d.server.aiKey ? d.server.model : 'нема ключа'} valueColor={d.server.aiKey ? undefined : INK.bad} chevron={false} />
+        <Row icon="cylinder.split.1x2" title="База" value={`${Math.round(d.server.dbKb / 1024)} МБ`} chevron={false} />
+        <Row icon="arrow.down.circle" title="Оновлено" sub={d.server.message} value={dmt(d.server.updated)} chevron={false} />
       </Group>
       <Group title="Програми" count={d.systems.length || undefined}>
         {d.systems.length ? d.systems.map((p, i) => (
-          <Row key={p.id} first={i === 0} icon={p.errors ? 'exclamationmark.triangle.fill' : 'checkmark.circle.fill'} iconColor={p.errors ? t.bad : t.ok}
-            title={p.name} sub={p.lastEvent ? `остання подія ${dmt(p.lastEvent)}` : 'подій ще не було'} value={p.errors ? `помилок ${p.errors}` : undefined} valueColor={t.bad}
+          <Row key={p.id} first={i === 0} icon={p.errors ? 'exclamationmark.triangle.fill' : 'checkmark.circle.fill'} iconColor={p.errors ? INK.bad : INK.ok}
+            title={p.name} sub={p.lastEvent ? `остання подія ${dmt(p.lastEvent)}` : 'подій ще не було'} value={p.errors ? `помилок ${p.errors}` : undefined} valueColor={INK.bad}
             onPress={p.errors ? () => router.push('/menu/errors') : undefined} />
         )) : null}
       </Group>
@@ -167,14 +167,14 @@ function Finance({ d }: { d: Fin }) {
       </View>
       <Group title="Борги" tint={t.bad} count={d.debts.length || undefined}>
         {d.debts.length ? d.debts.map((p, i) => (
-          <Row key={p.id} first={i === 0} left={<Logo name={p.client} logo={p.logo} size={28} />} title={p.client} sub={`прострочено ${p.days} дн.`} value={p.amount} valueColor={t.bad} onPress={() => router.push(`/clients/${p.clientId}`)} />
+          <Row key={p.id} first={i === 0} left={<Logo name={p.client} logo={p.logo} size={28} />} title={p.client} sub={`прострочено ${p.days} дн.`} value={p.amount} valueColor={INK.bad} onPress={() => router.push(`/clients/${p.clientId}`)} />
         )) : null}
       </Group>
       <Group title="Очікуються" count={d.upcoming.length || undefined}>
-        {d.upcoming.length ? d.upcoming.map((p, i) => <Row key={p.id} first={i === 0} icon="calendar" iconColor={t.dim} title={p.client} sub={dm(p.due)} value={p.amount} onPress={() => router.push(`/clients/${p.clientId}`)} />) : null}
+        {d.upcoming.length ? d.upcoming.map((p, i) => <Row key={p.id} first={i === 0} icon="calendar" title={p.client} sub={dm(p.due)} value={p.amount} onPress={() => router.push(`/clients/${p.clientId}`)} />) : null}
       </Group>
       <Group title="Хто заплатив цього місяця">
-        {d.clients.length ? d.clients.map((c, i) => <Row key={c.id} first={i === 0} icon="checkmark.circle.fill" iconColor={t.ok} title={c.name} value={c.received} onPress={() => router.push(`/clients/${c.id}`)} />) : null}
+        {d.clients.length ? d.clients.map((c, i) => <Row key={c.id} first={i === 0} icon="checkmark.circle.fill" iconColor={INK.ok} title={c.name} value={c.received} onPress={() => router.push(`/clients/${c.id}`)} />) : null}
       </Group>
       {!d.debts.length && !d.upcoming.length && !d.clients.length ? <Empty text="Оплат цього місяця ще нема." icon="banknote" /> : null}
     </>
@@ -198,9 +198,9 @@ function Progress({ d }: { d: Prog }) {
         <View style={s.chart} accessibilityLabel={`Закрито задач по днях: ${d.days.map((x) => x.n).join(', ')}`}>
           {d.days.map((x, i) => (
             <View key={x.d} style={s.barCol}>
-              <Text style={[TYPE.cap, { color: t.dim, fontVariant: ['tabular-nums'] }]}>{x.n || ''}</Text>
-              <View style={[s.bar, { height: 4 + (x.n / max) * 84, backgroundColor: i >= 7 ? t.accent : t.fill }]} />
-              <Text style={[TYPE.cap, { color: t.dim, fontSize: 10 }]}>{x.d.slice(8, 10)}</Text>
+              <Text style={[TYPE.cap, { color: INK.dim, fontVariant: ['tabular-nums'] }]}>{x.n || ''}</Text>
+              <View style={[s.bar, { height: 4 + (x.n / max) * 84, backgroundColor: i >= 7 ? INK.accent : INK.fill }]} />
+              <Text style={[TYPE.cap, { color: INK.dim, fontSize: 10 }]}>{x.d.slice(8, 10)}</Text>
             </View>
           ))}
         </View>
@@ -227,10 +227,10 @@ function History({ d }: { d: { items: { id: number; clientId: number | null; cli
             {rows.map((w, i) => (
               <View key={w.id}>
                 {i > 0 ? <Sep /> : null}
-                <Pressable disabled={!w.clientId} onPress={() => router.push(`/clients/${w.clientId}`)} style={({ pressed }) => [s.ev, pressed && { backgroundColor: t.fill }]}>
-                  {w.client ? <Text style={[TYPE.cap, { color: t.accent, fontWeight: '600' }]}>{w.client}</Text> : null}
-                  <Text style={[TYPE.sub, { color: t.text }]}>{w.what}</Text>
-                  {w.result ? <Text style={[TYPE.foot, { color: t.dim }]}>→ {w.result}</Text> : null}
+                <Pressable disabled={!w.clientId} onPress={() => router.push(`/clients/${w.clientId}`)} style={({ pressed }) => [s.ev, pressed && { backgroundColor: INK.fill }]}>
+                  {w.client ? <Text style={[TYPE.cap, { color: INK.accent, fontWeight: '600' }]}>{w.client}</Text> : null}
+                  <Text style={[TYPE.sub, { color: INK.text }]}>{w.what}</Text>
+                  {w.result ? <Text style={[TYPE.foot, { color: INK.dim }]}>→ {w.result}</Text> : null}
                 </Pressable>
               </View>
             ))}
@@ -250,7 +250,7 @@ function Archive({ d }: { d: { clients: { id: number; name: string; kind: string
         {d.clients.length ? d.clients.map((c, i) => <Row key={c.id} first={i === 0} left={<Logo name={c.name} kind={c.kind} logo={c.logo} size={28} />} title={c.name} onPress={() => router.push(`/clients/${c.id}`)} />) : null}
       </Group>
       <Group title="Виконані задачі (старші тижня)" count={d.tasks.length || undefined}>
-        {d.tasks.length ? d.tasks.map((x, i) => <Row key={x.id} first={i === 0} icon="checkmark.circle.fill" iconColor={t.ok} title={x.title} sub={[x.client, dm(x.done_at)].filter(Boolean).join(' · ')} onPress={() => openTask(x.id)} />) : null}
+        {d.tasks.length ? d.tasks.map((x, i) => <Row key={x.id} first={i === 0} icon="checkmark.circle.fill" iconColor={INK.ok} title={x.title} sub={[x.client, dm(x.done_at)].filter(Boolean).join(' · ')} onPress={() => openTask(x.id)} />) : null}
       </Group>
       {!d.clients.length && !d.tasks.length ? <Empty text="Архів порожній." icon="archivebox" /> : null}
     </>
@@ -263,11 +263,11 @@ function Backups({ d }: { d: { local: { name: string; kb: number }[]; drive: { l
   return (
     <>
       <Group title="Google Диск" style={{ marginTop: SP.l }}>
-        <Row first icon={d.drive.error ? 'xmark.octagon.fill' : 'checkmark.icloud.fill'} iconColor={d.drive.error ? t.bad : t.ok}
+        <Row first icon={d.drive.error ? 'xmark.octagon.fill' : 'checkmark.icloud.fill'} iconColor={d.drive.error ? INK.bad : INK.ok}
           title={d.drive.error ? 'Остання копія не пройшла' : 'Остання копія'} sub={d.drive.error ?? (d.drive.size ? `${Math.round(d.drive.size / 1024)} МБ` : undefined)} value={dmt(d.drive.last)} numberOfLines={2} chevron={false} />
       </Group>
       <Group title="На сервері" count={d.local.length || undefined}>
-        {d.local.length ? d.local.map((b, i) => <Row key={b.name} first={i === 0} icon="externaldrive" iconColor={t.dim} title={b.name} value={`${Math.round(b.kb / 1024)} МБ`} chevron={false} />) : null}
+        {d.local.length ? d.local.map((b, i) => <Row key={b.name} first={i === 0} icon="externaldrive" title={b.name} value={`${Math.round(b.kb / 1024)} МБ`} chevron={false} />) : null}
       </Group>
       <Text style={[TYPE.foot, { color: t.dim, marginTop: SP.m, paddingHorizontal: SP.l }]}>Сервер робить копію щодня о 03:30, на Диск — о 04:00.</Text>
     </>
@@ -279,10 +279,10 @@ function Version({ d }: { d: { commit: string; message: string; updated: string;
   const t = useTheme();
   return (
     <Group title="Версія" style={{ marginTop: SP.l }}>
-      <Row first icon="iphone" iconColor={t.accent} title="Додаток" value={APP_VERSION} chevron={false} />
-      <Row icon="server.rack" iconColor={t.dim} title="Сервер" sub={d.message} value={d.commit} chevron={false} numberOfLines={1} />
-      <Row icon="calendar" iconColor={t.dim} title="Оновлено" value={dmt(d.updated)} chevron={false} />
-      <Row icon="cylinder.split.1x2" iconColor={t.dim} title="Міграцій бази" value={String(d.migrations)} chevron={false} />
+      <Row first icon="iphone" title="Додаток" value={APP_VERSION} chevron={false} />
+      <Row icon="server.rack" title="Сервер" sub={d.message} value={d.commit} chevron={false} numberOfLines={1} />
+      <Row icon="calendar" title="Оновлено" value={dmt(d.updated)} chevron={false} />
+      <Row icon="cylinder.split.1x2" title="Міграцій бази" value={String(d.migrations)} chevron={false} />
     </Group>
   );
 }
@@ -297,7 +297,7 @@ function Updates({ d }: { d: { items: { id: number; title: string; body: string;
       {d.items.map((u, i) => (
         <View key={u.id}>
           <Row first={i === 0} title={u.title} numberOfLines={2} value={dm(u.at)} onPress={() => setOpen(open === u.id ? null : u.id)} />
-          {open === u.id ? <View style={[s.detail, { backgroundColor: t.fill }]}><Markdown text={u.body} /></View> : null}
+          {open === u.id ? <View style={[s.detail, { backgroundColor: INK.fill }]}><Markdown text={u.body} /></View> : null}
         </View>
       ))}
     </Group>
@@ -323,8 +323,8 @@ function Notifications() {
               <View key={p.key}>
                 {i > 0 ? <Sep /> : null}
                 <View style={s.sw}>
-                  <Text style={[TYPE.body, { color: t.text, flex: 1 }]}>{p.label}</Text>
-                  <Switch value={p.on} onValueChange={(v) => toggle(p.key, v)} trackColor={{ true: t.accent }} accessibilityLabel={p.label} />
+                  <Text style={[TYPE.body, { color: INK.text, flex: 1 }]}>{p.label}</Text>
+                  <Switch value={p.on} onValueChange={(v) => toggle(p.key, v)} trackColor={{ true: INK.ok }} accessibilityLabel={p.label} />
                 </View>
               </View>
             )) : null}

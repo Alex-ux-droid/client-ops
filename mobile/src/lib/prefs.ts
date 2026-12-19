@@ -1,20 +1,7 @@
-// Налаштування додатку на телефоні: тема (як у системі / темна / світла). Зберігається в Keychain, застосовується через Appearance.
-import * as SecureStore from 'expo-secure-store';
+// Тема: з 19.12 одна — світла (білий фон + темні блоки, рішення Саші). Перемикача більше нема:
+// при старті примусово ставимо світлий стиль, щоб системні частини iOS (вкладки, аркуші, календар) теж були світлі.
 import { Appearance } from 'react-native';
 
-export type ThemePref = 'auto' | 'dark' | 'light';
-const KEY = 'theme_pref';
-export async function getThemePref(): Promise<ThemePref> {
-  const v = await SecureStore.getItemAsync(KEY).catch(() => null);
-  return v === 'dark' || v === 'light' ? v : 'auto';
-}
-// Тільки при старті: застосувати збережену тему. (Не викликати під час показу вікна — iOS міняє стиль усіх вікон.)
-export async function loadThemePref(): Promise<ThemePref> {
-  const v = await getThemePref();
-  if (v !== 'auto') Appearance.setColorScheme(v);
-  return v;
-}
-export async function saveThemePref(v: ThemePref) {
-  Appearance.setColorScheme(v);
-  await SecureStore.setItemAsync(KEY, v).catch(() => {});
+export async function loadThemePref() {
+  Appearance.setColorScheme('light');
 }
