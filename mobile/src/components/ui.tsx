@@ -5,9 +5,12 @@ import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { type ReactNode, useRef } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import ReanimatedSwipeable, { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated from 'react-native-reanimated';
+import { CheckCircle, enter, EXIT, FocusFade, LAYOUT, PressScale, SkeletonList, SwipeAction } from '@/components/motion';
+import { haptic } from '@/lib/haptics';
 import { kindOf } from '@/lib/kinds';
 import { openTask } from '@/lib/taskSheet';
-import { mins, pickDate, kyivDay, postpone, taskMenu, toggleDone } from '@/lib/taskOps';
+import { mins, patchTask, pickDate, kyivDay, postpone, taskMenu, toggleDone } from '@/lib/taskOps';
 import { ASPHALT, HIT, Ink, R, ROW, SP, TYPE, useTheme, type Theme } from '@/lib/theme';
 
 export type Task = {
@@ -22,7 +25,7 @@ export function Screen({ children, refreshing, onRefresh, scroll = true, style }
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerStyle={[s.page, style]} refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}>
-      {children}
+      <FocusFade>{children}</FocusFade>
     </ScrollView>
   );
 }
@@ -44,10 +47,9 @@ export function Header({ title, sub, children }: { title: string; sub?: string; 
 export function IconBtn({ icon, onPress, label, tint, filled }: { icon: SFSymbol; onPress: () => void; label: string; tint?: string; filled?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityLabel={label} accessibilityRole="button" hitSlop={4} onPress={() => { Haptics.selectionAsync(); onPress(); }}
-      style={({ pressed }) => [s.iconBtn, { backgroundColor: filled ? t.accent : t.fill }, pressed && { opacity: 0.6 }]}>
+    <PressScale label={label} hitSlop={4} scaleTo={0.88} haptic="select" onPress={onPress} style={[s.iconBtn, { backgroundColor: filled ? t.accent : t.fill }]}>
       <SymbolView name={icon} size={18} weight="semibold" tintColor={filled ? t.onAccent : tint ?? t.text} />
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -146,7 +148,7 @@ export function dueLabel(due: string | null, time: string | null): { text: strin
 // ---------- Рядок задачі ----------
 /** Компактний рядок задачі (56+ pt): кружечок — зроблено; тап — картка; довгий тап — усі дії;
  *  свайп вправо до кінця — зроблено, вліво — на завтра (якщо вже на завтра — вибір дати). */
-export function TaskRow({ task, first, last, onChange, hideProject, swipe = true, onOpen }: { task: Task; first?: boolean; last?: boolean; onChange?: () => void; hideProject?: boolean; swipe?: boolean; onOpen?: () => void }) {
+export function TaskRow({ task, first, last, onChange, hideProject, swipe = true, index, onOpen }: { task: Task; first?: boolean; last?: boolean; onChange?: () => void; hideProject?: boolean; swipe?: boolean; index?: number; onOpen?: () => void }) {
   const t = useTheme();
   const open = onOpen ?? (() => openTask(task.id, onChange));
   const ref = useRef<SwipeableMethods>(null);
@@ -155,10 +157,7 @@ export function TaskRow({ task, first, last, onChange, hideProject, swipe = true
     <View style={{ backgroundColor: t.card }}>
       {!first ? <Sep inset={SP.l + 28 + SP.m} /> : null}
       <View style={s.task}>
-        <Pressable hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel="Зроблено" onPress={() => toggleDone(task)} style={s.check}>
-          <SymbolView name={done ? 'checkmark.circle.fill' : task.status === 'doing' ? 'circle.inset.filled' : 'circle'} size={24}
-            tintColor={done ? t.ok : task.status === 'doing' ? t.accent : task.priority === 'high' ? t.bad : t.dim} />
-        </Pressable>
+        <CheckCircle done={done} doing={task.status === 'doing'} high={task.priority === 'high'} onToggle={() => patchTask(task.id, { status: done ? 'todo' : 'done' })} />
         <Pressable style={{ flex: 1, gap: 3, paddingVertical: SP.m }} onPress={open} onLongPress={() => taskMenu(task, open)} delayLongPress={300}>
           <Text style={[TYPE.body, { color: done ? t.dim : t.text, lineHeight: 22 }, done && { textDecorationLine: 'line-through' }]} numberOfLines={2}>{task.title}</Text>
           <TaskMeta task={task} hideProject={hideProject} />
@@ -167,26 +166,22 @@ export function TaskRow({ task, first, last, onChange, hideProject, swipe = true
     </View>
   );
   void last;
-  if (!swipe || done) return body;
-  // Свайп до кінця = дія одразу (як у Things/TickTick), без другого тапу: вправо — готово, вліво — на завтра.
-  // Задача на завтра вже? Тоді вліво — вибір дати.
+  // Рядок плавно зʼявляється (каскадом за index), зникає і не «стрибає» — сусіди з'їжджають.
+  const wrap = (x: ReactNode) => <Animated.View entering={index !== undefined ? enter(index) : undefined} exiting={EXIT} layout={LAYOUT}>{x}</Animated.View>;
+  if (!swipe || done) return wrap(body);
+  // Свайп до кінця = дія одразу (як у Things/TickTick): вправо — готово, вліво — на завтра; вже на завтра — вибір дати.
   const tomorrow = task.due === kyivDay(1);
-  return (
+  const later = () => { ref.current?.close(); if (tomorrow) pickDate(task); else postpone(task, kyivDay(1)); };
+  return wrap(
     <ReanimatedSwipeable ref={ref} friction={1.4} overshootLeft={false} overshootRight={false} leftThreshold={64} rightThreshold={64}
-      onSwipeableOpen={(dir) => {
-        ref.current?.close();
-        if (dir === SwipeDirection.RIGHT) toggleDone(task);
-        else if (tomorrow) pickDate(task);
-        else postpone(task, kyivDay(1));
-      }}
-      renderLeftActions={() => (
-        <View style={[s.swipe, s.swipeL, { backgroundColor: t.ok }]}>
-          <SymbolView name="checkmark" size={20} weight="bold" tintColor="#fff" /><Text style={s.swipeT}>Готово</Text>
-        </View>
+      onSwipeableWillOpen={() => haptic.snap()}
+      onSwipeableOpen={(dir) => { if (dir === SwipeDirection.RIGHT) { ref.current?.close(); toggleDone(task); } else later(); }}
+      renderLeftActions={(p) => (
+        <SwipeAction progress={p} width={96} icon="checkmark" text="Готово" color={t.ok} onPress={() => { ref.current?.close(); toggleDone(task); }} />
       )}
-      renderRightActions={() => (
-        <View style={[s.swipe, s.swipeR, { backgroundColor: '#4A5059' }]}>
-          <SymbolView name={tomorrow ? 'calendar' : 'arrow.turn.up.right'} size={18} weight="bold" tintColor="#fff" /><Text style={s.swipeT}>{tomorrow ? 'Дата' : 'Завтра'}</Text>
+      renderRightActions={(p) => (
+        <View style={{ flexDirection: 'row' }}>
+          <SwipeAction progress={p} width={96} icon={tomorrow ? 'calendar' : 'arrow.turn.up.right'} text={tomorrow ? 'Дата' : 'Завтра'} color="#4A5059" onPress={later} />
         </View>
       )}>
       {body}
@@ -265,8 +260,10 @@ export function Empty({ text, icon }: { text: string; icon?: SFSymbol }) {
     </View>
   );
 }
-export function Loading() {
-  return <View style={{ paddingVertical: 60 }}><ActivityIndicator /></View>;
+/** Поки вантажиться — «заглушки» у формі списку (не крутилка). small — проста крутилка для дрібних місць. */
+export function Loading({ rows = 4, small }: { rows?: number; small?: boolean }) {
+  if (small) return <View style={{ paddingVertical: 24 }}><ActivityIndicator /></View>;
+  return <><SkeletonList n={rows} /><SkeletonList n={2} /></>;
 }
 /** Плашка «немає звʼязку / помилка» з повтором. Коли дані вже є — показує, що вони з кешу. */
 export function ErrorBar({ error, hasData, onRetry }: { error: string | null; hasData: boolean; onRetry: () => void }) {
@@ -284,9 +281,9 @@ export function ErrorBar({ error, hasData, onRetry }: { error: string | null; ha
 /** Плитка-цифра: темний блок, велике біле число. */
 export function Stat({ n, l, color, onPress }: { n: number | string; l: string; color?: string; onPress?: () => void }) {
   return (
-    <Pressable disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.stat, { backgroundColor: ASPHALT }, pressed && { opacity: 0.7 }]}>
+    <PressScale disabled={!onPress} onPress={onPress} haptic="select" style={[s.stat, { backgroundColor: ASPHALT }]}>
       <Ink><StatText n={n} l={l} color={color} /></Ink>
-    </Pressable>
+    </PressScale>
   );
 }
 function StatText({ n, l, color }: { n: number | string; l: string; color?: string }) {
@@ -312,12 +309,7 @@ const s = StyleSheet.create({
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, alignSelf: 'flex-start' },
   dot: { width: 8, height: 8, borderRadius: 4 },
   task: { flexDirection: 'row', alignItems: 'flex-start', gap: SP.m, paddingHorizontal: SP.l, minHeight: ROW },
-  check: { width: 28, height: HIT, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: SP.m - 2, rowGap: 2 },
-  swipe: { width: 96, justifyContent: 'center', gap: 3 },
-  swipeL: { alignItems: 'flex-start', paddingLeft: 22 },
-  swipeR: { alignItems: 'flex-end', paddingRight: 22 },
-  swipeT: { color: '#fff', fontSize: 12, fontWeight: '600' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: SP.m, minHeight: 34, borderRadius: R.pill },
   search: { flexDirection: 'row', alignItems: 'center', gap: SP.s, borderRadius: 10, paddingHorizontal: 10, marginTop: SP.m, minHeight: 38 },
   seg: { flexDirection: 'row', borderRadius: 9, padding: 2, marginTop: SP.m },
