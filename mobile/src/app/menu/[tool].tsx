@@ -1,9 +1,10 @@
-// Екрани інструментів «Ще»: /menu/confirm, errors, monitor, finance, progress, history, archive, backups, version, updates, notifications.
+// Екрани розділів «Профілю»: /menu/system (усе технічне), confirm, errors, monitor, finance, progress, history, archive, backups, version, updates, notifications.
 // Дані — /api/mobile/menu?tool=… (сповіщення — /api/mobile/push). Кожен екран: завантаження, помилка з повтором, порожній стан.
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { Logo } from '@/components/Logo';
 import { Markdown } from '@/components/Markdown';
 import { Card, Empty, ErrorBar, Group, Loading, Row, Screen, Sep, Stat, Tag, btn } from '@/components/ui';
@@ -16,14 +17,14 @@ import { INK, R, SP, TYPE, useTheme } from '@/lib/theme';
 
 const TITLES: Record<string, string> = {
   confirm: 'Підтверди', errors: 'Помилки', monitor: 'Моніторинг', finance: 'Фінанси', progress: 'Прогрес', history: 'Історія подій',
-  archive: 'Архів', backups: 'Резервні копії', version: 'Версія', updates: 'Історія оновлень', notifications: 'Сповіщення',
+  archive: 'Архів', backups: 'Резервні копії', version: 'Версія', updates: 'Історія оновлень', notifications: 'Сповіщення', system: 'Система',
 };
 const dm = (s?: string | null) => (s ? `${s.slice(8, 10)}.${s.slice(5, 7)}` : '—');
 const dmt = (s?: string | null) => (s ? `${dm(s)} ${s.slice(11, 16)}` : '—');
 
 export default function Tool() {
   const { tool } = useLocalSearchParams<{ tool: string }>();
-  const title = TITLES[tool] ?? 'Ще';
+  const title = TITLES[tool] ?? 'Профіль';
   return (
     <>
       <Stack.Screen options={{ title }} />
@@ -40,6 +41,7 @@ function Generic({ tool }: { tool: string }) {
       <ErrorBar error={error} hasData={!!data} onRetry={() => reload(true)} />
       {!data ? (error ? null : <Loading />) : (
         <>
+          {tool === 'system' ? <System d={data} /> : null}
           {tool === 'confirm' ? <Confirm d={data} set={setData} /> : null}
           {tool === 'errors' ? <Errors d={data} /> : null}
           {tool === 'monitor' ? <Monitor d={data} /> : null}
@@ -53,6 +55,35 @@ function Generic({ tool }: { tool: string }) {
         </>
       )}
     </Screen>
+  );
+}
+
+// ---------- Система: стан одним рядком зверху, далі технічні розділи ----------
+type Sys = { errors: { critical: number; action: number; watch: number }; server: { uptimeMin: number; aiKey: boolean; commit: string; updated: string }; backup: { last: string | null; error: string | null }; update: { title: string; at: string } | null };
+function System({ d }: { d: Sys }) {
+  const t = INK; // картка — темний блок
+  const errN = d.errors.critical + d.errors.action;
+  const bad = errN > 0 || !!d.backup.error || !d.server.aiKey;
+  const head = errN ? `Потрібна твоя дія: ${errN}` : d.backup.error ? 'Остання копія не пройшла' : !d.server.aiKey ? 'Нема ключа ШІ' : 'Все працює';
+  const up = d.server.uptimeMin < 60 ? `${d.server.uptimeMin} хв` : d.server.uptimeMin < 1440 ? `${Math.round(d.server.uptimeMin / 60)} год` : `${Math.round(d.server.uptimeMin / 1440)} дн.`;
+  return (
+    <>
+      <Card style={{ padding: SP.l, marginTop: SP.l, flexDirection: 'row', alignItems: 'center', gap: SP.m }}>
+        <SymbolView name={bad ? 'exclamationmark.triangle.fill' : 'checkmark.circle.fill'} size={28} tintColor={bad ? t.bad : t.ok} />
+        <View style={{ flex: 1 }}>
+          <Text style={[TYPE.headline, { color: bad ? t.bad : t.text }]}>{head}</Text>
+          <Text style={[TYPE.foot, { color: t.dim }]}>сервер працює {up} · оновлено {dmt(d.server.updated)}</Text>
+        </View>
+      </Card>
+      <Group>
+        <Row first icon="exclamationmark.triangle.fill" iconColor={errN ? INK.bad : undefined} title="Помилки"
+          value={errN ? String(errN) : d.errors.watch ? `нагляд ${d.errors.watch}` : 'нема'} valueColor={errN ? INK.bad : INK.dim} onPress={() => router.push('/menu/errors')} />
+        <Row icon="waveform.path.ecg" title="Моніторинг" sub="сервер і програми" onPress={() => router.push('/menu/monitor')} />
+        <Row icon="externaldrive.fill" iconColor={d.backup.error ? INK.bad : undefined} title="Резервні копії" value={d.backup.error ? 'збій' : dm(d.backup.last)} valueColor={d.backup.error ? INK.bad : undefined} onPress={() => router.push('/menu/backups')} />
+        <Row icon="sparkles" title="Історія оновлень" sub={d.update?.title} onPress={() => router.push('/menu/updates')} />
+        <Row icon="info.circle.fill" title="Версія" value={`${APP_VERSION} · ${d.server.commit}`} onPress={() => router.push('/menu/version')} />
+      </Group>
+    </>
   );
 }
 
