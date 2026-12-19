@@ -197,3 +197,9 @@ export function listTasksByGoal(goalIds: number[]): TaskRow[] {
   if (!goalIds.length) return [];
   return db().prepare(`${SELECT} WHERE t.goal_id IN (${goalIds.map(() => "?").join(",")}) ${ORDER}`).all(...goalIds) as TaskRow[];
 }
+
+// Календар iPhone (19.12): усі задачі з датою в проміжку [from, to], і відкриті, і зроблені — по днях і годинах.
+// Автозадачі ховаються так само, як у списках (visibleSql).
+export function listTasksBetween(from: string, to: string): TaskRow[] {
+  return db().prepare(`${SELECT} WHERE t.due_date >= ? AND t.due_date <= ? AND ${visibleSql()} ORDER BY t.due_date, t.due_time IS NULL, t.due_time, t.id`).all(from, to) as TaskRow[];
+}

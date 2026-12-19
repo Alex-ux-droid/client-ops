@@ -2,10 +2,11 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 function flag() {
-  let v: { open: boolean; clientId?: number | null; text?: boolean } = { open: false };
+  // at — з Календаря: тап по порожній годині відкриває «Нова задача», і задачі без дати отримують цю дату й час.
+  let v: { open: boolean; clientId?: number | null; text?: boolean; at?: { date: string; time: string | null } } = { open: false };
   const subs = new Set<() => void>();
   return {
-    open: (clientId: number | null = null, text = false) => { v = { open: true, clientId, text }; subs.forEach((f) => f()); },
+    open: (clientId: number | null = null, text = false, at?: { date: string; time: string | null }) => { v = { open: true, clientId, text, at }; subs.forEach((f) => f()); },
     close: () => { v = { open: false }; subs.forEach((f) => f()); },
     subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
     get: () => v,
