@@ -92,10 +92,32 @@ export function mobileToday() {
   const doneToday = w.done.filter((x) => kyivDate(x.doneAt) === todayK);
   const spentToday = doneToday.reduce((a, x) => a + (x.spent ?? 0), 0) + (cur?.spent ?? 0);
 
+  // «Мій день» (19.12, Саша): що зробив і коли, скільки годин, оцінка дня. Час — з таймера «Почати» (spent_min).
+  const hhmm = (utc: string) => new Date(utc.replace(" ", "T") + "Z").toLocaleTimeString("uk-UA", { timeZone: "Europe/Kyiv", hour: "2-digit", minute: "2-digit" });
+  const planned = open.length + w.doing.length + doneToday.length;
+  const timeline = [
+    ...w.doing.map((x) => ({ id: x.id, title: x.title, client: x.client, kind: x.kind, status: "doing", from: x.startedAt ? hhmm(x.startedAt) : null, at: null as string | null, minutes: x.spent ?? 0 })),
+    ...doneToday.map((x) => {
+      const end = Date.parse(x.doneAt!.replace(" ", "T") + "Z");
+      const from = x.spent ? new Date(end - x.spent * 60000).toISOString().slice(0, 19).replace("T", " ") : null;
+      return { id: x.id, title: x.title, client: x.client, kind: x.kind, status: "done", from: from ? hhmm(from) : null, at: hhmm(x.doneAt!), minutes: x.spent ?? 0 };
+    }),
+  ];
+  const dayMinutes = timeline.reduce((a, x) => a + x.minutes, 0);
+  const TARGET_MIN = 6 * 60; // «повний» робочий день для оцінки
+  const dayScore = planned || dayMinutes ? Math.round(100 * (0.6 * (planned ? doneToday.length / planned : 1) + 0.4 * Math.min(1, dayMinutes / TARGET_MIN))) : 0;
+  const day = {
+    planned, done: doneToday.length, late: open.filter((x) => x.due! < todayK).length,
+    minutes: dayMinutes, targetMinutes: TARGET_MIN, score: dayScore,
+    mood: dayScore >= 75 ? "good" : dayScore >= 40 ? "ok" : "low",
+    timeline, // зараз у роботі — першими, далі зроблене від нового до старого
+  };
+
   return {
     date: now.toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv", weekday: "long", day: "numeric", month: "long" }),
     greeting: hourK < 5 ? "Доброї ночі" : hourK < 12 ? "Доброго ранку" : hourK < 18 ? "Доброго дня" : "Доброго вечора",
-    stats: { planned: open.length + w.doing.length + doneToday.length, done: doneToday.length, attention: problems.filter((p) => p.level !== "warn").length + open.filter((x) => x.due! < todayK).length + money_.filter((m) => m.level === "bad").length },
+    day,
+    stats: { planned, done: doneToday.length, attention: problems.filter((p) => p.level !== "warn").length + open.filter((x) => x.due! < todayK).length + money_.filter((m) => m.level === "bad").length },
     current, priority, today, overdue, problems: problems.slice(0, 8), money: money_,
     done: { count: doneToday.length, minutes: spentToday, items: doneToday.slice(0, 5) },
   };

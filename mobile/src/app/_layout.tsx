@@ -1,4 +1,4 @@
-// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · Задачі · Джері · Проєкти · Профіль) + аркуші поверх усього.
+// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · Задачі · Проєкти · Профіль; Джері-чату нема — 19.12 Саша) + велика «+» і аркуші поверх усього.
 // Вкладки нативні (UITabBar): не перекривають контент, кожна тримає свій стан при перемиканні.
 import { NativeTabs } from 'expo-router/native-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -6,14 +6,16 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import Login from '@/components/Login';
 import TaskSheet from '@/components/TaskSheet';
-import AddTaskSheet from '@/components/AddTaskSheet';
+import QuickAdd, { QuickFab } from '@/components/QuickAdd';
 import Settings from '@/components/Settings';
+import DayReview from '@/components/DayReview';
 import { SafeBox } from '@/components/SafeBox';
-import { addTaskSheet, settingsSheet } from '@/lib/events';
+import { addTaskSheet, reviewSheet, settingsSheet } from '@/lib/events';
 import { closeTask, openTask } from '@/lib/taskSheet';
 import { listenPushTaps, registerPush } from '@/lib/push';
 import { loadThemePref } from '@/lib/prefs';
 import { loadToken, useToken } from '@/lib/api';
+import { reloadWidgetOnLeave, syncWidget } from '@/lib/widget';
 import { useTheme } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -24,6 +26,9 @@ export default function Root() {
   useEffect(() => { Promise.all([loadToken(), loadThemePref()]).finally(() => SplashScreen.hideAsync()); }, []);
   // Є вхід → дозвіл на пуші і токен на сервер; тапи по пушах відкривають потрібне.
   useEffect(() => { if (token) { registerPush(); return listenPushTaps((id) => openTask(id)); } }, [token]);
+  // Віджет на головному екрані: ключ у спільне сховище, оновлення при виході з додатку.
+  useEffect(() => { if (token !== undefined) syncWidget(token); }, [token]);
+  useEffect(() => reloadWidgetOnLeave(), []);
   if (token === undefined) return null;
   if (!token) return <Login />;
   return (
@@ -37,10 +42,6 @@ export default function Root() {
         <NativeTabs.Trigger.Label>Задачі</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'checklist', selected: 'checklist' }} />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="jerry">
-        <NativeTabs.Trigger.Label>Джері</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.text.bubble.right', selected: 'bubble.left.and.text.bubble.right.fill' }} />
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="clients">
         <NativeTabs.Trigger.Label>Проєкти</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'square.stack', selected: 'square.stack.fill' }} />
@@ -51,8 +52,10 @@ export default function Root() {
       </NativeTabs.Trigger>
     </NativeTabs>
     <SafeBox name="Задача" onReset={closeTask}><TaskSheet /></SafeBox>
-    <SafeBox name="Нова задача" onReset={addTaskSheet.close}><AddTaskSheet /></SafeBox>
+    <SafeBox name="Кнопка +"><QuickFab /></SafeBox>
+    <SafeBox name="Нова задача" onReset={addTaskSheet.close}><QuickAdd /></SafeBox>
     <SafeBox name="Налаштування" onReset={settingsSheet.close}><Settings /></SafeBox>
+    <SafeBox name="Закрити день" onReset={reviewSheet.close}><DayReview /></SafeBox>
     </GestureHandlerRootView>
   );
 }
