@@ -1,4 +1,4 @@
-// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · Задачі · Джері · Проєкти · Профіль) + велика «+» і аркуші поверх усього.
+// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · Задачі · Проєкти · Профіль; Джері-чату нема — 19.12 Саша) + велика «+» і аркуші поверх усього.
 // Вкладки нативні (UITabBar): не перекривають контент, кожна тримає свій стан при перемиканні.
 import { NativeTabs } from 'expo-router/native-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -36,10 +36,6 @@ export default function Root() {
       <NativeTabs.Trigger name="tasks">
         <NativeTabs.Trigger.Label>Задачі</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'checklist', selected: 'checklist' }} />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="jerry">
-        <NativeTabs.Trigger.Label>Джері</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.text.bubble.right', selected: 'bubble.left.and.text.bubble.right.fill' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="clients">
         <NativeTabs.Trigger.Label>Проєкти</NativeTabs.Trigger.Label>
