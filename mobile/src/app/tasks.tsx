@@ -102,8 +102,8 @@ export default function TasksScreen() {
         </>
       ) : (
         <>
-          <View style={[s.quick, { backgroundColor: t.card }]}>
-            <SymbolView name="plus.circle.fill" size={22} tintColor={t.accent} />
+          <View style={[s.quick, { backgroundColor: t.field }]}>
+            <SymbolView name="plus.circle.fill" size={22} tintColor={t.text} />
             <TextInput value={quick} onChangeText={setQuick} placeholder={proj ? `Додати в «${proj.name}» на сьогодні` : 'Швидко додати на сьогодні'} placeholderTextColor={t.dim}
               returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={quickAdd} selectionColor={t.accent} style={[TYPE.body, { flex: 1, color: t.text, paddingVertical: 12 }]} />
           </View>
@@ -126,7 +126,7 @@ export default function TasksScreen() {
                 const isDone = g.k === 'done';
                 const open = !isDone || showDone || only === 'done';
                 return (
-                  <Group key={g.k} title={g.l} count={rows.length} tint={g.k === 'doing' ? t.accent : undefined}
+                  <Group key={g.k} title={g.l} count={rows.length} tint={g.k === 'doing' ? t.ok : undefined}
                     action={isDone && only !== 'done' ? (showDone ? 'Сховати' : 'Показати') : undefined} onAction={() => setShowDone((v) => !v)}>
                     {open ? rows.slice(0, isDone ? 40 : 200).map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} hideProject={!!proj} />)
                       : <Empty text={`За 7 днів: ${rows.length}`} />}
