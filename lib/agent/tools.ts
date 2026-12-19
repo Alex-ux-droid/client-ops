@@ -13,8 +13,9 @@ import { addPayment, deletePayment, listPayments, markPaid, moneySummary } from 
 import { attachPlaybook, checklistItems, clientPlaybooks, detachPlaybook, getPlaybook, listPlaybooks, playbookSteps, savePlaybook, setChecklistItem } from "../repo/playbooks";
 import { searchAll } from "../repo/search";
 import { normTime, refreshTaskEvent } from "../taskCalendar";
-import { addTaskItems, addTaskLink, createTask, deleteTask, deleteTaskItem, getTask, listTasks, setTaskItem, setTaskStatus, taskItems, taskLinks, updateTask, type TaskPriority, type TaskView } from "../repo/tasks";
+import { addTaskItems, addTaskLink, createTask, deleteTask, deleteTaskItem, getTask, listTasks, listTasksByGoal, setTaskItem, setTaskStatus, taskItems, taskLinks, updateTask, type TaskPriority, type TaskView } from "../repo/tasks";
 import { addWork, deleteWork, findSimilarWork, listWork } from "../repo/worklog";
+import { addGoal, deleteGoal, getGoal, isPeriod as isGoalPeriod, listGoals, periodEnd as goalPeriodEnd, periodLabel as goalPeriodLabel, periodStart as goalPeriodStart, setTaskGoal, updateGoal } from "../repo/planGoals";
 import { createClientFolders, googleConnected, listMail, mailQuery, readMail } from "../google";
 import { FOLDER_KINDS, isServiceType as isSvc } from "../services";
 import { addDevEntry } from "../repo/devlog";
@@ -114,6 +115,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   { name: "list_tasks", description: "Задачі. view: overdue, today, week (наступні дні тижня), later, all (всі відкриті), done (останні закриті).", input_schema: obj({ view: { type: "string", enum: ["overdue", "today", "week", "later", "all", "done"] }, client_id: int("Фільтр по клієнту, необов'язково") }, ["view"]) },
   { name: "create_task", description: "Створити задачу. Назва — коротко (до 80 символів). Кроки — в subtasks (галочки), «як зробити» / інструкція — в details, посилання на документи/чати/конкретні файли — в links (папку клієнта на Диску НЕ додавай: вікно задачі саме показує потрібну підпапку — «Креативи» для задач з креативами тощо). ФОРМАТ details (markdown). Робота з кількох етапів = ПОКРОКОВА задача: кожен «## …» стає окремою вкладкою з власним прогресом, тож перший — «## Огляд» (суть, бюджет, структура таблицею), далі «## Крок 1. Назва (≈15 хв)», «## Крок 2…» — по одному кроку на кожну окрему роботу (окремий рекламний набір, форма, кампанія — окремий крок, не змішуй), останній — «## Після запуску» (що й коли перевірити). У кожному кроці конкретні дії по порядку — чекбоксами «- [ ] дія» (Саша відмічає прямо у вкладці, це і є підзадачі кроку); тому subtasks для покрокової задачі НЕ створюй або 2–4 віхи максимум. Усередині кроку: ### підрозділ; короткі пункти «- **Мітка:** значення»; 1. кроки по порядку; таблиця | колонка | колонка | для порівнянь і груп; > для важливого/попередження (1–2 рядки). КОЖЕН текст, який Саша буде копіювати і вставляти (основний текст оголошення, заголовок, опис, кнопка, повідомлення клієнту, питання лідформи, промпт) — окремим блоком ```Підпис (напр. Власна справа — основний текст)\nсам текст\n``` — у ньому тільки готовий текст, без пояснень. Без води і довгих абзаців.", input_schema: obj({ title: str("Що зробити, коротко"), client_id: int("ID клієнта, якщо стосується клієнта"), due_date: str("Дедлайн YYYY-MM-DD"), due_time: str("Час дедлайну HH:MM (Київ), якщо є — напр. «до 19:00»"), details: str("Інструкція / деталі, markdown"), priority: { type: "string", enum: ["high", "normal", "low"] }, subtasks: { type: "array", items: { type: "string" }, description: "Підзадачі-кроки (галочки)" }, startup_id: int("Стартап, якщо задача його"), milestone_id: int("Етап плану стартапу"), links: { type: "array", items: obj({ url: str("https://…"), title: str("Назва") }, ["url"]), description: "Посилання і файли" } }, ["title"]) },
   { name: "update_task", description: "Змінити задачу: назву, інструкцію (details замінює повністю), дедлайн, пріоритет, статус; додати підзадачі і посилання. Якщо Саша просить «оформи/розсортуй інструкцію» — перепиши details у цьому форматі. ФОРМАТ details (markdown). Робота з кількох етапів = ПОКРОКОВА задача: кожен «## …» стає окремою вкладкою з власним прогресом, тож перший — «## Огляд» (суть, бюджет, структура таблицею), далі «## Крок 1. Назва (≈15 хв)», «## Крок 2…» — по одному кроку на кожну окрему роботу (окремий рекламний набір, форма, кампанія — окремий крок, не змішуй), останній — «## Після запуску» (що й коли перевірити). У кожному кроці конкретні дії по порядку — чекбоксами «- [ ] дія» (Саша відмічає прямо у вкладці, це і є підзадачі кроку); тому subtasks для покрокової задачі НЕ створюй або 2–4 віхи максимум. Усередині кроку: ### підрозділ; короткі пункти «- **Мітка:** значення»; 1. кроки по порядку; таблиця | колонка | колонка | для порівнянь і груп; > для важливого/попередження (1–2 рядки). КОЖЕН текст, який Саша буде копіювати і вставляти (основний текст оголошення, заголовок, опис, кнопка, повідомлення клієнту, питання лідформи, промпт) — окремим блоком ```Підпис (напр. Власна справа — основний текст)\nсам текст\n``` — у ньому тільки готовий текст, без пояснень. Без води і довгих абзаців.", input_schema: obj({ task_id: int("ID задачі"), title: str("Назва"), details: str("Інструкція, markdown — замінює стару"), due_date: str("YYYY-MM-DD"), due_time: str("Час HH:MM (Київ); порожньо — прибрати"), priority: { type: "string", enum: ["high", "normal", "low"] }, status: { type: "string", enum: ["todo", "doing"] }, add_subtasks: { type: "array", items: { type: "string" } }, add_links: { type: "array", items: obj({ url: str("https://…"), title: str("Назва") }, ["url"]) } }, ["task_id"]) },
+  { name: "plan_goals", description: "«План» Саші (вкладка iPhone): цілі по проєктах на тиждень / місяць / квартал, задачі всередині цілей. action list — цілі з задачами (period + at → один період; без них — усі, що ще не скінчились) | add (title, period, at — будь-яка дата періоду, client_id; без client_id — «Особисте») | update (goal_id + title / done / at — перенести в період цієї дати) | delete (goal_id; задачі лишаються) | link_task (task_id + goal_id; goal_id 0 — прибрати з цілі). Цілі ставить Саша — пропонуй, не створюй без його слів.", input_schema: obj({ action: { type: "string", enum: ["list", "add", "update", "delete", "link_task"] }, period: { type: "string", enum: ["week", "month", "quarter"] }, at: str("Дата в періоді YYYY-MM-DD"), client_id: int("Проєкт"), goal_id: int("ID цілі"), task_id: int("ID задачі"), title: str("Назва цілі"), done: { type: "boolean" } }, ["action"]) },
   { name: "get_task", description: "Задача повністю: інструкція, підзадачі з id і відмітками, посилання.", input_schema: obj({ task_id: int("ID задачі") }, ["task_id"]) },
   { name: "task_to_calendar", description: "Поставити задачу в Google Календар Саші (якщо вже є — оновити). Потрібен дедлайн. Є час (time, або due_time задачі, або «до 19:00» у назві) — подія на цей час з нагадуваннями за 2 год і 1 год (remind_minutes — свої); без часу — на весь день з нагадуванням о 9:00 напередодні. Якщо Google відмовив — передай Саші текст помилки дослівно: там сказано, що саме натиснути.", input_schema: obj({ task_id: int("ID задачі"), time: str("Час HH:MM (Київ)"), remind_minutes: { type: "array", items: { type: "integer" }, description: "За скільки хвилин нагадати, напр. [120, 60]" } }, ["task_id"]) },
   { name: "task_subtasks", description: "Відмітити / зняти відмітку / перейменувати / видалити підзадачі (id з get_task).", input_schema: obj({ task_id: int("ID задачі"), check: { type: "array", items: { type: "integer" } }, uncheck: { type: "array", items: { type: "integer" } }, remove: { type: "array", items: { type: "integer" } }, rename: { type: "array", items: obj({ id: int("ID підзадачі"), text: str("Новий текст") }, ["id", "text"]) } }, ["task_id"]) },
@@ -428,6 +430,39 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
         !fin.profile.budget && !c.budget && "бюджет",
       ].filter(Boolean);
       return { ok: true, client_id: cid, client: c.name, created, saved, skipped, missing, task_ids: taskIds, link: `/clients/${cid}`, audit_link: `/clients/${cid}?tab=audit` };
+    }
+
+    case "plan_goals": {
+      const a = s(input.action), today = ymd();
+      const per = isGoalPeriod(input.period) ? input.period : null;
+      const at = date(input.at);
+      if (a === "list") {
+        const from = per ? goalPeriodStart(per, at ?? today) : "0000-01-01";
+        const to = per ? goalPeriodEnd(per, from) : "9999-12-31";
+        const gs = listGoals(from, to).filter((g) => per || goalPeriodEnd(g.period, g.period_start) >= today);
+        const ts = gs.length ? listTasksByGoal(gs.map((g) => g.id)) : [];
+        return gs.map((g) => ({ goal_id: g.id, title: g.title, project: g.client_name ?? "Особисте", client_id: g.client_id, period: g.period, when: goalPeriodLabel(g.period, g.period_start), done: g.status === "done",
+          tasks: ts.filter((t) => t.goal_id === g.id).map((t) => ({ id: t.id, title: t.title, status: t.status, due_date: t.due_date })) }));
+      }
+      if (a === "add") {
+        const title = need(s(input.title), "title обов'язковий");
+        if (!per) throw new Error("period обовʼязковий: week | month | quarter");
+        const gid = addGoal({ client_id: id(input.client_id), period: per, period_start: at ?? today, title });
+        act("task", `Ціль: ${title} · ${goalPeriodLabel(per, goalPeriodStart(per, at ?? today))}`, "/tasks?view=all");
+        return { ok: true, goal_id: gid };
+      }
+      const g = getGoal(id(input.goal_id) ?? 0);
+      if (a === "link_task") {
+        const tid = need(id(input.task_id), "task_id обовʼязковий");
+        if (!getTask(tid)) throw new Error("Нема такої задачі");
+        if (Number(input.goal_id) > 0 && !g) throw new Error("Нема такої цілі");
+        setTaskGoal(tid, g ? g.id : null);
+        return { ok: true };
+      }
+      if (!g) throw new Error("Нема такої цілі (goal_id з list)");
+      if (a === "delete") { deleteGoal(g.id); return { ok: true }; }
+      updateGoal(g.id, { title: s(input.title) || undefined, status: typeof input.done === "boolean" ? (input.done ? "done" : "open") : undefined, period_start: at ?? undefined });
+      return { ok: true };
     }
 
     case "list_tasks": {

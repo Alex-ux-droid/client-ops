@@ -4,7 +4,7 @@ import { ActionSheetIOS, Alert } from 'react-native';
 import { api } from './api';
 import { tasksChanged } from './events';
 
-export type TaskLite = { id: number; title: string; status: string; priority: string; due: string | null; waiting?: boolean };
+export type TaskLite = { id: number; title: string; status: string; priority: string; due: string | null; waiting?: boolean; client_id?: number | null; goal?: number | null };
 
 export const kyivDay = (plus = 0) => new Date(Date.now() + 2 * 3600_000 + plus * 86400_000).toISOString().slice(0, 10);
 export const nextMonday = () => { const d = new Date(Date.now() + 2 * 3600_000); return kyivDay(((8 - d.getUTCDay()) % 7) || 7); };
@@ -28,6 +28,21 @@ export function pickDate(t: TaskLite) {
     (i) => { if (i < opts.length) postpone(t, opts[i].d); });
 }
 
+/** Покласти задачу в ціль «Плану» (цілі її проєкту, що ще не скінчились) або прибрати з цілі. */
+export async function pickGoal(t: TaskLite) {
+  try {
+    const r = await api<{ goals: { id: number; title: string; when: string }[] }>(`/api/mobile/plan?goals_for=${t.client_id ?? 0}`);
+    const opts = [...r.goals.map((g) => ({ l: `${g.id === t.goal ? '✓ ' : ''}${g.title} · ${g.when}`, id: g.id as number | null })), ...(t.goal ? [{ l: 'Прибрати з цілі', id: null }] : [])];
+    if (!opts.length) { Alert.alert('Цілей нема', 'У цього проєкту ще нема цілей. Додай у «План» → + → Ціль.'); return; }
+    ActionSheetIOS.showActionSheetWithOptions({ title: 'У ціль', message: t.title, options: [...opts.map((o) => o.l), 'Скасувати'], cancelButtonIndex: opts.length },
+      async (i) => {
+        if (i >= opts.length) return;
+        try { await api('/api/mobile/plan', { method: 'POST', body: { op: 'task_goal', task_id: t.id, goal_id: opts[i].id } }); Haptics.selectionAsync(); tasksChanged(); }
+        catch (e) { Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); }
+      });
+  } catch (e) { Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); }
+}
+
 /** Усі дії одним меню (довгий тап по задачі). */
 export function taskMenu(t: TaskLite, open: () => void) {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -38,6 +53,7 @@ export function taskMenu(t: TaskLite, open: () => void) {
       { l: '✓ Зроблено', run: () => toggleDone(t) },
       { l: t.status === 'doing' ? '⏸ Пауза' : '▶ Почати роботу', run: () => startPause(t) },
       { l: 'Перенести…', run: () => pickDate(t) },
+      { l: t.goal ? '🎯 Інша ціль…' : '🎯 У ціль…', run: () => pickGoal(t) },
       { l: t.waiting ? 'Більше не чекаю' : '⏳ Чекаю на когось', run: () => patchTask(t.id, { waiting: !t.waiting }) },
       { l: t.priority === 'high' ? 'Зняти «важливо»' : '⚑ Важливо', run: () => patchTask(t.id, { priority: t.priority === 'high' ? 'normal' : 'high' }) },
       { l: 'Відкрити', run: open },

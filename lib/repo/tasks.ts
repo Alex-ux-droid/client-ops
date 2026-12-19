@@ -22,6 +22,7 @@ export type Task = {
   started_at?: string | null;
   spent_min?: number;
   waiting?: number;
+  goal_id?: number | null;
 };
 
 export type TaskRow = Task & { client_name: string | null; client_kind?: string | null; items_total: number; items_done: number; links_count: number };
@@ -181,4 +182,10 @@ export function clientProgress(clientId: number, days = 30): { done: number; min
     SUM(status != 'done') AS open, COUNT(*) AS total
     FROM tasks WHERE client_id = ?`).get(`-${days} days`, `-${days} days`, clientId) as { done: number | null; minutes: number | null; open: number | null; total: number };
   return { done: r.done ?? 0, minutes: r.minutes ?? 0, open: r.open ?? 0, total: r.total };
+}
+
+// Задачі цілей «Плану» (tasks.goal_id).
+export function listTasksByGoal(goalIds: number[]): TaskRow[] {
+  if (!goalIds.length) return [];
+  return db().prepare(`${SELECT} WHERE t.goal_id IN (${goalIds.map(() => "?").join(",")}) ${ORDER}`).all(...goalIds) as TaskRow[];
 }

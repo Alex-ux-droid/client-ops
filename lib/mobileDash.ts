@@ -25,6 +25,7 @@ export const taskJson = (t: TaskRow) => ({
   // Облік часу: хвилини всього (разом з поточним запуском) і коли запущено (UTC), «очікування».
   spent: (t.spent_min ?? 0) + (t.status === "doing" && t.started_at ? Math.max(0, Math.floor((Date.now() - Date.parse(t.started_at.replace(" ", "T") + "Z")) / 60000)) : 0),
   startedAt: t.status === "doing" ? t.started_at ?? null : null, waiting: !!t.waiting,
+  goal: t.goal_id ?? null, // ціль «Плану», якщо задача в ній
 });
 
 const score = (fs: Flag[]) => fs.filter((f) => f.level === "bad").length * 10 + (fs.some((f) => f.kind === "money" || f.kind === "sales") ? 5 : 0);
