@@ -9,7 +9,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, ErrorBar, Group, Header, IconBtn, Loading, Row, Screen, Sep, Stat, TaskMeta, TaskRow, type Task } from '@/components/ui';
 import { Logo } from '@/components/Logo';
 import { useData } from '@/lib/api';
-import { addTaskSheet, useOnTasksChanged } from '@/lib/events';
+import { addTaskSheet, reviewSheet, useOnTasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
 import { mins, startPause, toggleDone } from '@/lib/taskOps';
 import { INK, R, SP, TYPE, useTheme } from '@/lib/theme';
@@ -40,6 +40,7 @@ export default function TodayScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={() => reload(true)}>
       <Header title={d?.greeting ?? 'Головна'} sub={d?.date ?? ''}>
+        <IconBtn icon="moon" label="Закрити день" onPress={() => reviewSheet.open()} />
         <IconBtn icon="plus" label="Нова задача" filled onPress={() => addTaskSheet.open()} />
       </Header>
       <ErrorBar error={error} hasData={!!d} onRetry={() => reload(true)} />

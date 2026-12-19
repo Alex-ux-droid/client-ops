@@ -2,6 +2,7 @@
 // APNs-ключ EAS тримає сам. Шлемо ТІЛЬКИ потрібне (рішення Саші 15.12): план 9:00, за 15 хв до задачі з часом,
 // 19:00 незакрите сьогодні, «горить» (борг / червона проблема клієнта, раз на день на кожну).
 import { db } from "./db";
+import { dayClosed } from "./dayReview";
 import { logError } from "./log";
 import { clientFlags, listClients } from "./repo/clients";
 import { getSetting, setSetting } from "./repo/settings";
@@ -10,7 +11,7 @@ import { listTasks } from "./repo/tasks";
 export const PUSH_KINDS = [
   { key: "plan", label: "План дня о 9:00" },
   { key: "soon", label: "За 15 хв до задачі з часом" },
-  { key: "evening", label: "О 19:00 — що не закрив" },
+  { key: "evening", label: "О 19:00 — закрити день" },
   { key: "fire", label: "Горить: борг, реклама" },
 ] as const;
 export type PushKind = (typeof PUSH_KINDS)[number]["key"];
@@ -76,10 +77,10 @@ export async function pushTick() {
     }
   }
 
-  // 19:00 — що лишилось незакритим
-  if (pushOn("evening") && hm >= "19:00" && hm < "21:00" && once("evening", day)) {
+  // 19:00 — «Закрити день»: тап відкриває вечірній огляд у додатку. День уже закрито — мовчимо.
+  if (pushOn("evening") && hm >= "19:00" && hm < "21:00" && !dayClosed(day) && once("evening", day)) {
     const left = open();
-    if (left.length) await sendPush(`Не закрито: ${left.length}`, left.slice(0, 3).map((t) => `• ${t.title}`).join("\n") + "\nЗакрий або перенеси на завтра.", { to: "tasks" });
+    if (left.length) await sendPush(`Закрий день: не закрито ${left.length}`, left.slice(0, 3).map((t) => `• ${t.title}`).join("\n") + "\nТапни — підсумок і план на завтра за хвилину.", { to: "review" });
   }
 
   // Горить: червона проблема клієнта (борг, реклама) — раз на день на кожну, з 9:00 до 21:00

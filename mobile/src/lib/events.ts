@@ -13,10 +13,12 @@ function flag() {
 }
 export const addTaskSheet = flag();
 export const settingsSheet = flag();
+export const reviewSheet = flag(); // «Закрити день» — вечірній огляд
 // Хуки ОБОВʼЯЗКОВО з назвою use… на верхньому рівні: React Compiler вважав `settingsSheet.use()` звичайною
 // функцією, кешував її (викликалась лише раз) → порядок хуків ламався → «Cannot read property 'next' of undefined».
 export function useSettingsSheet() { return useSyncExternalStore(settingsSheet.subscribe, settingsSheet.get); }
 export function useAddTaskSheet() { return useSyncExternalStore(addTaskSheet.subscribe, addTaskSheet.get); }
+export function useReviewSheet() { return useSyncExternalStore(reviewSheet.subscribe, reviewSheet.get); }
 
 const changed = new Set<() => void>();
 export const tasksChanged = () => changed.forEach((f) => f());
