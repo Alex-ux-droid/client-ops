@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, ErrorBar, Group, Loading, Screen, Sep, TaskRow, type Task } from '@/components/ui';
 import { useData } from '@/lib/api';
-import { useOnTasksChanged } from '@/lib/events';
+import { reviewSheet, useOnTasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
 import { mins, startPause, toggleDone } from '@/lib/taskOps';
 import { ASPHALT, Ink, R, SP, TYPE, useTheme } from '@/lib/theme';
@@ -48,6 +48,7 @@ export default function HomeScreen() {
       {/* Тонкий верхній рядок */}
       <View style={s.top}>
         <Text style={[TYPE.foot, { color: t.dim, fontWeight: '600', flex: 1 }]} numberOfLines={1}>{d ? cap(d.date) : ''}</Text>
+        <IconBtn icon="moon" label="Закрити день" onPress={() => reviewSheet.open()} />
       </View>
       <ErrorBar error={error} hasData={!!d} onRetry={() => reload(true)} />
       {!d ? (error ? null : <Loading />) : (
@@ -212,7 +213,7 @@ function Mini({ icon, text }: { icon: SFSymbol; text: string }) {
 }
 
 const s = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', minHeight: 36 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: SP.xs, minHeight: 36 },
   stats: { flexDirection: 'row', alignItems: 'center', gap: SP.s, paddingVertical: SP.xs, paddingHorizontal: SP.xs },
   main: { borderRadius: R.card, marginTop: SP.m, overflow: 'hidden', borderCurve: 'continuous' },
   mainActs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },

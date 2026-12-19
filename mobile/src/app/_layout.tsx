@@ -8,8 +8,9 @@ import Login from '@/components/Login';
 import TaskSheet from '@/components/TaskSheet';
 import QuickAdd, { QuickFab } from '@/components/QuickAdd';
 import Settings from '@/components/Settings';
+import DayReview from '@/components/DayReview';
 import { SafeBox } from '@/components/SafeBox';
-import { addTaskSheet, settingsSheet } from '@/lib/events';
+import { addTaskSheet, reviewSheet, settingsSheet } from '@/lib/events';
 import { closeTask, openTask } from '@/lib/taskSheet';
 import { listenPushTaps, registerPush } from '@/lib/push';
 import { loadThemePref } from '@/lib/prefs';
@@ -50,6 +51,7 @@ export default function Root() {
     <SafeBox name="Кнопка +"><QuickFab /></SafeBox>
     <SafeBox name="Нова задача" onReset={addTaskSheet.close}><QuickAdd /></SafeBox>
     <SafeBox name="Налаштування" onReset={settingsSheet.close}><Settings /></SafeBox>
+    <SafeBox name="Закрити день" onReset={reviewSheet.close}><DayReview /></SafeBox>
     </GestureHandlerRootView>
   );
 }
