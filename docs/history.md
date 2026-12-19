@@ -280,6 +280,12 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - Сервер `mobileToday` віддає нове поле `day` (додано, старі поля не чіпали — стара апка працює): planned/done/late/minutes, `score` = 60% задачі (зроблено/заплановано) + 40% години (до 6 год, `TARGET_MIN`), `mood` good ≥75 / ok ≥40 / low; `timeline` — у роботі + зроблені сьогодні з часом (`done_at` по Києву, початок = кінець − spent_min).
 - Обмеження: `spent_min` — увесь час задачі, не лише сьогоднішній; час без «Почати» не рахується.
 - Вкладку «Джері» (`jerry.tsx`) видалено, кнопки «Джері» з картки проєкту і задачі прибрано. Серверні `/api/mobile/chats` лишились (сумісність).
+
+
+## iPhone: швидке додавання голосом (19.12)
+- Велика «+» (`QuickFab` у `mobile/src/components/QuickAdd.tsx`), абсолютна над NativeTabs (`bottom = insets.bottom + 60`), на всіх вкладках; маленькі «+» у шапках Сьогодні/Задачі прибрано, старий `AddTaskSheet.tsx` видалено. `addTaskSheet.open(clientId, text)` відкриває `QuickAdd` (text=true — без голосу, так відкриває довгий тап).
+- Попап: запис → `POST /api/mobile/quick` multipart `audio` (ElevenLabs `transcribe`) → розбір `askJson` (Kyiv-дата/день тижня, список активних проєктів) → чернетки `{title, due_date, due_time, client_id, priority}`; `{text}` — розбір тексту; `{tasks:[...]}` — створення (нормалізація ще раз на сервері). До «Додати» в базу нічого не пишеться.
+- Мікрофон: `expo-audio` (нативний). `lib/recorder.ts` вантажить його лише якщо `requireOptionalNativeModule('ExpoAudio')` є → стара збірка 1.1.0 без модуля НЕ падає, а показує поле з iOS-диктовкою. Тому version НЕ піднімали: одна OTA для старої і нової збірки; мікрофон кнопкою — після нової збірки (ios.yml, mode=build). Дозвіл мікрофона — плагін `expo-audio` у app.json.
 ## iPhone: свайпи і «Закрити день» (19.12)
 - Свайпи в `TaskRow` (`mobile/src/components/ui.tsx`): повний свайп одразу виконує дію (`onSwipeableOpen`): вправо — `toggleDone`, вліво — `postpone` на завтра; якщо `due` вже завтра — `pickDate`. Кнопок у панелі свайпу нема. Новий проп `onOpen` — свій тап (потрібен в аркушах: два Modal один на одному iOS не покаже).
 - «Закрити день»: `mobile/src/components/DayReview.tsx` (подія `reviewSheet` у `lib/events.ts`), відкривається пушем `{ to: "review" }` і кнопкою-місяцем на Головній. Сервер: `lib/dayReview.ts` + `GET/POST /api/mobile/review` (`move` — незакрите, крім «в роботі», на завтра; `close` — `settings.review.closed = день`). Вечірній пуш (`lib/push.ts`) мовчить, якщо день закрито.

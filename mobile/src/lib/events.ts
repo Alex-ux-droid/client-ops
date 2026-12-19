@@ -1,11 +1,11 @@
-// Прості події між екранами: відкрити «Нова задача», відкрити Налаштування, «задачі змінились — перезавантаж».
+// Прості події між екранами: відкрити «Нова задача» (швидке додавання; text — одразу текстом, без голосу), відкрити Налаштування, «задачі змінились — перезавантаж».
 import { useEffect, useSyncExternalStore } from 'react';
 
 function flag() {
-  let v: { open: boolean; clientId?: number | null } = { open: false };
+  let v: { open: boolean; clientId?: number | null; text?: boolean } = { open: false };
   const subs = new Set<() => void>();
   return {
-    open: (clientId: number | null = null) => { v = { open: true, clientId }; subs.forEach((f) => f()); },
+    open: (clientId: number | null = null, text = false) => { v = { open: true, clientId, text }; subs.forEach((f) => f()); },
     close: () => { v = { open: false }; subs.forEach((f) => f()); },
     subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
     get: () => v,

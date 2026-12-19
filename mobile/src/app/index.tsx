@@ -1,14 +1,14 @@
 // «Головна» — центр мого дня (19.12, Саша): що зробив, що лишилось, моя продуктивність. Без великих заголовків — місце економимо.
-// Зверху вниз: тонкий рядок (дата + «+») · цифри дня одним рядком · «Головне сьогодні» (темний блок, одна задача, Почати/Готово) ·
+// Зверху вниз: тонкий рядок (дата; «+» — велика кнопка внизу справа, QuickAdd) · цифри дня одним рядком · «Головне сьогодні» (темний блок, одна задача, Почати/Готово) ·
 // задачі на сьогодні з галочками · «Мій день» (смуга оцінки дня + що зроблено, коли і скільки часу).
 // Дані: /api/mobile/today (mobileToday на сервері). Поле `day` нове — без нього (старий сервер) блок «Мій день» рахується з done.
 import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Card, ErrorBar, Group, IconBtn, Loading, Screen, Sep, TaskRow, type Task } from '@/components/ui';
+import { Card, ErrorBar, Group, Loading, Screen, Sep, TaskRow, type Task } from '@/components/ui';
 import { useData } from '@/lib/api';
-import { addTaskSheet, reviewSheet, useOnTasksChanged } from '@/lib/events';
+import { reviewSheet, useOnTasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
 import { mins, startPause, toggleDone } from '@/lib/taskOps';
 import { ASPHALT, Ink, R, SP, TYPE, useTheme } from '@/lib/theme';
@@ -49,7 +49,6 @@ export default function HomeScreen() {
       <View style={s.top}>
         <Text style={[TYPE.foot, { color: t.dim, fontWeight: '600', flex: 1 }]} numberOfLines={1}>{d ? cap(d.date) : ''}</Text>
         <IconBtn icon="moon" label="Закрити день" onPress={() => reviewSheet.open()} />
-        <IconBtn icon="plus" label="Нова задача" filled onPress={() => addTaskSheet.open()} />
       </View>
       <ErrorBar error={error} hasData={!!d} onRetry={() => reload(true)} />
       {!d ? (error ? null : <Loading />) : (

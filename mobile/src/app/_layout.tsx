@@ -1,4 +1,4 @@
-// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · Задачі · Проєкти · Профіль; Джері-чату нема — 19.12 Саша) + аркуші поверх усього.
+// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · Задачі · Проєкти · Профіль; Джері-чату нема — 19.12 Саша) + велика «+» і аркуші поверх усього.
 // Вкладки нативні (UITabBar): не перекривають контент, кожна тримає свій стан при перемиканні.
 import { NativeTabs } from 'expo-router/native-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import Login from '@/components/Login';
 import TaskSheet from '@/components/TaskSheet';
-import AddTaskSheet from '@/components/AddTaskSheet';
+import QuickAdd, { QuickFab } from '@/components/QuickAdd';
 import Settings from '@/components/Settings';
 import DayReview from '@/components/DayReview';
 import { SafeBox } from '@/components/SafeBox';
@@ -48,7 +48,8 @@ export default function Root() {
       </NativeTabs.Trigger>
     </NativeTabs>
     <SafeBox name="Задача" onReset={closeTask}><TaskSheet /></SafeBox>
-    <SafeBox name="Нова задача" onReset={addTaskSheet.close}><AddTaskSheet /></SafeBox>
+    <SafeBox name="Кнопка +"><QuickFab /></SafeBox>
+    <SafeBox name="Нова задача" onReset={addTaskSheet.close}><QuickAdd /></SafeBox>
     <SafeBox name="Налаштування" onReset={settingsSheet.close}><Settings /></SafeBox>
     <SafeBox name="Закрити день" onReset={reviewSheet.close}><DayReview /></SafeBox>
     </GestureHandlerRootView>
