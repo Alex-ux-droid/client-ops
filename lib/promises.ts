@@ -52,7 +52,7 @@ export function savePromiseTask(clientId: number | null, f: Found, quote: string
   const c = clientId ? getClient(clientId) : undefined;
   const taskId = createTask({
     title: `Обіцяв${c ? ` ${c.name}` : ""}: ${f.what}`,
-    client_id: clientId, due_date: f.due, priority: "high",
+    client_id: clientId, due_date: f.due, priority: "high", auto: source === "group",
     details: `> ${quote.trim().replace(/\n+/g, "\n> ").slice(0, 1500)}\n\nОбіцянка клієнту${where ? ` (${where})` : ""} — система записала нагадування сама. Не те — просто видали задачу.`,
   });
   addPromise({ client_id: clientId, what: f.what, due_date: f.due, quote: quote.slice(0, 2000), source, task_id: taskId });
@@ -61,7 +61,7 @@ export function savePromiseTask(clientId: number | null, f: Found, quote: string
 
 // Повідомлення Саші в групі клієнта → задачі (викликається з вебхука Telegram)
 export async function promisesFromGroup(clientId: number | null, text: string, chatTitle: string): Promise<void> {
-  if (!clientId || !autoOn("promises")) return;
+  if (!clientId || !autoOn("promises") || !autoOn("auto_tasks")) return;
   const found = await extractPromises(text);
   if (!found.length) return;
   const made = found.map((f) => ({ f, id: savePromiseTask(clientId, f, text, "group", `група «${chatTitle}»`) })).filter((x) => x.id);

@@ -144,6 +144,6 @@ export function tidyConfirmQueue(): void {
     const list = a.titles.map((t) => `- [ ] ${t}`).join("\n");
     const open = listTasks("all", a.client_id).find((t) => t.title === T && t.status !== "done");
     if (open) { const t = getTask(open.id); updateTask(open.id, { details: `${t?.details ?? ""}\n${list}`.trim().slice(0, 20000) }); }
-    else createTask({ title: T, client_id: a.client_id, details: `Висіли в «Підтверди» понад 3 дні — перевір, що з цього треба зробити.\n\n${list}` });
+    else if (autoOn("auto_tasks")) createTask({ auto: true, title: T, client_id: a.client_id, details: `Висіли в «Підтверди» понад 3 дні — перевір, що з цього треба зробити.\n\n${list}` });
   }
 }
