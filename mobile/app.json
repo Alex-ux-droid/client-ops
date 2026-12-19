@@ -15,6 +15,11 @@
       },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.alexbentsa.clientops"
+        ]
       }
     },
     "runtimeVersion": {
@@ -43,7 +48,8 @@
           "microphonePermission": "Client Ops слухає мікрофон, лише коли ти натискаєш «+», щоб записати задачі голосом.",
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true,

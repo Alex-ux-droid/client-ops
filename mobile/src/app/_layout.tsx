@@ -15,6 +15,7 @@ import { closeTask, openTask } from '@/lib/taskSheet';
 import { listenPushTaps, registerPush } from '@/lib/push';
 import { loadThemePref } from '@/lib/prefs';
 import { loadToken, useToken } from '@/lib/api';
+import { reloadWidgetOnLeave, syncWidget } from '@/lib/widget';
 import { useTheme } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -25,6 +26,9 @@ export default function Root() {
   useEffect(() => { Promise.all([loadToken(), loadThemePref()]).finally(() => SplashScreen.hideAsync()); }, []);
   // Є вхід → дозвіл на пуші і токен на сервер; тапи по пушах відкривають потрібне.
   useEffect(() => { if (token) { registerPush(); return listenPushTaps((id) => openTask(id)); } }, [token]);
+  // Віджет на головному екрані: ключ у спільне сховище, оновлення при виході з додатку.
+  useEffect(() => { if (token !== undefined) syncWidget(token); }, [token]);
+  useEffect(() => reloadWidgetOnLeave(), []);
   if (token === undefined) return null;
   if (!token) return <Login />;
   return (

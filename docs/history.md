@@ -280,6 +280,12 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - Сервер `mobileToday` віддає нове поле `day` (додано, старі поля не чіпали — стара апка працює): planned/done/late/minutes, `score` = 60% задачі (зроблено/заплановано) + 40% години (до 6 год, `TARGET_MIN`), `mood` good ≥75 / ok ≥40 / low; `timeline` — у роботі + зроблені сьогодні з часом (`done_at` по Києву, початок = кінець − spent_min).
 - Обмеження: `spent_min` — увесь час задачі, не лише сьогоднішній; час без «Почати» не рахується.
 - Вкладку «Джері» (`jerry.tsx`) видалено, кнопки «Джері» з картки проєкту і задачі прибрано. Серверні `/api/mobile/chats` лишились (сумісність).
+### iPhone-додаток: віджет на головний екран (19.12, міграція 231)
+Саша: «як у TickTick» — зліва місяць, справа задачі на сьогодні. Нативний WidgetKit через `@bacons/apple-targets` (config plugin; таргет `mobile/targets/widget/`, Swift `Widget.swift`, bundle `com.alexbentsa.clientops.widget`, iOS 17+).
+- Дані: віджет сам тягне `GET /api/mobile/widget` (`lib/mobileWidget.ts`: today/month, tasks — у роботі + на сьогодні + прострочені, без «очікування» і схованих автозадач, days — мітки по днях місяця) ключем пристрою. Ключ і адресу кладе додаток в App Group `group.com.alexbentsa.clientops` (`mobile/src/lib/widget.ts`, `ExtensionStorage`); вихід з додатку → `reloadWidget`. Нема мережі — останній кеш (`cache`). Таймлайн: раз на 15 хв + після півночі.
+- Тапи: `clientops://widget?task=ID` / `?day=…` → `mobile/src/app/+native-intent.tsx` (картка задачі / вкладка задач).
+- Розміри: small (задачі), medium (місяць + задачі), large (місяць зверху). Фон #18191B, сьогодні — білий кружок, крапка = є задачі, червона = прострочено.
+- Версію (1.1.0) НЕ піднімали: JS віджета захищений try/catch (у старій збірці модуля нема — тихо нічого), тож OTA іде і на стару, і на нову збірку. Нова збірка — `ios.yml` з mode=build. `link-project.mjs` вписує `ios.appleTeamId` з `EXPO_APPLE_TEAM_ID` (потрібно плагіну для підпису віджета). Swift тут не компілюється (нема macOS) — перша збірка в EAS і є перевіркою.
 
 
 ## iPhone: швидке додавання голосом (19.12)
