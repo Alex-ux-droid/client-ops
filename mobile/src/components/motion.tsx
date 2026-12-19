@@ -59,7 +59,7 @@ export function PressScale({ children, onPress, onLongPress, style, scaleTo = 0.
 // ---------- Галочка ----------
 /** Кружечок задачі. Тап → одразу зелена галочка з «пружинкою», хвиля навколо і вібро «успіх» (не чекаючи сервера).
  *  onToggle повертає false, якщо не вийшло, — тоді галочка повертається назад. */
-export function CheckCircle({ done, doing, high, onToggle, size = 24 }: { done: boolean; doing?: boolean; high?: boolean; onToggle: () => Promise<boolean> | boolean | void; size?: number }) {
+export function CheckCircle({ done, doing, high, onToggle, size = 24, icon = 'circle' }: { done: boolean; doing?: boolean; high?: boolean; onToggle: () => Promise<unknown> | unknown; size?: number; icon?: SFSymbol }) {
   const t = useTheme();
   const reduce = useReducedMotion();
   const [opt, setOpt] = useState<boolean | null>(null);
@@ -68,7 +68,7 @@ export function CheckCircle({ done, doing, high, onToggle, size = 24 }: { done: 
   const shown = opt ?? done;
   const sc = useSharedValue(1);
   const ring = useSharedValue(0);
-  const icon = useAnimatedStyle(() => ({ transform: [{ scale: sc.get() }] }));
+  const iconSt = useAnimatedStyle(() => ({ transform: [{ scale: sc.get() }] }));
   const wave = useAnimatedStyle(() => ({ opacity: interpolate(ring.get(), [0, 0.15, 1], [0, 0.45, 0]), transform: [{ scale: interpolate(ring.get(), [0, 1], [0.6, 1.9]) }] }));
   const press = async () => {
     const next = !shown;
@@ -83,12 +83,12 @@ export function CheckCircle({ done, doing, high, onToggle, size = 24 }: { done: 
     const ok = await onToggle();
     if (ok === false) { setOpt(null); haptic.error(); }
   };
-  const tint = shown ? t.ok : doing ? t.accent : high ? t.bad : t.dim;
+  const tint = shown ? t.ok : doing ? t.accent : high ? t.bad : icon !== 'circle' ? t.text : t.dim;
   return (
     <Pressable hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: shown }} accessibilityLabel="Зроблено" onPress={press} style={[s.check, { width: size + 4 }]}>
       <Animated.View pointerEvents="none" style={[s.wave, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.ok }, wave]} />
-      <Animated.View style={icon}>
-        <SymbolView name={shown ? 'checkmark.circle.fill' : doing ? 'circle.inset.filled' : 'circle'} size={size} tintColor={tint} />
+      <Animated.View style={iconSt}>
+        <SymbolView name={shown ? 'checkmark.circle.fill' : doing ? 'circle.inset.filled' : icon} size={size} tintColor={tint} />
       </Animated.View>
     </Pressable>
   );
