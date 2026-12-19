@@ -3,6 +3,7 @@
 // план 9:00, за 15 хв до задачі з часом, 19:00 підсумок дня + незакрите. «Горить» (борг, реклама) — вимкнено за замовчуванням.
 // Автозадачі системи сюди не потрапляють: listTasks їх ховає, поки тумблер auto_tasks вимкнений.
 import { db } from "./db";
+import { dayClosed } from "./dayReview";
 import { logError } from "./log";
 import { clientFlags, listClients } from "./repo/clients";
 import { getSetting, setSetting } from "./repo/settings";
@@ -11,7 +12,7 @@ import { listTasks } from "./repo/tasks";
 export const PUSH_KINDS = [
   { key: "plan", label: "План дня о 9:00" },
   { key: "soon", label: "За 15 хв до задачі з часом" },
-  { key: "evening", label: "О 19:00 — підсумок дня і що не закрив" },
+  { key: "evening", label: "О 19:00 — закрити день" },
   { key: "fire", label: "Горить: борг, реклама (не задачі)" },
 ] as const;
 export type PushKind = (typeof PUSH_KINDS)[number]["key"];
@@ -90,16 +91,16 @@ export async function pushTick() {
     }
   }
 
-  // 19:00 — що лишилось незакритим
-  if (pushOn("evening") && hm >= "19:00" && hm < "21:00" && once("evening", day)) {
+  // 19:00 — «Закрити день»: тап відкриває вечірній огляд у додатку. День уже закрито — мовчимо.
+  if (pushOn("evening") && hm >= "19:00" && hm < "21:00" && !dayClosed(day) && once("evening", day)) {
     const left = open();
     const kyivDay = (utc: string | null) => (utc ? new Date(`${utc.replace(" ", "T")}Z`).toLocaleString("sv-SE", { timeZone: "Europe/Kyiv" }).slice(0, 10) : "");
     const done = listTasks("done").filter((t) => kyivDay(t.done_at) === day).length;
-    const head = `Зроблено ${done} з ${done + left.length}`;
+    const head = left.length ? `Закрий день: зроблено ${done} з ${done + left.length}` : `Зроблено ${done} з ${done}`;
     const body = left.length
-      ? `Не закрито ${left.length}:\n${left.slice(0, 4).map((t) => `• ${t.title}`).join("\n")}${left.length > 4 ? `\n+ ще ${left.length - 4}` : ""}\nЗакрий або перенеси на завтра.`
-      : "Все закрито. Гарний день 👌";
-    if (done || left.length) await sendPush(head, body, { to: "tasks" });
+      ? `Не закрито ${left.length}:\n${left.slice(0, 4).map((t) => `• ${t.title}`).join("\n")}${left.length > 4 ? `\n+ ще ${left.length - 4}` : ""}\nТапни — підсумок і план на завтра за хвилину.`
+      : "Все закрито. Гарний день 👌 Тапни — план на завтра.";
+    if (done || left.length) await sendPush(head, body, { to: "review" });
   }
 
   // Горить: червона проблема клієнта (борг, реклама) — раз на день на кожну, з 9:00 до 21:00

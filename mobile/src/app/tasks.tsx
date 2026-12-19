@@ -11,7 +11,7 @@ import { Card, Empty, ErrorBar, Header, IconBtn, Loading, Segmented, Sep, TaskMe
 import { Logo } from '@/components/Logo';
 import { ProgressBar } from '@/components/motion';
 import { api, useData } from '@/lib/api';
-import { addTaskSheet, tasksChanged, useOnTasksChanged } from '@/lib/events';
+import { tasksChanged, useOnTasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
 import { kyivDay } from '@/lib/taskOps';
 import { SP, TYPE, useTheme } from '@/lib/theme';
@@ -78,7 +78,6 @@ export default function PlanScreen() {
     if (pinned.length === 1) return go(pinned[0]);
     sheet('Ціль для якого проєкту?', pinned.map((x) => ({ l: x.name, v: x })), go);
   };
-  const plus = () => sheet('Додати', [{ l: `🎯 Ціль на ${data?.label ?? ON[period]}`, v: 'goal' }, { l: 'Задачу', v: 'task' }], (v) => (v === 'goal' ? newGoal() : addTaskSheet.open(proj?.id ?? null)));
   const filters = () => sheet('Фільтри', [
     { l: proj ? `Проєкт: ${proj.name}` : 'Проєкт: усі', v: 'proj' },
     { l: showDone ? 'Сховати виконані' : 'Показати виконані', v: 'done' },
@@ -99,7 +98,7 @@ export default function PlanScreen() {
       contentContainerStyle={s.page} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
       <Header title="План" sub={sub}>
         <IconBtn icon={filtered ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease.circle'} label="Фільтри" onPress={filters} />
-        <IconBtn icon="plus" label="Додати" filled onPress={plus} />
+        <IconBtn icon="target" label={`Нова ціль на ${ON[period]}`} onPress={() => newGoal()} />
       </Header>
 
       <View style={{ marginTop: SP.m }}><Segmented items={PERIODS} value={period} onChange={(k) => setPeriod(k)} /></View>
@@ -128,7 +127,7 @@ export default function PlanScreen() {
         <>
           {projects.map((p) => <ProjectBlock key={`${data.period}-${p.id}`} p={p} period={data.period} showDone={showDone} onNewGoal={() => newGoal(p)} />)}
           {!projects.length ? (
-            <Card style={{ marginTop: SP.xl }}><Empty icon="target" text={`На ${data.label} ще нема ні цілей, ні задач.\nНатисни + → Ціль.`} /></Card>
+            <Card style={{ marginTop: SP.xl }}><Empty icon="target" text={`На ${data.label} ще нема ні цілей, ні задач.\nДодай ціль кнопкою нижче.`} /></Card>
           ) : null}
           <Pressable onPress={() => newGoal()} style={({ pressed }) => [s.addGoal, { borderColor: t.line }, pressed && { opacity: 0.6 }]}>
             <SymbolView name="target" size={17} tintColor={t.text} />

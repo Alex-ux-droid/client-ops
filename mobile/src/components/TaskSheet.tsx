@@ -106,9 +106,6 @@ export default function TaskSheet() {
               </>
             ) : null}
 
-            <Card style={{ marginTop: SP.xl }}>
-              <Row first icon="sparkles" title="Спитати Джері про цю задачу" onPress={() => { closeTask(); router.navigate({ pathname: '/jerry', params: { task: String(task.id), title: task.title, client: task.client_id ? String(task.client_id) : '' } }); }} />
-            </Card>
           </ScrollView>
         )}
       </View>

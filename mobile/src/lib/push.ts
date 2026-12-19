@@ -2,6 +2,7 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { api } from '@/lib/api';
+import { reviewSheet } from '@/lib/events';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -20,13 +21,14 @@ export async function registerPush() {
   } catch { /* без пушів додаток працює далі */ }
 }
 
-// Тап по пушу: задача → картка задачі, клієнт → картка проєкту, план/вечір → Робота.
+// Тап по пушу: задача → картка задачі, клієнт → картка проєкту, план → Задачі, вечір → «Закрити день».
 export function listenPushTaps(openTask: (id: number) => void) {
   const go = (d: Record<string, unknown> | undefined) => {
     if (!d) return;
     if (typeof d.task === 'number') openTask(d.task);
     else if (typeof d.client === 'number') router.navigate(`/clients/${d.client}`);
     else if (d.to === 'tasks') router.navigate('/tasks');
+    else if (d.to === 'review') reviewSheet.open();
   };
   Notifications.getLastNotificationResponseAsync().then((r) => go(r?.notification.request.content.data)).catch(() => {});
   const sub = Notifications.addNotificationResponseReceivedListener((r) => go(r.notification.request.content.data));

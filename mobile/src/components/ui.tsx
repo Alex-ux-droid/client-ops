@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { type ReactNode, useRef } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
-import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import ReanimatedSwipeable, { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated from 'react-native-reanimated';
 import { CheckCircle, enter, EXIT, FocusFade, LAYOUT, PressScale, SkeletonList, SwipeAction } from '@/components/motion';
 import { haptic } from '@/lib/haptics';
@@ -147,9 +147,10 @@ export function dueLabel(due: string | null, time: string | null): { text: strin
 
 // ---------- Рядок задачі ----------
 /** Компактний рядок задачі (56+ pt): кружечок — зроблено; тап — картка; довгий тап — усі дії;
- *  свайп вправо — зроблено, вліво — «Завтра» / «Дата». */
-export function TaskRow({ task, first, last, onChange, hideProject, swipe = true, index }: { task: Task; first?: boolean; last?: boolean; onChange?: () => void; hideProject?: boolean; swipe?: boolean; index?: number }) {
+ *  свайп вправо до кінця — зроблено, вліво — на завтра (якщо вже на завтра — вибір дати). */
+export function TaskRow({ task, first, last, onChange, hideProject, swipe = true, index, onOpen }: { task: Task; first?: boolean; last?: boolean; onChange?: () => void; hideProject?: boolean; swipe?: boolean; index?: number; onOpen?: () => void }) {
   const t = useTheme();
+  const open = onOpen ?? (() => openTask(task.id, onChange));
   const ref = useRef<SwipeableMethods>(null);
   const done = task.status === 'done';
   const body = (
@@ -157,7 +158,7 @@ export function TaskRow({ task, first, last, onChange, hideProject, swipe = true
       {!first ? <Sep inset={SP.l + 28 + SP.m} /> : null}
       <View style={s.task}>
         <CheckCircle done={done} doing={task.status === 'doing'} high={task.priority === 'high'} onToggle={() => patchTask(task.id, { status: done ? 'todo' : 'done' })} />
-        <Pressable style={{ flex: 1, gap: 3, paddingVertical: SP.m }} onPress={() => openTask(task.id, onChange)} onLongPress={() => taskMenu(task, () => openTask(task.id, onChange))} delayLongPress={300}>
+        <Pressable style={{ flex: 1, gap: 3, paddingVertical: SP.m }} onPress={open} onLongPress={() => taskMenu(task, open)} delayLongPress={300}>
           <Text style={[TYPE.body, { color: done ? t.dim : t.text, lineHeight: 22 }, done && { textDecorationLine: 'line-through' }]} numberOfLines={2}>{task.title}</Text>
           <TaskMeta task={task} hideProject={hideProject} />
         </Pressable>
@@ -168,16 +169,19 @@ export function TaskRow({ task, first, last, onChange, hideProject, swipe = true
   // Рядок плавно зʼявляється (каскадом за index), зникає і не «стрибає» — сусіди з'їжджають.
   const wrap = (x: ReactNode) => <Animated.View entering={index !== undefined ? enter(index) : undefined} exiting={EXIT} layout={LAYOUT}>{x}</Animated.View>;
   if (!swipe || done) return wrap(body);
+  // Свайп до кінця = дія одразу (як у Things/TickTick): вправо — готово, вліво — на завтра; вже на завтра — вибір дати.
+  const tomorrow = task.due === kyivDay(1);
+  const later = () => { ref.current?.close(); if (tomorrow) pickDate(task); else postpone(task, kyivDay(1)); };
   return wrap(
-    <ReanimatedSwipeable ref={ref} friction={1.6} overshootLeft={false} overshootRight={false} leftThreshold={72} rightThreshold={60}
+    <ReanimatedSwipeable ref={ref} friction={1.4} overshootLeft={false} overshootRight={false} leftThreshold={64} rightThreshold={64}
       onSwipeableWillOpen={() => haptic.snap()}
+      onSwipeableOpen={(dir) => { if (dir === SwipeDirection.RIGHT) { ref.current?.close(); toggleDone(task); } else later(); }}
       renderLeftActions={(p) => (
-        <SwipeAction progress={p} icon="checkmark" text="Готово" color={t.ok} onPress={() => { ref.current?.close(); toggleDone(task); }} />
+        <SwipeAction progress={p} width={96} icon="checkmark" text="Готово" color={t.ok} onPress={() => { ref.current?.close(); toggleDone(task); }} />
       )}
       renderRightActions={(p) => (
         <View style={{ flexDirection: 'row' }}>
-          <SwipeAction progress={p} icon="arrow.turn.up.right" text="Завтра" color="#4A5059" onPress={() => { ref.current?.close(); postpone(task, kyivDay(1)); }} />
-          <SwipeAction progress={p} icon="calendar" text="Дата" color="#6B717A" onPress={() => { ref.current?.close(); pickDate(task); }} />
+          <SwipeAction progress={p} width={96} icon={tomorrow ? 'calendar' : 'arrow.turn.up.right'} text={tomorrow ? 'Дата' : 'Завтра'} color="#4A5059" onPress={later} />
         </View>
       )}>
       {body}
