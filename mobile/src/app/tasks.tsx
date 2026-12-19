@@ -92,7 +92,7 @@ export default function PlanScreen() {
 
   if (order) return <OrderMode onClose={() => setOrder(false)} />;
 
-  const sub = data ? `${data.stats.goals ? `цілей ${data.stats.goals} · досягнуто ${data.stats.goalsDone}` : 'цілей ще нема'} · відкритих задач ${data.stats.open}` : '';
+  const sub = data ? `${data.stats.goals ? `цілі ${data.stats.goalsDone}/${data.stats.goals}` : 'цілей ще нема'} · задач ${data.stats.open}` : '';
   return (
     <ScrollViewContainer style={{ flex: 1, backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerStyle={s.page} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
@@ -125,7 +125,7 @@ export default function PlanScreen() {
       <ErrorBar error={error} hasData={!!data} onRetry={() => reload(true)} />
       {!data ? (error ? null : <Loading />) : (
         <>
-          {projects.map((p) => <ProjectBlock key={String(p.id)} p={p} period={data.period} showDone={showDone} onNewGoal={() => newGoal(p)} />)}
+          {projects.map((p) => <ProjectBlock key={`${data.period}-${p.id}`} p={p} period={data.period} showDone={showDone} onNewGoal={() => newGoal(p)} />)}
           {!projects.length ? (
             <Card style={{ marginTop: SP.xl }}><Empty icon="target" text={`На ${data.label} ще нема ні цілей, ні задач.\nНатисни + → Ціль.`} /></Card>
           ) : null}
@@ -142,7 +142,8 @@ export default function PlanScreen() {
 /** Проєкт: лого + назва + «цілі 1/3», картка з цілями, «Без цілі», «+ Ціль». */
 function ProjectBlock({ p, period, showDone, onNewGoal }: { p: Project; period: Period; showDone: boolean; onNewGoal: () => void }) {
   const t = useTheme();
-  const [looseOpen, setLooseOpen] = useState(false);
+  // Нема цілей — задачі видно одразу; є цілі — «Без цілі» згорнуто.
+  const [looseOpen, setLooseOpen] = useState(!p.goals.length);
   const loose = p.loose.filter((x) => showDone || x.status !== 'done');
   const looseOpenCount = p.loose.filter((x) => x.status !== 'done').length;
   const done = p.goals.filter((g) => g.done).length;
@@ -158,12 +159,12 @@ function ProjectBlock({ p, period, showDone, onNewGoal }: { p: Project; period: 
         {loose.length ? (
           <>
             {p.goals.length ? <Sep /> : null}
-            <LineBtn icon={looseOpen ? 'chevron.down' : 'chevron.right'} text={`Без цілі · ${looseOpenCount} ${looseOpenCount === 1 ? 'задача' : looseOpenCount >= 2 && looseOpenCount <= 4 ? 'задачі' : 'задач'}`} dim onPress={() => setLooseOpen((v) => !v)} />
+            {p.goals.length ? <LineBtn icon={looseOpen ? 'chevron.down' : 'chevron.right'} text={`Без цілі · ${looseOpenCount} ${looseOpenCount === 1 ? 'задача' : looseOpenCount >= 2 && looseOpenCount <= 4 ? 'задачі' : 'задач'}`} dim onPress={() => setLooseOpen((v) => !v)} /> : null}
             {looseOpen ? loose.map((x) => <TaskRow key={x.id} task={x} hideProject />) : null}
           </>
         ) : null}
         {p.goals.length || loose.length ? <Sep /> : null}
-        <LineBtn icon="plus" text="Ціль" onPress={onNewGoal} />
+        <LineBtn icon="plus" text="Додати ціль" dim onPress={onNewGoal} />
       </Card>
     </View>
   );
@@ -215,7 +216,7 @@ function GoalBlock({ g, first, period, showDone }: { g: Goal; first: boolean; pe
         <View style={{ paddingLeft: SP.l }}>
           {tasks.map((x) => <TaskRow key={x.id} task={x} hideProject />)}
           <Sep inset={SP.l + 28 + SP.m} />
-          <LineBtn icon="plus" text="Задача" small onPress={() => addTaskTo(g)} />
+          <LineBtn icon="plus" text="Додати задачу" dim small onPress={() => addTaskTo(g)} />
         </View>
       ) : null}
     </View>
