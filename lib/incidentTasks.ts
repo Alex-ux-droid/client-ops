@@ -21,7 +21,8 @@ export const incidentText = (i: Incident) => plainError(i.summary)?.title ?? i.s
 
 export function incidentTaskTick(): void {
   if (!autoOn("inc_tasks")) return;
-  for (const i of listIncidents()) {
+  // Головний вимикач автозадач: нових не ставимо, але привʼязані старі нижче так само закриваються.
+  if (autoOn("auto_tasks")) for (const i of listIncidents()) {
     const tid = Number(getSetting(key(i.id)) || 0);
     const st = stageOf(i);
     if (st === "you" && !tid) {
@@ -34,7 +35,7 @@ export function incidentTaskTick(): void {
         title,
         client_id: clientOfProduct(i.product_id),
         details: [p?.impact, p?.action ? `Що зробити: ${p.action}` : "", i.fix_note ? `Нотатка: ${i.fix_note}` : "", `Помилка: ${i.summary.slice(0, 400)}`].filter(Boolean).join("\n\n"),
-        priority: "high", due_date: kyivDay(0),
+        priority: "high", due_date: kyivDay(0), auto: true,
       });
       setSetting(key(i.id), String(id));
     }
