@@ -56,7 +56,7 @@ export default function Login() {
             <TextInput
               value={pw} onChangeText={setPw} onSubmitEditing={submit} placeholder="Пароль" placeholderTextColor={t.dim}
               secureTextEntry textContentType="password" autoComplete="current-password" returnKeyType="go" autoFocus
-              style={[s.input, { color: t.text, backgroundColor: t.card, borderColor: t.line }]}
+              style={[s.input, { color: t.text, backgroundColor: t.field, borderColor: t.line }]}
             />
             <Pressable onPress={submit} style={({ pressed }) => [btn(t), { opacity: pressed || busy ? 0.7 : 1 }]}>
               {busy ? <ActivityIndicator color={t.onAccent} /> : <Text style={{ color: t.onAccent, fontSize: 17, fontWeight: '600' }}>Увійти</Text>}

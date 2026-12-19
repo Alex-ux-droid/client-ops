@@ -2,8 +2,8 @@
 // На сервері це clients.kind (client / partner / own_product); personal — задача без клієнта.
 export type Kind = 'client' | 'partner' | 'own_product' | 'personal';
 export const KINDS: { k: Kind; many: string; one: string; color: string }[] = [
-  { k: 'client', many: 'Клієнти', one: 'Клієнт', color: '#FF5A1F' },
-  { k: 'partner', many: 'Партнери', one: 'Партнер', color: '#0A84FF' },
+  { k: 'client', many: 'Клієнти', one: 'Клієнт', color: '#7C8591' },
+  { k: 'partner', many: 'Партнери', one: 'Партнер', color: '#3B82F6' },
   { k: 'own_product', many: 'Свої', one: 'Свій проєкт', color: '#BF5AF2' },
   { k: 'personal', many: 'Особисте', one: 'Особисте', color: '#30B0C7' },
 ];
