@@ -8,7 +8,7 @@ import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture
 import { kindOf } from '@/lib/kinds';
 import { openTask } from '@/lib/taskSheet';
 import { mins, pickDate, kyivDay, postpone, taskMenu, toggleDone } from '@/lib/taskOps';
-import { HIT, R, ROW, SP, TYPE, useTheme, type Theme } from '@/lib/theme';
+import { ASPHALT, HIT, Ink, R, ROW, SP, TYPE, useTheme, type Theme } from '@/lib/theme';
 
 export type Task = {
   id: number; title: string; client_id?: number | null; client: string | null; kind?: string; status: string; priority: string;
@@ -52,9 +52,9 @@ export function IconBtn({ icon, onPress, label, tint, filled }: { icon: SFSymbol
 }
 
 // ---------- Групи і рядки ----------
+/** Темний блок («асфальт»): усе всередині автоматично в білій палітрі. */
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  const t = useTheme();
-  return <View style={[s.card, { backgroundColor: t.card }, style]}>{children}</View>;
+  return <View style={[s.card, { backgroundColor: ASPHALT }, style]}><Ink>{children}</Ink></View>;
 }
 
 /** Група: підпис зверху (дрібний, сірий) + картка зі списком. Порожня група не рендериться (children=null). */
@@ -99,7 +99,7 @@ export function Row({ icon, iconColor, left, title, sub, value, valueColor, onPr
       {!first ? <Sep inset={inset} /> : null}
       <Pressable disabled={!onPress && !onLongPress} onPress={onPress} onLongPress={onLongPress} accessibilityRole={onPress ? 'button' : undefined}
         style={({ pressed }) => [s.row, pressed && { backgroundColor: t.fill }]}>
-        {left ?? (icon ? <View style={[s.rowIcon, { backgroundColor: iconColor ?? t.accent }]}><SymbolView name={icon} size={15} tintColor="#fff" weight="semibold" /></View> : null)}
+        {left ?? (icon ? <View style={[s.rowIcon, { backgroundColor: iconColor ?? t.fill }]}><SymbolView name={icon} size={15} tintColor={iconColor ? '#fff' : t.text} weight="semibold" /></View> : null)}
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={[TYPE.body, { color: danger ? t.bad : t.text }]} numberOfLines={numberOfLines}>{title}</Text>
           {sub ? <Text style={[TYPE.foot, { color: t.dim }]} numberOfLines={2}>{sub}</Text> : null}
@@ -176,10 +176,10 @@ export function TaskRow({ task, first, last, onChange, hideProject, swipe = true
       )}
       renderRightActions={() => (
         <View style={{ flexDirection: 'row' }}>
-          <Pressable onPress={() => { ref.current?.close(); postpone(task, kyivDay(1)); }} style={[s.swipe, { backgroundColor: t.accent }]}>
+          <Pressable onPress={() => { ref.current?.close(); postpone(task, kyivDay(1)); }} style={[s.swipe, { backgroundColor: '#4A5059' }]}>
             <SymbolView name="arrow.turn.up.right" size={18} weight="bold" tintColor="#fff" /><Text style={s.swipeT}>Завтра</Text>
           </Pressable>
-          <Pressable onPress={() => { ref.current?.close(); pickDate(task); }} style={[s.swipe, { backgroundColor: '#8E8E93' }]}>
+          <Pressable onPress={() => { ref.current?.close(); pickDate(task); }} style={[s.swipe, { backgroundColor: '#6B717A' }]}>
             <SymbolView name="calendar" size={18} weight="bold" tintColor="#fff" /><Text style={s.swipeT}>Дата</Text>
           </Pressable>
         </View>
@@ -242,8 +242,8 @@ export function Segmented<K extends string>({ items, value, onChange }: { items:
   return (
     <View style={[s.seg, { backgroundColor: t.fill }]}>
       {items.map((x) => (
-        <Pressable key={x.k} onPress={() => { Haptics.selectionAsync(); onChange(x.k); }} style={[s.segI, value === x.k && { backgroundColor: t.raised, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }]}>
-          <Text style={[TYPE.foot, { color: t.text, fontWeight: value === x.k ? '600' : '500' }]} numberOfLines={1}>{x.l}</Text>
+        <Pressable key={x.k} onPress={() => { Haptics.selectionAsync(); onChange(x.k); }} style={[s.segI, value === x.k && { backgroundColor: t.ink }]}>
+          <Text style={[TYPE.foot, { color: value === x.k ? t.onInk : t.text, fontWeight: value === x.k ? '600' : '500' }]} numberOfLines={1}>{x.l}</Text>
         </Pressable>
       ))}
     </View>
@@ -276,13 +276,21 @@ export function ErrorBar({ error, hasData, onRetry }: { error: string | null; ha
   );
 }
 
+/** Плитка-цифра: темний блок, велике біле число. */
 export function Stat({ n, l, color, onPress }: { n: number | string; l: string; color?: string; onPress?: () => void }) {
+  return (
+    <Pressable disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.stat, { backgroundColor: ASPHALT }, pressed && { opacity: 0.7 }]}>
+      <Ink><StatText n={n} l={l} color={color} /></Ink>
+    </Pressable>
+  );
+}
+function StatText({ n, l, color }: { n: number | string; l: string; color?: string }) {
   const t = useTheme();
   return (
-    <Pressable disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.stat, { backgroundColor: t.card }, pressed && { opacity: 0.7 }]}>
+    <>
       <Text style={[TYPE.title, { color: color ?? t.text, fontVariant: ['tabular-nums'] }]}>{n}</Text>
       <Text style={[TYPE.foot, { color: t.dim }]} numberOfLines={1}>{l}</Text>
-    </Pressable>
+    </>
   );
 }
 

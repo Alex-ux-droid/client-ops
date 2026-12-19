@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { tasksChanged } from '@/lib/events';
 import { closeTask, useTaskSheet } from '@/lib/taskSheet';
 import { kyivDay, mins, nextMonday } from '@/lib/taskOps';
-import { R, SP, TYPE, useTheme } from '@/lib/theme';
+import { ASPHALT, INK, R, SP, TYPE, useTheme } from '@/lib/theme';
 
 type Detail = Task & { details: string; client_id: number | null; steps: { id: number; text: string; done: boolean }[]; links: { id: number; title: string; url: string }[] };
 
@@ -53,11 +53,11 @@ export default function TaskSheet() {
 
             {/* Дії одним тапом */}
             <View style={s.acts}>
-              <Act icon={done ? 'arrow.uturn.backward' : 'checkmark'} text={done ? 'Повернути' : 'Готово'} color={done ? undefined : t.ok}
+              <Act icon={done ? 'arrow.uturn.backward' : 'checkmark'} text={done ? 'Повернути' : 'Готово'} color={done ? undefined : INK.ok}
                 onPress={() => { Haptics.notificationAsync(done ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success); patch({ status: done ? 'todo' : 'done' }); }} />
-              {!done ? <Act icon={doing ? 'pause.fill' : 'play.fill'} text={doing ? 'Пауза' : 'Почати'} color={t.accent} onPress={() => patch({ status: doing ? 'todo' : 'doing' })} /> : null}
-              {!done ? <Act icon="flag.fill" text={task.priority === 'high' ? 'Важливо ✓' : 'Важливо'} color={task.priority === 'high' ? t.bad : undefined} onPress={() => patch({ priority: task.priority === 'high' ? 'normal' : 'high' })} /> : null}
-              {!done ? <Act icon="hourglass" text={task.waiting ? 'Чекаю ✓' : 'Чекаю'} color={task.waiting ? t.warn : undefined} onPress={() => patch({ waiting: !task.waiting })} /> : null}
+              {!done ? <Act icon={doing ? 'pause.fill' : 'play.fill'} text={doing ? 'Пауза' : 'Почати'} onPress={() => patch({ status: doing ? 'todo' : 'doing' })} /> : null}
+              {!done ? <Act icon="flag.fill" text={task.priority === 'high' ? 'Важливо ✓' : 'Важливо'} color={task.priority === 'high' ? INK.bad : undefined} onPress={() => patch({ priority: task.priority === 'high' ? 'normal' : 'high' })} /> : null}
+              {!done ? <Act icon="hourglass" text={task.waiting ? 'Чекаю ✓' : 'Чекаю'} color={task.waiting ? INK.warn : undefined} onPress={() => patch({ waiting: !task.waiting })} /> : null}
             </View>
             {task.spent ? <Text style={[TYPE.foot, { color: t.dim, marginTop: SP.s }]}>Витрачено: {mins(task.spent)}{doing ? ' (таймер іде)' : ''}</Text> : null}
 
@@ -70,7 +70,7 @@ export default function TaskSheet() {
 
             <Text style={[s.label, { color: t.dim }]}>ПРОЄКТ</Text>
             <Card>
-              <Row first icon="square.stack.fill" iconColor="#8E8E93" title={task.client ?? 'Особисте'} onPress={task.client_id ? () => { closeTask(); router.navigate(`/clients/${task.client_id}`); } : undefined} />
+              <Row first icon="square.stack.fill" title={task.client ?? 'Особисте'} onPress={task.client_id ? () => { closeTask(); router.navigate(`/clients/${task.client_id}`); } : undefined} />
             </Card>
 
             <Text style={[s.label, { color: t.dim }]}>КРОКИ {task.steps.length ? `${task.steps.filter((x) => x.done).length}/${task.steps.length}` : ''}</Text>
@@ -79,30 +79,30 @@ export default function TaskSheet() {
                 <View key={x.id}>
                   {i > 0 ? <Sep inset={SP.l + 22 + SP.m} /> : null}
                   <Pressable onPress={() => { Haptics.selectionAsync(); patch({ item: { id: x.id, done: !x.done } }); }} style={s.step}>
-                    <SymbolView name={x.done ? 'checkmark.circle.fill' : 'circle'} size={22} tintColor={x.done ? t.ok : t.dim} />
-                    <Text style={[TYPE.callout, { flex: 1, color: x.done ? t.dim : t.text }, x.done && { textDecorationLine: 'line-through' }]}>{x.text}</Text>
+                    <SymbolView name={x.done ? 'checkmark.circle.fill' : 'circle'} size={22} tintColor={x.done ? INK.ok : INK.dim} />
+                    <Text style={[TYPE.callout, { flex: 1, color: x.done ? INK.dim : INK.text }, x.done && { textDecorationLine: 'line-through' }]}>{x.text}</Text>
                   </Pressable>
                 </View>
               ))}
               {task.steps.length ? <Sep inset={SP.l + 22 + SP.m} /> : null}
               <View style={s.step}>
-                <SymbolView name="plus" size={18} tintColor={t.dim} />
-                <TextInput value={step} onChangeText={setStep} placeholder="Додати крок" placeholderTextColor={t.dim} returnKeyType="done" submitBehavior="submit"
-                  onSubmitEditing={() => { if (step.trim()) { patch({ item: { text: step } }); setStep(''); } }} style={[TYPE.callout, { flex: 1, color: t.text }]} />
+                <SymbolView name="plus" size={18} tintColor={INK.dim} />
+                <TextInput value={step} onChangeText={setStep} placeholder="Додати крок" placeholderTextColor={INK.dim} returnKeyType="done" submitBehavior="submit"
+                  onSubmitEditing={() => { if (step.trim()) { patch({ item: { text: step } }); setStep(''); } }} style={[TYPE.callout, { flex: 1, color: INK.text }]} />
               </View>
             </Card>
 
             {task.details ? (
               <>
                 <Text style={[s.label, { color: t.dim }]}>ОПИС</Text>
-                <Card style={{ padding: SP.l }}><Text selectable style={[TYPE.sub, { color: t.text, lineHeight: 21 }]}>{task.details}</Text></Card>
+                <Card style={{ padding: SP.l }}><Text selectable style={[TYPE.sub, { color: INK.text, lineHeight: 21 }]}>{task.details}</Text></Card>
               </>
             ) : null}
 
             {task.links.length ? (
               <>
                 <Text style={[s.label, { color: t.dim }]}>ПОСИЛАННЯ</Text>
-                <Card>{task.links.map((l, i) => <Row key={l.id} first={i === 0} icon="link" iconColor="#0A84FF" title={l.title} onPress={() => Linking.openURL(l.url)} />)}</Card>
+                <Card>{task.links.map((l, i) => <Row key={l.id} first={i === 0} icon="link" title={l.title} onPress={() => Linking.openURL(l.url)} />)}</Card>
               </>
             ) : null}
 
@@ -117,11 +117,10 @@ export default function TaskSheet() {
 }
 
 function Act({ icon, text, onPress, color }: { icon: SFSymbol; text: string; onPress: () => void; color?: string }) {
-  const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.act, { backgroundColor: t.card }, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-      <SymbolView name={icon} size={18} weight="semibold" tintColor={color ?? t.text} />
-      <Text style={[TYPE.cap, { color: color ?? t.text, fontWeight: '600' }]} numberOfLines={1}>{text}</Text>
+    <Pressable onPress={onPress} style={({ pressed }) => [s.act, { backgroundColor: ASPHALT }, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+      <SymbolView name={icon} size={18} weight="semibold" tintColor={color ?? INK.text} />
+      <Text style={[TYPE.cap, { color: color ?? INK.text, fontWeight: '600' }]} numberOfLines={1}>{text}</Text>
     </Pressable>
   );
 }
