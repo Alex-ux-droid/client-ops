@@ -1,4 +1,4 @@
-// «Ще» iPhone-додатку: без tool — зміст каталогу; ?tool=confirm|errors|monitor|finance|progress|history|archive|backups|version|updates — дані екрана.
+// «Ще» iPhone-додатку: без tool — зміст каталогу; ?tool=confirm|errors|monitor|finance|progress|history|archive|backups|version|updates|system — дані екрана.
 import { NextResponse, type NextRequest } from "next/server";
 import { mobileAuthed, noAuth } from "@/lib/mobileAuth";
 import { menuIndex, menuTool } from "@/lib/mobileMenu";
