@@ -15,7 +15,7 @@ import { ASPHALT, HIT, Ink, R, ROW, SP, TYPE, useTheme, type Theme } from '@/lib
 
 export type Task = {
   id: number; title: string; client_id?: number | null; client: string | null; kind?: string; status: string; priority: string;
-  due: string | null; time: string | null; items: string | null; spent?: number; startedAt?: string | null; waiting?: boolean;
+  due: string | null; time: string | null; items: string | null; spent?: number; startedAt?: string | null; waiting?: boolean; goal?: number | null;
 };
 
 // ---------- Каркас екрана ----------
