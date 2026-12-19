@@ -36,6 +36,13 @@
         {
           "color": "#FF5A1F"
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Client Ops слухає мікрофон, лише коли ти натискаєш «+», щоб записати задачі голосом.",
+          "enableBackgroundPlayback": false
+        }
       ]
     ],
     "experiments": {
