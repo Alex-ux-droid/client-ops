@@ -306,3 +306,9 @@ SYSTEM у `lib/agent/run.ts` 16,6k → 5,7k символів: роль/тон, �
 - Саша: «у великій системі по клієнту є все, а в апці він пустий». `mobile/src/app/clients/[id].tsx` переписано: шапка (лого, назва, категорія, дзвінок/Telegram як `IconBtn`), головна метрика (темний блок), «горить» — лише `level=bad`, далі `Segmented` з 4 вкладками; перша — де є дані (реклама → ліди → задачі). Прибрано: «Джері», «Що нового», вкладки Огляд/Прогрес/Техніка/Нотатки/Історія/Джері (історія робіт — у Задачах).
 - `lib/mobileClient.ts` → нові поля (старі не чіпали, сумісно зі старою апкою): `adsTab` (7 vs 7 днів: витрати/ліди/ціна ліда, `days` — ліди за 14 днів, кампанії за 7 днів, оголошення за 30 днів з `image_url|thumbnail_url` і `badAdsForClient`), `leadsTab` (заявки `leads` за 30 днів зі статусом з CRM через `crmLeadByMeta`, інакше взяли/якість; нема заявок Meta → ліди CRM; час — Київ `YYYY-MM-DD HH:MM`), `paid` (останні 8 оплат).
 - Скрини — web-експорт з підмінними даними, `/mnt/project-files/iphone-client-card/`.
+
+### iPhone: вкладка «Календар» (19.12, міграція 232)
+- Саша: «Календар — твій день і тиждень по годинах, як у TickTick». Екран `mobile/src/app/calendar.tsx`, вкладка між Планом і Проєктами.
+- Сервер: `GET /api/mobile/calendar?from&to` (до 62 днів, `listTasksBetween` у `lib/repo/tasks.ts`, автозадачі ховає `visibleSql`); `POST/PATCH /api/mobile/tasks` приймають `due_time` ("HH:MM" | null) — сумісно зі старою апкою.
+- День/Тиждень; блок = 1 година (тривалості в задач нема), однаковий час — поруч доріжками (`lanes`). Перетягування: RNGH v3 `usePanGesture({ activateAfterLongPress })` + `useTapGesture` через `useExclusiveGestures`, крок 15 хв, у тижні — і день; оптимістично, потім PATCH. Тап по порожньому — `addTaskSheet.open(null, false, { date, time })`: QuickAdd ставить цю дату/час задачам, у яких модель не знайшла дати.
+- На вебі (`expo export`) `locationX` нема — тап по сітці там не працює, на iPhone працює.

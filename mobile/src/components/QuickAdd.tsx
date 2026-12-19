@@ -42,7 +42,7 @@ export function QuickFab() {
 export default function QuickAdd() {
   const t = useTheme();
   const ins = useSafeAreaInsets();
-  const { open, clientId, text: typeFirst } = useAddTaskSheet();
+  const { open, clientId, text: typeFirst, at } = useAddTaskSheet();
   const [mode, setMode] = useState<Mode>('type');
   const [text, setText] = useState('');
   const [heard, setHeard] = useState('');
@@ -72,7 +72,8 @@ export default function QuickAdd() {
 
   // Новий розбір додається до вже зібраного списку («ще голосом» — дописати).
   const take = (r: Parsed) => {
-    const got = r.tasks.map((d) => ({ ...d, client_id: d.client_id ?? clientId ?? null }));
+    // З Календаря (тап по годині): задача без дати стає на цей день і час.
+    const got = r.tasks.map((d) => ({ ...d, client_id: d.client_id ?? clientId ?? null, ...(at && !d.due_date ? { due_date: at.date, due_time: d.due_time ?? at.time } : {}) }));
     setHeard((h) => [h, r.text].filter(Boolean).join(' · '));
     setDrafts((ds) => [...ds, ...got]);
     setText('');
