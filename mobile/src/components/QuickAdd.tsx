@@ -1,11 +1,12 @@
 // Швидке додавання (велика «+» внизу справа): тап — одразу пишеться голос; «Готово» → сервер ділить фразу на окремі задачі
 // з датою/часом/проєктом → список на перевірку → «Додати». Затиснути «+» — те саме, але текстом.
 // Без мікрофона в збірці (стара версія) — поле з клавіатурою, де є iOS-диктовка.
-import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { ActionSheetIOS, ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Appear, Breathe, Pulse } from '@/components/motion';
+import { haptic } from '@/lib/haptics';
 import { api, upload } from '@/lib/api';
 import { addTaskSheet, tasksChanged, useAddTaskSheet } from '@/lib/events';
 import { canRecord, cancelRec, startRec, stopRec } from '@/lib/recorder';
@@ -30,8 +31,8 @@ export function QuickFab() {
   const ins = useSafeAreaInsets();
   return (
     <Pressable accessibilityLabel="Швидко додати задачу" accessibilityRole="button" hitSlop={8}
-      onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); addTaskSheet.open(null); }}
-      onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); addTaskSheet.open(null, true); }}
+      onPress={() => { haptic.snap(); addTaskSheet.open(null); }}
+      onLongPress={() => { haptic.snap(); addTaskSheet.open(null, true); }}
       style={({ pressed }) => [s.fab, { bottom: ins.bottom + 60, backgroundColor: t.ink, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
       <SymbolView name="plus" size={28} weight="semibold" tintColor={t.onInk} />
     </Pressable>
@@ -76,7 +77,7 @@ export default function QuickAdd() {
     setDrafts((ds) => [...ds, ...got]);
     setText('');
     setMode('review');
-    if (got.length) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (got.length) haptic.success();
   };
   const fail = (e: unknown, back: Mode) => { setMode(back); Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); };
 
@@ -102,7 +103,7 @@ export default function QuickAdd() {
     setSaving(true);
     try {
       await api('/api/mobile/quick', { method: 'POST', body: { tasks: chosen } });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       tasksChanged();
       addTaskSheet.close();
     } catch (e) { Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); }
@@ -136,9 +137,14 @@ export default function QuickAdd() {
             <View style={{ alignItems: 'center', gap: SP.l, paddingVertical: SP.l }}>
               <Text style={[TYPE.headline, { color: t.text }]}>Говори, що треба зробити</Text>
               <Text style={[TYPE.sub, { color: t.text2, textAlign: 'center' }]}>Можна кілька справ підряд, з днем і часом</Text>
-              <Pressable accessibilityLabel="Готово" onPress={finishRec} style={({ pressed }) => [s.mic, { backgroundColor: t.ink, opacity: pressed ? 0.8 : 1 }]}>
-                <SymbolView name="stop.fill" size={30} tintColor={t.onInk} />
-              </Pressable>
+              <View style={{ width: 96, height: 96 }}>
+                <Pulse active size={96} color={t.ink} />
+                <Breathe active>
+                  <Pressable accessibilityLabel="Готово" onPress={finishRec} style={({ pressed }) => [s.mic, { backgroundColor: t.ink, opacity: pressed ? 0.8 : 1 }]}>
+                    <SymbolView name="stop.fill" size={30} tintColor={t.onInk} />
+                  </Pressable>
+                </Breathe>
+              </View>
               <Text style={[TYPE.title, { color: t.text, fontVariant: ['tabular-nums'] }]}>{mm}</Text>
               <View style={{ flexDirection: 'row', gap: SP.xl }}>
                 <Pressable hitSlop={12} onPress={() => { stopTimer(); cancelRec(); setMode(drafts.length ? 'review' : 'type'); }}><Text style={[TYPE.body, { color: t.dim }]}>{drafts.length ? 'Назад' : 'Написати текстом'}</Text></Pressable>
@@ -162,8 +168,8 @@ export default function QuickAdd() {
                 <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: SP.s }} keyboardShouldPersistTaps="handled">
                   {heard ? <Text style={[TYPE.foot, { color: t.dim }]} numberOfLines={3}>«{heard}»</Text> : null}
                   {drafts.length ? drafts.map((d, i) => (
-                    <View key={i} style={[s.item, { backgroundColor: t.fill, opacity: d.off ? 0.45 : 1 }]}>
-                      <Pressable hitSlop={10} onPress={() => { Haptics.selectionAsync(); set(i, { off: !d.off }); }} accessibilityLabel={d.off ? 'Додати' : 'Не додавати'}>
+                    <Appear key={i} index={i}><View style={[s.item, { backgroundColor: t.fill, opacity: d.off ? 0.45 : 1 }]}>
+                      <Pressable hitSlop={10} onPress={() => { haptic.select(); set(i, { off: !d.off }); }} accessibilityLabel={d.off ? 'Додати' : 'Не додавати'}>
                         <SymbolView name={d.off ? 'circle' : 'checkmark.circle.fill'} size={24} tintColor={d.off ? t.dim : t.ink} />
                       </Pressable>
                       <View style={{ flex: 1, gap: SP.xs }}>
@@ -179,7 +185,7 @@ export default function QuickAdd() {
                           {d.priority === 'high' ? <Pressable onPress={() => set(i, { priority: 'normal' })} style={[s.meta, { backgroundColor: t.raised }]}><Text style={[TYPE.foot, { color: t.bad }]}>⚑ Важливо</Text></Pressable> : null}
                         </View>
                       </View>
-                    </View>
+                    </View></Appear>
                   )) : <Text style={[TYPE.body, { color: t.text2, paddingVertical: SP.l, textAlign: 'center' }]}>Не почув задач. Спробуй ще раз.</Text>}
                 </ScrollView>
               ) : (

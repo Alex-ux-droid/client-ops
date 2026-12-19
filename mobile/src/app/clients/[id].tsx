@@ -135,7 +135,7 @@ function Overview({ c, go }: { c: Client; go: (t: Tab) => void }) {
       ) : null}
       {top.length ? (
         <Group title="Задачі" count={c.tasks.length} action={c.tasks.length > 3 ? 'Усі' : undefined} onAction={() => go('tasks')}>
-          {top.map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} hideProject />)}
+          {top.map((x, i) => <TaskRow key={x.id} task={x} index={i} first={i === 0} hideProject />)}
         </Group>
       ) : null}
       {c.ads || c.crm ? <Numbers c={c} /> : null}
@@ -186,7 +186,7 @@ function Tasks({ c }: { c: Client }) {
         </View>
       </Card>
       <Group title="Відкриті" count={c.tasks.length}>
-        {c.tasks.length ? c.tasks.map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} hideProject />) : null}
+        {c.tasks.length ? c.tasks.map((x, i) => <TaskRow key={x.id} task={x} index={i} first={i === 0} hideProject />) : null}
       </Group>
       {!c.tasks.length ? <Empty text="Відкритих задач нема." icon="checkmark.circle" /> : null}
       {c.done.length ? (
