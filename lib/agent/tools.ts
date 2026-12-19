@@ -408,9 +408,13 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
       // 4. Задачі без дублів з відкритими
       const open = listTasks("all", cid).filter((t) => t.status !== "done");
       const taskIds: number[] = [];
+      // Автозадачі вимкнені (19.12): з вільного тексту задач не ставимо — повертаємо як пропозицію, Саша вирішує сам.
+      const { autoOn: autoSw } = await import("./caps");
+      const suggest: string[] = [];
       for (const tk of (Array.isArray(input.tasks) ? input.tasks : []) as Input[]) {
         const title = s(tk.title);
         if (!title) continue;
+        if (!autoSw("auto_tasks")) { suggest.push(title); continue; }
         if (open.some((t) => norm(t.title) === norm(title))) { skipped.push(`задача: ${title}`); continue; }
         const due = date(tk.due_date);
         const tid = createTask({ title, client_id: cid, due_date: due, details: s(tk.details), priority: (["high", "normal", "low"].includes(s(tk.priority)) ? s(tk.priority) : "normal") as TaskPriority });
@@ -418,6 +422,7 @@ export async function runTool(name: string, input: Input, ctx: Ctx): Promise<unk
         act("task", `Задача: ${title}${due ? ` · ${due}` : ""} · ${c.name}`, `/clients/${cid}?tab=tasks`);
       }
       if (taskIds.length) saved.push(`задач: ${taskIds.length}`);
+      if (suggest.length) saved.push(`задачі НЕ поставлено (автозадачі вимкнені) — спитай Сашу, які з них поставити: ${suggest.join("; ")}`);
       // 5. Чого бракує — щоб Джері одним рядком спитав
       const fin = latestAudit(cid)?.data ?? d;
       const missing = [

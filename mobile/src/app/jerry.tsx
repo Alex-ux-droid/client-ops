@@ -13,7 +13,7 @@ import { Markdown } from '@/components/Markdown';
 import { api } from '@/lib/api';
 import { tasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
-import { R, SP, TYPE, useTheme } from '@/lib/theme';
+import { ASPHALT, INK, R, SP, TYPE, useTheme } from '@/lib/theme';
 
 type Action = { kind: string; text: string; href?: string };
 type Msg = { id: number | string; role: 'user' | 'assistant'; content: string; actions: Action[]; failed?: string };
@@ -22,7 +22,7 @@ type Thread = { clientId: number | null; name: string; kind: string; last: strin
 
 // Тип дії → іконка і підпис картки.
 const ACT: Record<string, { icon: SFSymbol; label: string; color: string }> = {
-  task: { icon: 'checklist', label: 'Задача', color: '#FF5A1F' },
+  task: { icon: 'checklist', label: 'Задача', color: '#4A5059' },
   done: { icon: 'checkmark.circle.fill', label: 'Зроблено', color: '#30D158' },
   client: { icon: 'square.stack.fill', label: 'Проєкт', color: '#0A84FF' },
   money: { icon: 'creditcard.fill', label: 'Гроші', color: '#30D158' },
@@ -32,8 +32,8 @@ const ACT: Record<string, { icon: SFSymbol; label: string; color: string }> = {
   work: { icon: 'clock.arrow.circlepath', label: 'Історія', color: '#8E8E93' },
 };
 const actOf = (a: Action) => {
-  if (a.kind === 'task' && /термін|дедлайн|перенес|календар/i.test(a.text)) return { icon: 'calendar' as SFSymbol, label: 'Дедлайн', color: '#FF9F0A' };
-  if (a.kind === 'task' && /^Змінено/i.test(a.text)) return { icon: 'pencil' as SFSymbol, label: 'Оновлено', color: '#FF5A1F' };
+  if (a.kind === 'task' && /термін|дедлайн|перенес|календар/i.test(a.text)) return { icon: 'calendar' as SFSymbol, label: 'Дедлайн', color: '#C98A00' };
+  if (a.kind === 'task' && /^Змінено/i.test(a.text)) return { icon: 'pencil' as SFSymbol, label: 'Оновлено', color: '#4A5059' };
   return ACT[a.kind] ?? { icon: 'sparkles' as SFSymbol, label: 'Дія', color: '#8E8E93' };
 };
 
@@ -129,7 +129,7 @@ export default function Jerry() {
             {loadErr ? <Text style={[TYPE.sub, { color: t.bad, textAlign: 'center' }]} onPress={load}>Не вийшло завантажити ({loadErr}). Тапни, щоб повторити.</Text> : null}
             <Text style={[TYPE.callout, { color: t.dim, textAlign: 'center' }]}>{client ? `Про ${client.name}: що сталося, що зробити, як справи з рекламою.` : 'Я допомагаю вести роботу: задачі, проєкти, дедлайни, проблеми.'}</Text>
             {(client ? ['Що по проєкту зараз?', 'Які задачі горять?', 'Створи задачу на завтра: '] : ['Що горить сьогодні?', 'Над чим мені працювати першим?', 'Створи задачу: ']).map((x) => (
-              <Pressable key={x} onPress={() => (x.endsWith(': ') ? setText(x) : send(x))} style={[s.suggest, { backgroundColor: t.card }]}><Text style={[TYPE.sub, { color: t.text }]}>{x}</Text></Pressable>
+              <Pressable key={x} onPress={() => (x.endsWith(': ') ? setText(x) : send(x))} style={[s.suggest, { backgroundColor: ASPHALT }]}><Text style={[TYPE.sub, { color: INK.text, fontWeight: '500' }]}>{x}</Text></Pressable>
             ))}
           </View>
         )}
@@ -149,13 +149,13 @@ export default function Jerry() {
                 {m.actions.map((a, i) => {
                   const k = actOf(a);
                   return (
-                    <Pressable key={i} onPress={() => openAction(a)} style={({ pressed }) => [s.act, { backgroundColor: t.card, borderColor: t.line }, pressed && { opacity: 0.6 }]}>
+                    <Pressable key={i} onPress={() => openAction(a)} style={({ pressed }) => [s.act, { backgroundColor: ASPHALT, borderColor: INK.line }, pressed && { opacity: 0.6 }]}>
                       <View style={[s.actIcon, { backgroundColor: k.color }]}><SymbolView name={k.icon} size={13} tintColor="#fff" weight="semibold" /></View>
                       <View style={{ flex: 1 }}>
-                        <Text style={[TYPE.cap, { color: t.dim, fontWeight: '600' }]}>{k.label.toUpperCase()}</Text>
-                        <Text style={[TYPE.sub, { color: t.text }]} numberOfLines={2}>{a.text.replace(/^(Задача|Змінено задачу):\s*/, '')}</Text>
+                        <Text style={[TYPE.cap, { color: INK.dim, fontWeight: '600' }]}>{k.label.toUpperCase()}</Text>
+                        <Text style={[TYPE.sub, { color: INK.text }]} numberOfLines={2}>{a.text.replace(/^(Задача|Змінено задачу):\s*/, '')}</Text>
                       </View>
-                      {a.href ? <SymbolView name="chevron.right" size={12} tintColor={t.dim} /> : null}
+                      {a.href ? <SymbolView name="chevron.right" size={12} tintColor={INK.dim} /> : null}
                     </Pressable>
                   );
                 })}
@@ -170,7 +170,7 @@ export default function Jerry() {
 
       <View style={[s.inputBar, { borderTopColor: t.line, backgroundColor: t.bg, paddingBottom: kb ? SP.s : insets.bottom + 54 }]}>
         <TextInput value={text} onChangeText={setText} placeholder={client ? `Про ${client.name}…` : 'Напиши Джері…'} placeholderTextColor={t.dim} multiline
-          style={[TYPE.body, s.input, { color: t.text, backgroundColor: t.card, borderColor: t.line }]} selectionColor={t.accent} />
+          style={[TYPE.body, s.input, { color: t.text, backgroundColor: t.field, borderColor: t.line }]} selectionColor={t.accent} />
         <Pressable onPress={() => send()} disabled={!text.trim() || sending} accessibilityLabel="Надіслати" style={[s.send, { backgroundColor: t.accent, opacity: text.trim() && !sending ? 1 : 0.35 }]}>
           <SymbolView name="arrow.up" size={18} tintColor="#fff" weight="bold" />
         </Pressable>
@@ -182,8 +182,8 @@ export default function Jerry() {
           <SheetBar title="Про що говоримо" onClose={() => setPicker(false)} />
           <ScrollView contentContainerStyle={{ padding: SP.screen }}>
             <Card>
-              <Row first icon="sparkles" title="Загальний" sub="уся робота" value={!clientId ? '✓' : undefined} valueColor={t.accent} onPress={() => { setClientId(null); setPicker(false); }} chevron={false} />
-              {active.map((c) => <Row key={c.id} left={<Logo name={c.name} kind={c.kind} logo={c.logo} size={28} />} title={c.name} value={clientId === c.id ? '✓' : undefined} valueColor={t.accent} chevron={false}
+              <Row first icon="sparkles" title="Загальний" sub="уся робота" value={!clientId ? '✓' : undefined} valueColor={INK.ok} onPress={() => { setClientId(null); setPicker(false); }} chevron={false} />
+              {active.map((c) => <Row key={c.id} left={<Logo name={c.name} kind={c.kind} logo={c.logo} size={28} />} title={c.name} value={clientId === c.id ? '✓' : undefined} valueColor={INK.ok} chevron={false}
                 onPress={() => { setClientId(c.id); setPicker(false); }} />)}
             </Card>
           </ScrollView>
@@ -199,7 +199,7 @@ export default function Jerry() {
               <Card>
                 {history.map((h, i) => (
                   <Row key={String(h.clientId)} first={i === 0} numberOfLines={1}
-                    left={h.clientId ? <Logo name={h.name} kind={h.kind} logo={h.logo} size={28} /> : <View style={[s.ctxIcon, { backgroundColor: t.accent, width: 28, height: 28 }]}><SymbolView name="sparkles" size={13} tintColor="#fff" /></View>}
+                    left={h.clientId ? <Logo name={h.name} kind={h.kind} logo={h.logo} size={28} /> : <View style={[s.ctxIcon, { backgroundColor: INK.fill, width: 28, height: 28 }]}><SymbolView name="sparkles" size={13} tintColor={INK.text} /></View>}
                     title={h.name} sub={h.last} value={h.at.slice(8, 10) + '.' + h.at.slice(5, 7)}
                     onPress={() => { setClientId(h.clientId); setHistory(null); }} />
                 ))}

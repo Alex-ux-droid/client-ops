@@ -2,7 +2,7 @@
 import { db } from "./db";
 import { endOfWeek, ymd } from "./dates";
 import { taskJson } from "./mobileDash";
-import { getTask, type TaskRow } from "./repo/tasks";
+import { getTask, visibleSql, type TaskRow } from "./repo/tasks";
 
 const SELECT = `SELECT t.*, c.name AS client_name, c.kind AS client_kind,
   (SELECT COUNT(*) FROM task_items i WHERE i.task_id = t.id) AS items_total,
@@ -10,7 +10,8 @@ const SELECT = `SELECT t.*, c.name AS client_name, c.kind AS client_kind,
   (SELECT COUNT(*) FROM task_links l WHERE l.task_id = t.id) AS links_count
   FROM tasks t LEFT JOIN clients c ON c.id = t.client_id`;
 const PRIO = "CASE t.priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END";
-const rows = (sql: string, ...a: unknown[]) => db().prepare(sql).all(...a) as TaskRow[];
+// Приховані автозадачі (тумблер «Задачі ставляться самі» вимкнений) — геть зі списків.
+const rows = (sql: string, ...a: unknown[]) => db().prepare(sql.replace("t.client_id WHERE ", `t.client_id WHERE ${visibleSql()} AND `)).all(...a) as TaskRow[];
 
 export function mobileWork() {
   const today = ymd(), eow = endOfWeek();

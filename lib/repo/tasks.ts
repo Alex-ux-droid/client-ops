@@ -1,5 +1,11 @@
 import { db } from "../db";
 import { endOfWeek, ymd } from "../dates";
+import { getSetting } from "./settings";
+
+// Автозадачі (19.12, Саша: «автозадачі неконтрольовані»): поки тумблер «Задачі ставляться самі» вимкнений,
+// відкриті задачі, які поставила система (tasks.auto = 1), не показуються в списках. Нічого не видаляється.
+export const autoTasksOn = () => getSetting("auto.tasks") !== "off";
+export const visibleSql = (a = "t") => (autoTasksOn() ? "1" : `(${a}.auto = 0 OR ${a}.status = 'done')`);
 
 export type TaskStatus = "todo" | "doing" | "done";
 export type TaskPriority = "high" | "normal" | "low";
@@ -23,6 +29,7 @@ export type Task = {
   spent_min?: number;
   waiting?: number;
   goal_id?: number | null;
+  auto?: number;
 };
 
 export type TaskRow = Task & { client_name: string | null; client_kind?: string | null; items_total: number; items_done: number; links_count: number };
@@ -40,7 +47,7 @@ export type TaskView = "overdue" | "today" | "week" | "later" | "all" | "done";
 
 export function listTasks(view: TaskView, clientId?: number): TaskRow[] {
   const today = ymd();
-  const where: string[] = [];
+  const where: string[] = [visibleSql()];
   const args: unknown[] = [];
   if (view === "done") where.push("t.status = 'done'");
   else where.push("t.status != 'done'");
@@ -57,11 +64,12 @@ export function getTask(id: number): TaskRow | undefined {
   return db().prepare(`${SELECT} WHERE t.id = ?`).get(id) as TaskRow | undefined;
 }
 
-export function createTask(input: { title: string; client_id?: number | null; details?: string; due_date?: string | null; due_time?: string | null; remind_at?: string | null; priority?: TaskPriority; startup_id?: number | null; milestone_id?: number | null }): number {
+export function createTask(input: { title: string; client_id?: number | null; details?: string; due_date?: string | null; due_time?: string | null; remind_at?: string | null; priority?: TaskPriority; startup_id?: number | null; milestone_id?: number | null; auto?: boolean }): number {
+  const { auto, ...rest } = input;
   return Number(db().prepare(`
-    INSERT INTO tasks (title, client_id, details, due_date, due_time, remind_at, priority, startup_id, milestone_id)
-    VALUES (@title, @client_id, @details, @due_date, @due_time, @remind_at, @priority, @startup_id, @milestone_id)
-  `).run({ client_id: null, details: "", due_date: null, due_time: null, remind_at: null, priority: "normal", startup_id: null, milestone_id: null, ...input }).lastInsertRowid);
+    INSERT INTO tasks (title, client_id, details, due_date, due_time, remind_at, priority, startup_id, milestone_id, auto)
+    VALUES (@title, @client_id, @details, @due_date, @due_time, @remind_at, @priority, @startup_id, @milestone_id, @auto)
+  `).run({ client_id: null, details: "", due_date: null, due_time: null, remind_at: null, priority: "normal", startup_id: null, milestone_id: null, ...rest, auto: auto ? 1 : 0 }).lastInsertRowid);
 }
 
 // Задачі стартапу (відкриті першими), за бажанням — одного етапу
@@ -130,7 +138,7 @@ export function taskCounts() {
       SUM(due_date = @today) AS today,
       SUM(due_date > @today AND due_date <= @week) AS week,
       COUNT(*) AS open
-    FROM tasks WHERE status != 'done'
+    FROM tasks t WHERE t.status != 'done' AND ${visibleSql()}
   `).get({ today, week: endOfWeek() }) as Record<string, number | null>;
   const doneWeek = db().prepare(`SELECT COUNT(*) AS n FROM tasks WHERE status = 'done' AND done_at >= date('now','-6 days')`).get() as { n: number };
   const doneToday = db().prepare(`SELECT COUNT(*) AS n FROM tasks WHERE status = 'done' AND date(done_at,'localtime') = date('now','localtime')`).get() as { n: number };

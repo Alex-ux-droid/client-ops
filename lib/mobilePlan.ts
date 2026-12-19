@@ -6,7 +6,7 @@ import { taskJson } from "./mobileDash";
 import { listClients } from "./repo/clients";
 import { logoSrc } from "./repo/logos";
 import { listGoals, periodEnd, periodLabel, periodShift, periodStart, type Goal, type GoalPeriod } from "./repo/planGoals";
-import type { TaskRow } from "./repo/tasks";
+import { visibleSql, type TaskRow } from "./repo/tasks";
 
 const SELECT = `SELECT t.*, c.name AS client_name, c.kind AS client_kind,
   (SELECT COUNT(*) FROM task_items i WHERE i.task_id = t.id) AS items_total,
@@ -36,7 +36,7 @@ export function mobilePlan(period: GoalPeriod, at?: string) {
   const goalTasks = goals.length
     ? rows(`${SELECT} WHERE t.goal_id IN (${goals.map(() => "?").join(",")}) ${ORDER}`, ...goals.map((g) => g.id)) : [];
   // Без цілі: відкриті з датою в періоді (поточний — плюс прострочені і без дати) + закриті в цьому періоді.
-  const loose = rows(`${SELECT} WHERE t.goal_id IS NULL AND (
+  const loose = rows(`${SELECT} WHERE t.goal_id IS NULL AND ${visibleSql()} AND (
       (t.status != 'done' AND (t.due_date BETWEEN @start AND @end ${current ? "OR t.due_date < @start OR t.due_date IS NULL" : ""}))
       OR (t.status = 'done' AND date(t.done_at, 'localtime') BETWEEN @start AND @end)
     ) ${ORDER} LIMIT 600`, { start, end });

@@ -51,7 +51,7 @@ function Inline({ text, t, color, base }: { text: string; t: Theme; color: strin
         if (p.startsWith('**') && p.endsWith('**')) return <Text key={j} style={{ fontWeight: '700' }}>{p.slice(2, -2)}</Text>;
         if (p.startsWith('`') && p.endsWith('`')) return <Text key={j} style={{ fontFamily: 'Menlo', fontSize: 15, backgroundColor: t.fill }}>{` ${p.slice(1, -1)} `}</Text>;
         const link = p.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-        if (link) return <Text key={j} style={{ color: t.accent }} onPress={() => Linking.openURL(link[2]).catch(() => {})}>{link[1]}</Text>;
+        if (link) return <Text key={j} style={{ color: t.accent, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(link[2]).catch(() => {})}>{link[1]}</Text>;
         if (p.length > 2 && p.startsWith('*') && p.endsWith('*')) return <Text key={j} style={{ fontStyle: 'italic' }}>{p.slice(1, -1)}</Text>;
         return p;
       })}

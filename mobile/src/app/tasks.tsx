@@ -9,6 +9,7 @@ import { ActionSheetIOS, Alert, Pressable, RefreshControl, StyleSheet, Text, Tex
 import { NestedReorderableList, ScrollViewContainer, reorderItems, useReorderableDrag, type ReorderableListReorderEvent } from 'react-native-reorderable-list';
 import { Card, Empty, ErrorBar, Header, IconBtn, Loading, Segmented, Sep, TaskMeta, TaskRow, type Task } from '@/components/ui';
 import { Logo } from '@/components/Logo';
+import { ProgressBar } from '@/components/motion';
 import { api, useData } from '@/lib/api';
 import { addTaskSheet, tasksChanged, useOnTasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
@@ -115,7 +116,7 @@ export default function PlanScreen() {
         </Pressable>
       </View>
 
-      <View style={[s.quick, { backgroundColor: t.fill }]}>
+      <View style={[s.quick, { backgroundColor: t.field }]}>
         <SymbolView name="plus.circle.fill" size={22} tintColor={t.text} />
         <TextInput value={quick} onChangeText={setQuick} placeholder={proj ? `Додати в «${proj.name}» на сьогодні` : 'Швидко додати на сьогодні'} placeholderTextColor={t.dim}
           returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={quickAdd} selectionColor={t.text} style={[TYPE.body, { flex: 1, color: t.text, paddingVertical: 12 }]} />
@@ -160,7 +161,7 @@ function ProjectBlock({ p, period, showDone, onNewGoal }: { p: Project; period: 
           <>
             {p.goals.length ? <Sep /> : null}
             {p.goals.length ? <LineBtn icon={looseOpen ? 'chevron.down' : 'chevron.right'} text={`Без цілі · ${looseOpenCount} ${looseOpenCount === 1 ? 'задача' : looseOpenCount >= 2 && looseOpenCount <= 4 ? 'задачі' : 'задач'}`} dim onPress={() => setLooseOpen((v) => !v)} /> : null}
-            {looseOpen ? loose.map((x) => <TaskRow key={x.id} task={x} hideProject />) : null}
+            {looseOpen ? loose.map((x, i) => <TaskRow key={x.id} task={x} index={i} first={!p.goals.length && i === 0} hideProject />) : null}
           </>
         ) : null}
         {p.goals.length || loose.length ? <Sep /> : null}
@@ -204,7 +205,7 @@ function GoalBlock({ g, first, period, showDone }: { g: Goal; first: boolean; pe
         <Pressable style={{ flex: 1, gap: 6, paddingVertical: SP.m }} onPress={() => { Haptics.selectionAsync(); setOpen((v) => !v); }} onLongPress={menu} delayLongPress={300}>
           <Text style={[TYPE.headline, { color: g.done ? t.dim : t.text }, g.done && { textDecorationLine: 'line-through' }]} numberOfLines={3}>{g.title}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SP.s }}>
-            <View style={[s.bar, { backgroundColor: t.fill }]}><View style={{ width: `${Math.round(pct * 100)}%`, height: '100%', borderRadius: 2, backgroundColor: t.ok }} /></View>
+            <ProgressBar value={pct} height={4} style={s.bar} />
             <Text style={[TYPE.foot, { color: t.dim, fontVariant: ['tabular-nums'] }]}>{g.total ? `${g.closed}/${g.total}` : 'без задач'}{g.when ? ` · ${g.when}` : ''}</Text>
           </View>
         </Pressable>
@@ -214,7 +215,7 @@ function GoalBlock({ g, first, period, showDone }: { g: Goal; first: boolean; pe
       </View>
       {open ? (
         <View style={{ paddingLeft: SP.l }}>
-          {tasks.map((x) => <TaskRow key={x.id} task={x} hideProject />)}
+          {tasks.map((x, i) => <TaskRow key={x.id} task={x} index={i} hideProject />)}
           <Sep inset={SP.l + 28 + SP.m} />
           <LineBtn icon="plus" text="Додати задачу" dim small onPress={() => addTaskTo(g)} />
         </View>
@@ -287,7 +288,7 @@ const s = StyleSheet.create({
   goal: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingLeft: SP.l, paddingRight: SP.xs },
   check: { width: 28, alignItems: 'center', justifyContent: 'center' },
   chev: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
-  bar: { flex: 1, maxWidth: 120, height: 4, borderRadius: 2, overflow: 'hidden' },
+  bar: { flex: 1, maxWidth: 120 },
   line: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingLeft: SP.l, minHeight: 48 },
   addGoal: { marginTop: SP.xl, minHeight: 48, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SP.s },
   drag: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingLeft: SP.l, paddingRight: SP.s, paddingVertical: SP.m, minHeight: 56 },
