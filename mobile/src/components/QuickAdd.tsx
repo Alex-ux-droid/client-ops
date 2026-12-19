@@ -129,7 +129,7 @@ export default function QuickAdd() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={mode === 'busy' || saving ? undefined : close} />
         <View style={{ flex: 1 }} pointerEvents="box-none" />
-        <View style={[s.sheet, { backgroundColor: t.card, paddingBottom: ins.bottom + SP.l }]}>
+        <View style={[s.sheet, { backgroundColor: t.bg, paddingBottom: ins.bottom + SP.l }]}>
           <View style={[s.grab, { backgroundColor: t.line }]} />
 
           {mode === 'rec' ? (
@@ -170,13 +170,13 @@ export default function QuickAdd() {
                         <TextInput value={d.title} onChangeText={(v) => set(i, { title: v })} multiline scrollEnabled={false} selectionColor={t.text}
                           style={[TYPE.body, { color: t.text, padding: 0, fontWeight: d.priority === 'high' ? '600' : '400' }]} />
                         <View style={{ flexDirection: 'row', gap: SP.s, flexWrap: 'wrap' }}>
-                          <Pressable onPress={() => pickWhen(i)} style={[s.meta, { backgroundColor: t.card }]}>
+                          <Pressable onPress={() => pickWhen(i)} style={[s.meta, { backgroundColor: t.raised }]}>
                             <SymbolView name="calendar" size={12} tintColor={t.text2} /><Text style={[TYPE.foot, { color: t.text2 }]}>{whenText(d)}</Text>
                           </Pressable>
-                          <Pressable onPress={() => pickProj(i)} style={[s.meta, { backgroundColor: t.card }]}>
+                          <Pressable onPress={() => pickProj(i)} style={[s.meta, { backgroundColor: t.raised }]}>
                             <SymbolView name="folder" size={12} tintColor={t.text2} /><Text style={[TYPE.foot, { color: t.text2 }]} numberOfLines={1}>{projName(d.client_id)}</Text>
                           </Pressable>
-                          {d.priority === 'high' ? <Pressable onPress={() => set(i, { priority: 'normal' })} style={[s.meta, { backgroundColor: t.card }]}><Text style={[TYPE.foot, { color: t.bad }]}>⚑ Важливо</Text></Pressable> : null}
+                          {d.priority === 'high' ? <Pressable onPress={() => set(i, { priority: 'normal' })} style={[s.meta, { backgroundColor: t.raised }]}><Text style={[TYPE.foot, { color: t.bad }]}>⚑ Важливо</Text></Pressable> : null}
                         </View>
                       </View>
                     </View>

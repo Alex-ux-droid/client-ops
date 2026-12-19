@@ -1,4 +1,4 @@
-// «Сьогодні» — головний екран: за 5 секунд зрозуміло, що від мене сьогодні.
+// «Головна» (була «Сьогодні») — головний екран: за 5 секунд зрозуміло, що від мене сьогодні.
 // Зверху вниз: дата і привітання · статистика дня · поточна робота · головний пріоритет (і чому) · сьогодні · прострочені ·
 // проблеми, де потрібен я · гроші на сьогодні · підсумок зробленого. Кожна задача — в одному блоці, порожні блоки сховані.
 // Майбутнього, журналів і оновлень тут нема. Дані: /api/mobile/dashboard (mobileToday на сервері).
@@ -12,7 +12,7 @@ import { useData } from '@/lib/api';
 import { useOnTasksChanged } from '@/lib/events';
 import { openTask } from '@/lib/taskSheet';
 import { mins, startPause, toggleDone } from '@/lib/taskOps';
-import { R, SP, TYPE, useTheme } from '@/lib/theme';
+import { INK, R, SP, TYPE, useTheme } from '@/lib/theme';
 
 type Item = { key: string; text: string; sub: string; level: 'critical' | 'bad' | 'warn'; to: string; logo: string | null };
 type Today = {
@@ -32,13 +32,14 @@ export const goTo = (to: string) => {
 
 export default function TodayScreen() {
   const t = useTheme();
+  const k = INK; // текст усередині темних блоків
   const { data: d, error, refreshing, reload } = useData<Today>('/api/mobile/today');
   const [showDone, setShowDone] = useState(false);
   useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
 
   return (
     <Screen refreshing={refreshing} onRefresh={() => reload(true)}>
-      <Header title={d?.greeting ?? 'Сьогодні'} sub={d?.date ?? ''} />
+      <Header title={d?.greeting ?? 'Головна'} sub={d?.date ?? ''} />
       <ErrorBar error={error} hasData={!!d} onRetry={() => reload(true)} />
       {!d ? (error ? null : <Loading />) : (
         <>
@@ -55,34 +56,34 @@ export default function TodayScreen() {
               <Pressable onPress={() => openTask(d.current!.id)} style={s.focus}>
                 <Logo name={d.current.client ?? 'Особисте'} kind={d.current.kind} logo={d.current.logo} size={40} />
                 <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={[TYPE.headline, { color: t.text }]} numberOfLines={2}>{d.current.title}</Text>
+                  <Text style={[TYPE.headline, { color: k.text }]} numberOfLines={2}>{d.current.title}</Text>
                   <TaskMeta task={d.current} />
                 </View>
               </Pressable>
               <Sep />
               <View style={s.actions}>
                 <Action icon="pause.fill" text="Пауза" onPress={() => startPause(d.current!)} />
-                <View style={[s.vsep, { backgroundColor: t.line }]} />
-                <Action icon="checkmark" text="Готово" color={t.ok} onPress={() => toggleDone(d.current!)} />
+                <View style={[s.vsep, { backgroundColor: k.line }]} />
+                <Action icon="checkmark" text="Готово" color={k.ok} onPress={() => toggleDone(d.current!)} />
               </View>
             </Group>
           ) : null}
 
           {/* Головний пріоритет дня */}
           {d.priority ? (
-            <Group title="Головне сьогодні" tint={t.accent}>
+            <Group title="Головне сьогодні">
               <Pressable onPress={() => openTask(d.priority!.task.id)} style={s.focus}>
                 <Logo name={d.priority.task.client ?? 'Особисте'} kind={d.priority.task.kind} logo={d.priority.logo} size={40} />
                 <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={[TYPE.headline, { color: t.text }]} numberOfLines={2}>{d.priority.task.title}</Text>
-                  <Text style={[TYPE.foot, { color: t.text2 }]}>Чому: {d.priority.why}</Text>
+                  <Text style={[TYPE.headline, { color: k.text }]} numberOfLines={2}>{d.priority.task.title}</Text>
+                  <Text style={[TYPE.foot, { color: k.text2 }]}>Чому: {d.priority.why}</Text>
                 </View>
               </Pressable>
               <Sep />
               <View style={s.actions}>
-                <Action icon="play.fill" text="Почати" color={t.accent} onPress={() => startPause(d.priority!.task)} />
-                <View style={[s.vsep, { backgroundColor: t.line }]} />
-                <Action icon="checkmark" text="Готово" color={t.ok} onPress={() => toggleDone(d.priority!.task)} />
+                <Action icon="play.fill" text="Почати" onPress={() => startPause(d.priority!.task)} />
+                <View style={[s.vsep, { backgroundColor: k.line }]} />
+                <Action icon="checkmark" text="Готово" color={k.ok} onPress={() => toggleDone(d.priority!.task)} />
               </View>
             </Group>
           ) : null}
@@ -106,15 +107,15 @@ export default function TodayScreen() {
           {/* Підсумок */}
           {d.done.count ? (
             <Group title="Зроблено сьогодні" count={d.done.count} action={d.done.items.length > 0 ? (showDone ? 'Сховати' : 'Показати') : undefined} onAction={() => setShowDone((v) => !v)}>
-              <Row icon="checkmark.seal.fill" iconColor={t.ok} first title={`${d.done.count} ${d.done.count === 1 ? 'задача' : d.done.count < 5 ? 'задачі' : 'задач'}`} sub={d.done.minutes ? `у роботі ${mins(d.done.minutes)}` : undefined} chevron={false} />
+              <Row icon="checkmark.seal.fill" iconColor={k.ok} first title={`${d.done.count} ${d.done.count === 1 ? 'задача' : d.done.count < 5 ? 'задачі' : 'задач'}`} sub={d.done.minutes ? `у роботі ${mins(d.done.minutes)}` : undefined} chevron={false} />
               {showDone ? d.done.items.map((x) => <TaskRow key={x.id} task={x} swipe={false} />) : null}
             </Group>
           ) : null}
 
           {!d.current && !d.priority && !d.today.length && !d.overdue.length && !d.problems.length && !d.money.length ? (
             <Card style={{ marginTop: SP.xl, padding: SP.l, alignItems: 'center', gap: SP.s }}>
-              <SymbolView name="checkmark.circle" size={28} tintColor={t.ok} />
-              <Text style={[TYPE.callout, { color: t.text2, textAlign: 'center' }]}>На сьогодні все чисто. Додай задачу кнопкою + або візьми щось із «Задач».</Text>
+              <SymbolView name="checkmark.circle" size={28} tintColor={k.ok} />
+              <Text style={[TYPE.callout, { color: k.text2, textAlign: 'center' }]}>На сьогодні все чисто. Додай задачу кнопкою + або візьми щось із «Задач».</Text>
             </Card>
           ) : null}
         </>

@@ -1,26 +1,35 @@
-// Дизайн-система Business OS (ТЗ 15.12): нативний iOS + мінімалізм Linear + компактність Things 3.
-// Кольори: помаранчевий — дії, червоний — критичне, зелений — зроблено, жовтий — увага, сірий — другорядне.
+// Дизайн-система (19.12, Саша): БІЛИЙ фон + блоки «темний асфальт» з білим текстом — контрастно, як у Linear/Things.
+// Кольори: чорний — дії (кнопки, активні вкладки), зелений — зроблено/галочки, червоний — прострочене/критичне, жовтий — увага.
+// Помаранчевого більше нема. Дві палітри: PAGE (сторінка, білий) і INK (усередині темного блоку). Card і <Ink> самі
+// перемикають палітру для всього, що всередині, тому useTheme() у рядку всередині картки вже дає білий текст.
 // Відступи — сітка 4/8 (SP), заокруглення помірні (R), шрифт — системний SF Pro (fontFamily не задаємо), розміри — TYPE.
-import { useColorScheme } from 'react-native';
+import { createContext, createElement, type ReactNode, useContext } from 'react';
 
-export const ACCENT = '#FF5A1F';
+/** Темний асфальт — колір блоків: майже чорний з ледь сірим відтінком (Саша 19.12: «ще темніший»). */
+export const ASPHALT = '#18191B';
 
-const dark = {
-  bg: '#000000', card: '#1C1C1E', raised: '#2C2C2E', text: '#FFFFFF', text2: 'rgba(235, 235, 245, 0.62)', dim: '#8E8E93', line: 'rgba(84, 84, 88, 0.55)',
-  accent: ACCENT, onAccent: '#FFFFFF', accentSoft: 'rgba(255, 90, 31, 0.18)',
-  ink: '#FFFFFF', onInk: '#000000',
-  ok: '#30D158', warn: '#FFD60A', bad: '#FF453A', chip: 'rgba(118, 118, 128, 0.24)', fill: 'rgba(118, 118, 128, 0.18)',
-  okSoft: 'rgba(48, 209, 88, 0.16)', badSoft: 'rgba(255, 69, 58, 0.16)', warnSoft: 'rgba(255, 214, 10, 0.16)',
+const PAGE = {
+  bg: '#FFFFFF', card: ASPHALT, raised: '#FFFFFF', field: '#F2F3F5', text: '#0E0F11', text2: 'rgba(14, 15, 17, 0.68)', dim: '#8B9098', line: 'rgba(14, 15, 17, 0.10)',
+  accent: '#0E0F11', onAccent: '#FFFFFF', accentSoft: 'rgba(14, 15, 17, 0.07)',
+  ink: '#0E0F11', onInk: '#FFFFFF',
+  ok: '#1E9E50', warn: '#B98000', bad: '#E5322B', chip: 'rgba(14, 15, 17, 0.06)', fill: 'rgba(14, 15, 17, 0.05)',
+  okSoft: 'rgba(30, 158, 80, 0.12)', badSoft: 'rgba(229, 50, 43, 0.10)', warnSoft: 'rgba(185, 128, 0, 0.12)',
 };
-const light: typeof dark = {
-  bg: '#F2F2F7', card: '#FFFFFF', raised: '#FFFFFF', text: '#000000', text2: 'rgba(60, 60, 67, 0.72)', dim: '#8A8A8E', line: 'rgba(60, 60, 67, 0.18)',
-  accent: ACCENT, onAccent: '#FFFFFF', accentSoft: 'rgba(255, 90, 31, 0.12)',
-  ink: '#000000', onInk: '#FFFFFF',
-  ok: '#1F9D45', warn: '#B87F00', bad: '#E0342A', chip: 'rgba(118, 118, 128, 0.12)', fill: 'rgba(118, 118, 128, 0.08)',
-  okSoft: 'rgba(31, 157, 69, 0.12)', badSoft: 'rgba(224, 52, 42, 0.10)', warnSoft: 'rgba(184, 127, 0, 0.12)',
+export type Theme = typeof PAGE;
+/** Палітра всередині темного блоку. */
+export const INK: Theme = {
+  bg: ASPHALT, card: ASPHALT, raised: '#26282B', field: 'rgba(255, 255, 255, 0.08)', text: '#FFFFFF', text2: 'rgba(255, 255, 255, 0.74)', dim: '#8E949C', line: 'rgba(255, 255, 255, 0.09)',
+  accent: '#FFFFFF', onAccent: '#0E0F11', accentSoft: 'rgba(255, 255, 255, 0.12)',
+  ink: '#FFFFFF', onInk: '#0E0F11',
+  ok: '#34D46B', warn: '#F2B21B', bad: '#FF5A4E', chip: 'rgba(255, 255, 255, 0.10)', fill: 'rgba(255, 255, 255, 0.08)',
+  okSoft: 'rgba(52, 212, 107, 0.16)', badSoft: 'rgba(255, 90, 78, 0.16)', warnSoft: 'rgba(242, 178, 27, 0.16)',
 };
-export type Theme = typeof dark;
-export const useTheme = (): Theme => (useColorScheme() === 'light' ? light : dark);
+export { PAGE };
+
+const Ctx = createContext<Theme>(PAGE);
+export const useTheme = (): Theme => useContext(Ctx);
+/** Усе всередині — на темному блоці (білий текст, світлі лінії). */
+export const Ink = ({ children }: { children: ReactNode }) => createElement(Ctx.Provider, { value: INK }, children);
 export const tone = (t: Theme, x?: string | null) => (x === 'bad' || x === 'critical' ? t.bad : x === 'ok' ? t.ok : x === 'warn' ? t.warn : t.text);
 
 /** Відступи (pt), сітка 4/8. Екран — 16 по горизонталі. */

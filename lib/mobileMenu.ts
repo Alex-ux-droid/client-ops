@@ -27,6 +27,8 @@ export function menuIndex() {
     debt: (() => { const m = moneySummary(ymd().slice(0, 7)); return m.overdue ? money(m.overdue) : null; })(),
     version: sys.commit, updated: sys.commitDate,
     backup: backupInfo().last || null, backupError: backupInfo().error || null,
+    // Профіль: тиждень одним блоком (додано 19.12; старий додаток це поле ігнорує).
+    week: (() => { const p = menuTool("progress") as { days: { n: number }[]; week: number; prev: number; minutes: number }; return { done: p.week, prev: p.prev, minutes: p.minutes, days: p.days.slice(7).map((x) => x.n) }; })(),
   };
 }
 
@@ -83,6 +85,18 @@ export function menuTool(tool: string) {
     case "version": {
       const sys = systemInfo();
       return { commit: sys.commit, message: sys.commitMessage, updated: sys.commitDate, migrations: sys.migrations.length, node: sys.node };
+    }
+    case "system": {
+      // Профіль → «Система»: усе технічне одним екраном (помилки, сервер, бекап, оновлення, версія).
+      const sys = systemInfo(), b = backupInfo();
+      const eg = (() => { try { return errorGroups(); } catch { return []; } })();
+      const last = listChangelog(1)[0];
+      return {
+        errors: { critical: eg.filter((g) => g.level === "critical").length, action: eg.filter((g) => g.level === "action").length, watch: eg.filter((g) => g.level === "watch").length },
+        server: { uptimeMin: sys.uptimeMin, aiKey: sys.agent.hasKey, commit: sys.commit, updated: sys.commitDate },
+        backup: { last: b.last || null, error: b.error || null },
+        update: last ? { title: last.title, at: last.created_at } : null,
+      };
     }
     case "updates":
       return { items: listChangelog(40).map((c) => ({ id: c.id, title: c.title, body: c.body, at: c.created_at })) };
