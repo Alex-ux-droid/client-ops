@@ -154,7 +154,7 @@ function ProjectBlock({ p, period, showDone, onNewGoal }: { p: Project; period: 
         <Text style={[TYPE.headline, { color: t.text, flex: 1 }]} numberOfLines={1}>{p.name}</Text>
         {p.goals.length ? <Text style={[TYPE.foot, { color: done === p.goals.length ? t.ok : t.dim, fontWeight: '600' }]}>цілі {done}/{p.goals.length}</Text> : null}
       </View>
-      <Card>
+      <View style={s.list}>
         {p.goals.map((g, i) => <GoalBlock key={g.id} g={g} first={i === 0} period={period} showDone={showDone} />)}
         {loose.length ? (
           <>
@@ -165,7 +165,7 @@ function ProjectBlock({ p, period, showDone, onNewGoal }: { p: Project; period: 
         ) : null}
         {p.goals.length || loose.length ? <Sep /> : null}
         <LineBtn icon="plus" text="Додати ціль" dim onPress={onNewGoal} />
-      </Card>
+      </View>
     </View>
   );
 }
@@ -245,12 +245,12 @@ function OrderMode({ onClose }: { onClose: () => void }) {
     <ScrollViewContainer style={{ flex: 1, backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.page}>
       <Header title="Порядок черги" />
       <Text style={[TYPE.foot, { color: t.dim, marginTop: SP.m, paddingHorizontal: SP.xs }]}>Утримуй ⠿ і тягни. Зверху — те, що робиш першим. Цей порядок бачить «Головна».</Text>
-      <Card style={{ marginTop: SP.m }}>
+      <View style={[s.list, { marginTop: SP.m }]}>
         {!data ? <Loading /> : data.queue.length ? (
           <NestedReorderableList data={data.queue} keyExtractor={(x) => String(x.id)} onReorder={onReorder}
             renderItem={({ item, index }) => <DragRow task={item} first={index === 0} />} />
         ) : <Empty text="Черга порожня." />}
-      </Card>
+      </View>
       <Pressable onPress={onClose} style={[s.doneBtn, { backgroundColor: t.fill }]}><Text style={[TYPE.headline, { color: t.text }]}>Готово</Text></Pressable>
     </ScrollViewContainer>
   );
@@ -276,7 +276,8 @@ function DragRow({ task, first }: { task: Task; first: boolean }) {
 }
 
 const s = StyleSheet.create({
-  page: { paddingHorizontal: SP.screen, paddingTop: SP.s, paddingBottom: SP.xxl * 2 },
+  list: { marginHorizontal: -SP.m }, // білий список як у Group (стиль А)
+  page: { paddingHorizontal: SP.screen, paddingTop: SP.s, paddingBottom: 120 }, // місце під «+»
   nav: { flexDirection: 'row', alignItems: 'center', marginTop: SP.m, minHeight: 44 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   quick: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l, borderRadius: 12, marginTop: SP.m },

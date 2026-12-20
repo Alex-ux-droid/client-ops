@@ -15,7 +15,7 @@ import Animated, {
   withDelay, withRepeat, withSequence, withSpring, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { haptic } from '@/lib/haptics';
-import { ASPHALT, R, SP, useTheme } from '@/lib/theme';
+import { R, SP, useTheme } from '@/lib/theme';
 
 /** Тривалості й пружини — єдині на всю апку. */
 export const MOTION = {
@@ -153,19 +153,19 @@ export function Skeleton({ w = '100%', h = 14, r = 6, dark, style }: { w?: numbe
   return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(14, 15, 17, 0.07)' }, st, style]} />;
 }
 
-/** Заглушка списку: темний блок із n рядками «кружечок + 2 лінії» — схоже на справжні задачі. */
+/** Заглушка списку: білий список із n рядками «кружечок + 2 лінії» — схоже на справжні задачі. */
 export function SkeletonList({ n = 4, title = true }: { n?: number; title?: boolean }) {
   const widths: `${number}%`[] = ['78%', '62%', '84%', '55%', '70%', '66%'];
   return (
     <Animated.View entering={FADE} exiting={EXIT} style={{ marginTop: SP.xl }}>
       {title ? <Skeleton w={90} h={11} style={{ marginLeft: SP.l, marginBottom: SP.s + 2 }} /> : null}
-      <View style={[s.skCard, { backgroundColor: ASPHALT }]}>
+      <View style={s.skCard}>
         {Array.from({ length: n }, (_, i) => (
           <View key={i} style={s.skRow}>
-            <Skeleton dark w={22} h={22} r={11} />
+            <Skeleton w={22} h={22} r={11} />
             <View style={{ flex: 1, gap: 8 }}>
-              <Skeleton dark w={widths[i % widths.length]} h={13} />
-              <Skeleton dark w="34%" h={10} />
+              <Skeleton w={widths[i % widths.length]} h={13} />
+              <Skeleton w="34%" h={10} />
             </View>
           </View>
         ))}
@@ -207,7 +207,7 @@ export function SwipeAction({ progress, icon, text, color, onPress, width = 84 }
 const s = StyleSheet.create({
   check: { height: 44, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   wave: { position: 'absolute' },
-  skCard: { borderRadius: R.card, overflow: 'hidden', borderCurve: 'continuous', paddingVertical: SP.xs },
+  skCard: { marginHorizontal: -SP.m, borderRadius: R.card, overflow: 'hidden', borderCurve: 'continuous', paddingVertical: SP.xs },
   skRow: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l, paddingVertical: SP.m + 2 },
   swipe: { alignItems: 'center', justifyContent: 'center' },
   swipeT: { color: '#fff', fontSize: 12, fontWeight: '600' },

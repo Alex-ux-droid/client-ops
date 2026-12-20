@@ -172,7 +172,7 @@ export default function CalendarScreen() {
       <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.line }} />
 
       {/* Сітка по годинах */}
-      <ScrollView ref={scroll as never} scrollEnabled={!dragging} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: SP.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll as never} scrollEnabled={!dragging} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
         <View style={{ height: 24 * hourH + 8, marginTop: 8 }}>
           {/* Порожнє місце: тап → нова задача */}
           <Pressable style={[StyleSheet.absoluteFill, { left: GUT }]} onPress={(e) => tapGrid(Number(e.nativeEvent.locationX), Number(e.nativeEvent.locationY))} accessibilityLabel="Додати задачу на цей час" />
@@ -206,21 +206,24 @@ function Toggle({ t, value, onChange }: { t: Theme; value: Mode; onChange: (m: M
   return (
     <View style={[s.toggle, { backgroundColor: t.fill }]}>
       {([['day', 'День'], ['week', 'Тиждень']] as const).map(([k, l]) => (
-        <Pressable key={k} onPress={() => { haptic.select(); onChange(k); }} style={[s.toggleI, value === k && { backgroundColor: t.ink }]}>
-          <Text style={[TYPE.foot, { color: value === k ? t.onInk : t.text, fontWeight: '600' }]}>{l}</Text>
+        <Pressable key={k} onPress={() => { haptic.select(); onChange(k); }} style={[s.toggleI, value === k && { backgroundColor: t.raised, shadowColor: '#0F172A', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }]}>
+          <Text style={[TYPE.foot, { color: t.text, fontWeight: '600' }]}>{l}</Text>
         </Pressable>
       ))}
     </View>
   );
 }
 
+/** Підкладка задачі в календарі — світло-сіра (стиль А). */
+const EVENT_BG = '#ECEEF1';
+
 function AllDayChip({ t, x, today, onLong }: { t: Theme; x: Task; today: string; onLong: () => void }) {
   const done = x.status === 'done', late = !done && !!x.due && x.due < today;
   return (
-    <Pressable onPress={() => openTask(x.id)} onLongPress={onLong} style={({ pressed }) => [s.chip, { backgroundColor: done ? t.fill : t.ink }, pressed && { opacity: 0.7 }]}>
+    <Pressable onPress={() => openTask(x.id)} onLongPress={onLong} style={({ pressed }) => [s.chip, { backgroundColor: done ? t.fill : EVENT_BG }, pressed && { opacity: 0.7 }]}>
       {late ? <View style={[s.lateDot, { backgroundColor: t.bad }]} /> : null}
       {done ? <SymbolView name="checkmark" size={11} weight="bold" tintColor={t.ok} /> : null}
-      <Text style={[TYPE.foot, { color: done ? t.dim : t.onInk, fontWeight: '600', maxWidth: 200, textDecorationLine: done ? 'line-through' : 'none' }]} numberOfLines={1}>{x.title}</Text>
+      <Text style={[TYPE.foot, { color: done ? t.dim : t.text, fontWeight: '600', maxWidth: 200, textDecorationLine: done ? 'line-through' : 'none' }]} numberOfLines={1}>{x.title}</Text>
     </Pressable>
   );
 }
@@ -275,17 +278,19 @@ function Block({ t, x, today, mode, hourH, colW, col, cols, left, width, top, on
     shadowOpacity: lift.value ? 0.25 : 0,
   }));
 
-  const bg = done ? t.fill : t.ink;
-  const fg = done ? t.dim : t.onInk;
+  // Як в Apple Календарі: світла підкладка + смужка зліва; темний — лише те, що зараз у роботі.
+  const doing = x.status === 'doing';
+  const bg = done ? t.fill : doing ? t.ink : EVENT_BG;
+  const fg = done ? t.dim : doing ? t.onInk : t.text;
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View style={[s.block, { left: left + 1, width: width - 3, top: top + 1, height: h, backgroundColor: bg }, late && { borderLeftWidth: 3, borderLeftColor: t.bad }, anim]}>
+      <Animated.View style={[s.block, { left: left + 1, width: width - 3, top: top + 1, height: h, backgroundColor: bg, borderLeftWidth: 3, borderLeftColor: late ? t.bad : done ? 'transparent' : t.text }, anim]}>
         {mode === 'day' ? (
           <View style={s.blockRow}>
             <SymbolView name={done ? 'checkmark.circle.fill' : 'circle'} size={18} tintColor={done ? t.ok : fg} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[s.bt, { color: fg, textDecorationLine: done ? 'line-through' : 'none' }]} numberOfLines={h > 44 ? 2 : 1}>{x.title}</Text>
-              <Text style={[s.bs, { color: late ? t.bad : done ? t.dim : t.onInk, opacity: late ? 1 : 0.7 }]} numberOfLines={1}>
+              <Text style={[s.bs, { color: late ? t.bad : fg, opacity: late ? 1 : 0.65 }]} numberOfLines={1}>
                 {label ?? x.time}{x.client ? ` · ${x.client}` : ''}{x.status === 'doing' ? ' · у роботі' : ''}
               </Text>
             </View>
