@@ -1,12 +1,13 @@
 // Картка задачі (нативний аркуш iOS). Зверху — головне і дії одним тапом: Готово, Почати/Пауза, перенести, важливо, чекаю.
 // Нижче — кроки, опис, посилання (довгі подробиці живуть тут, а не в списках). Будь-яка зміна → усі екрани оновлюють лічильники.
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Card, Chip, Row, Sep, TaskMeta, type Task } from '@/components/ui';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SheetOverlay } from '@/components/SheetOverlay';
+import { Card, Chip, ChipRow, Row, Sep, TaskMeta, type Task } from '@/components/ui';
 import { api } from '@/lib/api';
+import { nav } from '@/lib/nav';
 import { tasksChanged } from '@/lib/events';
 import { closeTask, useTaskSheet } from '@/lib/taskSheet';
 import { kyivDay, mins, nextMonday } from '@/lib/taskOps';
@@ -38,15 +39,14 @@ export default function TaskSheet() {
   const dates = [{ l: 'Сьогодні', d: kyivDay(0) }, { l: 'Завтра', d: kyivDay(1) }, { l: 'Понеділок', d: nextMonday() }, { l: '+7 днів', d: kyivDay(7) }, { l: 'Без терміну', d: null }];
 
   return (
-    <Modal visible={!!id} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeTask}>
-      <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <SheetOverlay visible={!!id} onClose={closeTask} full head={
         <View style={s.bar}>
           <Text style={[TYPE.sub, { color: t.dim }]}>Задача</Text>
           {busy ? <ActivityIndicator style={{ marginLeft: SP.s }} /> : null}
           <Pressable onPress={closeTask} hitSlop={12} style={{ marginLeft: 'auto', minHeight: 44, justifyContent: 'center' }}><Text style={[TYPE.headline, { color: t.accent }]}>Готово</Text></Pressable>
-        </View>
+        </View>}>
         {!task ? <ActivityIndicator style={{ marginTop: 60 }} /> : (
-          <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets={false}>
             <TextInput value={title} onChangeText={setTitle} multiline onEndEditing={() => { if (title.trim() && title.trim() !== task.title) patch({ title: title.trim() }); }}
               style={[TYPE.title, { color: done ? t.dim : t.text, padding: 0 }, done && { textDecorationLine: 'line-through' }]} selectionColor={t.accent} />
             <View style={{ marginTop: SP.s }}><TaskMeta task={task} /></View>
@@ -64,13 +64,13 @@ export default function TaskSheet() {
             {!done ? (
               <>
                 <Text style={[s.label, { color: t.dim }]}>ТЕРМІН</Text>
-                <View style={s.wrap}>{dates.map((x) => <Chip key={x.l} text={x.l} on={task.due === x.d} onPress={() => patch({ due_date: x.d })} />)}</View>
+                <ChipRow>{dates.map((x) => <Chip key={x.l} text={x.l} on={task.due === x.d} onPress={() => patch({ due_date: x.d })} />)}</ChipRow>
               </>
             ) : null}
 
             <Text style={[s.label, { color: t.dim }]}>ПРОЄКТ</Text>
             <Card>
-              <Row first icon="square.stack.fill" title={task.client ?? 'Особисте'} onPress={task.client_id ? () => { closeTask(); router.navigate(`/clients/${task.client_id}`); } : undefined} />
+              <Row first icon="square.stack.fill" title={task.client ?? 'Особисте'} onPress={task.client_id ? () => { closeTask(); nav.navigate(`/clients/${task.client_id}`); } : undefined} />
             </Card>
 
             <Text style={[s.label, { color: t.dim }]}>КРОКИ {task.steps.length ? `${task.steps.filter((x) => x.done).length}/${task.steps.length}` : ''}</Text>
@@ -108,8 +108,7 @@ export default function TaskSheet() {
 
           </ScrollView>
         )}
-      </View>
-    </Modal>
+    </SheetOverlay>
   );
 }
 
@@ -123,11 +122,10 @@ function Act({ icon, text, onPress, color }: { icon: SFSymbol; text: string; onP
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SP.screen + 2, paddingTop: SP.s },
+  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SP.screen + 2 },
   page: { padding: SP.screen + 2, paddingBottom: 60 },
   acts: { flexDirection: 'row', gap: SP.s, marginTop: SP.l },
   act: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 60, borderRadius: R.card, borderCurve: 'continuous' },
   label: { ...TYPE.section, marginTop: SP.xl, marginBottom: SP.s, paddingHorizontal: SP.l },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.s },
   step: { flexDirection: 'row', gap: SP.m, alignItems: 'center', paddingHorizontal: SP.l, minHeight: 48 },
 });

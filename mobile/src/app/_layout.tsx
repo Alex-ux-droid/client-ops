@@ -1,4 +1,5 @@
-// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · План · Календар · Проєкти · Профіль; Джері-чату нема — 19.12 Саша) + велика «+» і аркуші поверх усього.
+// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · План · Календар · Проєкти · Профіль; Джері-чату нема — 19.12 Саша) + велика «+» і шторки поверх усього.
+// Шторки — лише SheetOverlay у цьому дереві (RN <Modal> заборонений, UI-RULES 2.3); правила й тести — docs/mobile-ui-rules.md, `cd mobile && npm test`.
 // Вкладки нативні (UITabBar): не перекривають контент, кожна тримає свій стан при перемиканні.
 import { NativeTabs } from 'expo-router/native-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -9,6 +10,7 @@ import TaskSheet from '@/components/TaskSheet';
 import QuickAdd, { QuickFab } from '@/components/QuickAdd';
 import Settings from '@/components/Settings';
 import DayReview from '@/components/DayReview';
+import { AskTextHost } from '@/components/AskText';
 import { SafeBox } from '@/components/SafeBox';
 import { addTaskSheet, reviewSheet, settingsSheet } from '@/lib/events';
 import { closeTask, openTask } from '@/lib/taskSheet';
@@ -60,6 +62,7 @@ export default function Root() {
     <SafeBox name="Нова задача" onReset={addTaskSheet.close}><QuickAdd /></SafeBox>
     <SafeBox name="Налаштування" onReset={settingsSheet.close}><Settings /></SafeBox>
     <SafeBox name="Закрити день" onReset={reviewSheet.close}><DayReview /></SafeBox>
+    <SafeBox name="Поле вводу"><AskTextHost /></SafeBox>
     </GestureHandlerRootView>
   );
 }

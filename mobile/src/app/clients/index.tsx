@@ -1,9 +1,10 @@
 // Проєкти: клієнти · партнери · свої. Компактні рядки: лого, назва, стан, активні задачі, критична проблема, борг.
 // Фільтр категорії (сегменти), пошук, «+» — новий проєкт. Тап → картка проєкту.
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { nav } from '@/lib/nav';
 import { useCallback, useState } from 'react';
 import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { askText } from '@/components/AskText';
 import { SymbolView } from 'expo-symbols';
 import { Logo } from '@/components/Logo';
 import { Empty, ErrorBar, Group, Header, IconBtn, Loading, Screen, Search, Segmented, Sep, Tag } from '@/components/ui';
@@ -21,7 +22,7 @@ const PROJECT_KINDS = KINDS.filter((k) => k.k !== 'personal');
 type F = 'all' | Kind;
 
 function addProject(reload: () => void) {
-  Alert.prompt('Новий проєкт', 'Назва: клієнт, партнер або свій проєкт', (name) => {
+  askText({ title: 'Новий проєкт', placeholder: 'Клієнт, партнер або свій проєкт', ok: 'Далі' }).then((name) => {
     if (!name?.trim()) return;
     ActionSheetIOS.showActionSheetWithOptions({ title: name.trim(), options: [...PROJECT_KINDS.map((k) => k.one), 'Скасувати'], cancelButtonIndex: PROJECT_KINDS.length }, async (i) => {
       if (i >= PROJECT_KINDS.length) return;
@@ -29,7 +30,7 @@ function addProject(reload: () => void) {
         const r = await api<{ id: number }>('/api/mobile/clients', { method: 'POST', body: { name: name.trim(), kind: PROJECT_KINDS[i].k } });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         reload();
-        router.push(`/clients/${r.id}`);
+        nav.push(`/clients/${r.id}`);
       } catch (e) { Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); }
     });
   });
@@ -81,7 +82,7 @@ function ProjectRow({ c, first }: { c: ClientBrief; first: boolean }) {
   return (
     <>
       {!first ? <Sep inset={SP.l + 40 + SP.m} /> : null}
-      <Pressable onPress={() => router.push(`/clients/${c.id}`)} style={({ pressed }) => [s.row, pressed && { backgroundColor: t.fill }]}>
+      <Pressable onPress={() => nav.push(`/clients/${c.id}`)} style={({ pressed }) => [s.row, pressed && { backgroundColor: t.fill }]}>
         <Logo name={c.name} kind={c.kind} logo={c.logo} size={40} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text numberOfLines={1} style={[TYPE.headline, { color: t.text }]}>{c.name.replace(/^Тест:\s*/, '')}</Text>

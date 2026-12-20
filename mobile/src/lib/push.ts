@@ -1,6 +1,6 @@
 // Пуші: дозвіл, Expo-токен → сервер (/api/mobile/push). Які саме пуші — сервер (lib/push.ts), вимикаються в Налаштуваннях.
 import * as Notifications from 'expo-notifications';
-import { router } from 'expo-router';
+import { nav } from './nav';
 import { api } from '@/lib/api';
 import { reviewSheet } from '@/lib/events';
 
@@ -26,8 +26,8 @@ export function listenPushTaps(openTask: (id: number) => void) {
   const go = (d: Record<string, unknown> | undefined) => {
     if (!d) return;
     if (typeof d.task === 'number') openTask(d.task);
-    else if (typeof d.client === 'number') router.navigate(`/clients/${d.client}`);
-    else if (d.to === 'tasks') router.navigate('/tasks');
+    else if (typeof d.client === 'number') nav.navigate(`/clients/${d.client}`);
+    else if (d.to === 'tasks') nav.navigate('/tasks');
     else if (d.to === 'review') reviewSheet.open();
   };
   Notifications.getLastNotificationResponseAsync().then((r) => go(r?.notification.request.content.data)).catch(() => {});

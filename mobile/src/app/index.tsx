@@ -3,7 +3,7 @@
 // «Зараз» (темний, одна задача, Почати/Пауза + Готово) · «Сьогодні» (задачі з кружечками) · «Зроблено» (сірі рядки з часом).
 // Без загальної «оцінки дня у %» — Саша плутався (8 з 8, а «60%»): задачі і години показуємо окремо.
 // Дані: /api/mobile/today (mobileToday на сервері). Поле `day` нове — без нього (старий сервер) блок «Мій день» рахується з done.
-import { router } from 'expo-router';
+import { nav } from '@/lib/nav';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -27,9 +27,9 @@ type Today = {
 };
 
 export const goTo = (to: string) => {
-  if (to.startsWith('client:')) router.navigate(`/clients/${to.slice(7)}`);
-  else if (to.startsWith('more:')) router.navigate(`/menu/${to.slice(5)}`);
-  else if (to === 'tasks') router.navigate('/tasks');
+  if (to.startsWith('client:')) nav.navigate(`/clients/${to.slice(7)}`);
+  else if (to.startsWith('more:')) nav.navigate(`/menu/${to.slice(5)}`);
+  else if (to === 'tasks') nav.navigate('/tasks');
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -87,7 +87,7 @@ function Summary({ d }: { d: Today }) {
   const all = planned > 0 && day.done >= planned;
   const title = !planned ? 'Задач на сьогодні нема' : all ? 'Усе зроблено' : `${day.done} з ${planned} ${plural(planned)}`;
   return (
-    <Pressable onPress={() => router.navigate('/tasks')} accessibilityRole="button" accessibilityLabel={`${title}. Відкрити План`}>
+    <Pressable onPress={() => nav.navigate('/tasks')} accessibilityRole="button" accessibilityLabel={`${title}. Відкрити План`}>
       <Card style={s.sum}>
         <Ring p={planned ? day.done / planned : 0} bg={t.soft} track="rgba(14, 15, 17, 0.08)">
           {all ? <SymbolView name="checkmark" size={18} weight="bold" tintColor={t.ok} /> : null}

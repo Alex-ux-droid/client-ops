@@ -1,18 +1,19 @@
 // Налаштування: пуші, версія, вийти. (Теми нема: одна світла, 19.12.)
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { SheetOverlay } from '@/components/SheetOverlay';
 import { Card } from '@/components/ui';
 import { api, saveToken } from '@/lib/api';
 import { settingsSheet, useSettingsSheet } from '@/lib/events';
-import { INK, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
 // Версія з app.json (без expo-constants / expo-updates: їхній JS падав «Cannot read property 'next' of undefined»).
 const VERSION: string = (() => { try { return String(require('../../app.json').expo.version); } catch { return ''; } })();
 
 export default function Settings() {
   const t = useTheme();
-  const k = INK; // усередині темних блоків
+  const k = t; // Card світла (стиль А) — звичайна палітра сторінки
   const { open } = useSettingsSheet();
   const [push, setPush] = useState<{ key: string; label: string; on: boolean }[]>([]);
   useEffect(() => {
@@ -26,13 +27,12 @@ export default function Settings() {
   };
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={settingsSheet.close}>
-      <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <SheetOverlay visible={open} onClose={settingsSheet.close} head={
         <View style={s.bar}>
           <Text style={{ color: t.text, fontSize: 17, fontWeight: '600' }}>Налаштування</Text>
           <Pressable onPress={settingsSheet.close} hitSlop={12}><Text style={{ color: t.accent, fontSize: 17, fontWeight: '600' }}>Готово</Text></Pressable>
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 40 }}>
+        </View>}>
+        <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 24 }}>
           {push.length ? (
             <>
               <Text style={[s.label, { color: t.dim }]}>ПУШІ</Text>
@@ -57,13 +57,12 @@ export default function Settings() {
             </Pressable>
           </Card>
         </ScrollView>
-      </View>
-    </Modal>
+    </SheetOverlay>
   );
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 6 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 6, paddingBottom: 6 },
   label: { fontSize: 13, paddingHorizontal: 4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
 });

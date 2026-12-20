@@ -14,7 +14,7 @@ export class SafeBox extends Component<{ children: ReactNode; name: string; onRe
     if (!this.state.err) return this.props.children;
     return (
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: 110, padding: 14, borderRadius: 14, backgroundColor: '#3A0D0D' }}>
-        <Text onPress={() => { this.props.onReset?.(); this.setState({ err: null }); }} style={{ color: '#fff', fontSize: 14 }}>{`${this.props.name}: помилка «${this.state.err}». Тапни, щоб сховати.`}</Text>
+        <Text onPress={() => { this.props.onReset?.(); this.setState({ err: null }); }} style={{ color: '#fff', fontSize: 14 }}>{`${this.props.name}: помилка «${this.state.err}».  ✕ Сховати`}</Text>
       </View>
     );
   }

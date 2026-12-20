@@ -5,13 +5,13 @@ import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { type ReactNode, useRef } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import ReanimatedSwipeable, { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import Animated from 'react-native-reanimated';
-import { CheckCircle, enter, EXIT, FocusFade, LAYOUT, PressScale, SkeletonList, SwipeAction } from '@/components/motion';
+import { Enter } from '@/components/Enter';
+import { CheckCircle, FocusFade, PressScale, SkeletonList, SwipeAction } from '@/components/motion';
 import { haptic } from '@/lib/haptics';
 import { kindOf } from '@/lib/kinds';
 import { openTask } from '@/lib/taskSheet';
 import { mins, patchTask, pickDate, kyivDay, postpone, taskMenu, toggleDone } from '@/lib/taskOps';
-import { ASPHALT, HIT, Ink, R, ROW, SP, TYPE, useTheme, type Theme } from '@/lib/theme';
+import { ASPHALT, HIT, Ink, PAGE, R, ROW, SP, TYPE, useTheme, type Theme } from '@/lib/theme';
 
 export type Task = {
   id: number; title: string; client_id?: number | null; client: string | null; kind?: string; status: string; priority: string;
@@ -172,8 +172,8 @@ export function TaskRow({ task, first, last, onChange, hideProject, swipe = true
     </View>
   );
   void last;
-  // Рядок плавно зʼявляється (каскадом за index), зникає і не «стрибає» — сусіди з'їжджають.
-  const wrap = (x: ReactNode) => <Animated.View entering={index !== undefined ? enter(index) : undefined} exiting={EXIT} layout={LAYOUT}>{x}</Animated.View>;
+  // Рядок плавно зʼявляється (каскадом за index). Без layout-анімацій Reanimated (UI-RULES 2.1: нативне падіння).
+  const wrap = (x: ReactNode) => (index !== undefined ? <Enter from="down" delay={Math.min(index, 8) * 28} duration={220}>{x}</Enter> : <>{x}</>);
   if (!swipe || done) return wrap(body);
   // Свайп до кінця = дія одразу (як у Things/TickTick): вправо — готово, вліво — на завтра; вже на завтра — вибір дати.
   const tomorrow = task.due === kyivDay(1);
@@ -238,8 +238,13 @@ export function Search({ value, onChange, placeholder = 'Пошук' }: { value:
   return (
     <View style={[s.search, { backgroundColor: t.fill }]}>
       <SymbolView name="magnifyingglass" size={15} tintColor={t.dim} />
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.dim} clearButtonMode="while-editing" returnKeyType="search"
+      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.dim} returnKeyType="search"
         style={[TYPE.body, { flex: 1, color: t.text, paddingVertical: 8 }]} selectionColor={t.accent} />
+      {value ? (
+        <Pressable hitSlop={10} onPress={() => onChange('')} accessibilityLabel="Очистити">
+          <SymbolView name="xmark.circle.fill" size={16} tintColor={t.dim} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -248,7 +253,7 @@ export function Segmented<K extends string>({ items, value, onChange }: { items:
   return (
     <View style={[s.seg, { backgroundColor: t.fill }]}>
       {items.map((x) => (
-        <Pressable key={x.k} onPress={() => { Haptics.selectionAsync(); onChange(x.k); }} style={[s.segI, value === x.k && [s.segOn, { backgroundColor: t.raised }]]}>
+        <Pressable key={x.k} onPress={() => { Haptics.selectionAsync(); onChange(x.k); }} style={[s.segI, value === x.k && s.segOn]}>
           <Text style={[TYPE.foot, { color: t.text, fontWeight: value === x.k ? '600' : '500' }]} numberOfLines={1}>{x.l}</Text>
         </Pressable>
       ))}
@@ -343,7 +348,7 @@ const s = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: SP.m, minHeight: 34, borderRadius: R.pill },
   search: { flexDirection: 'row', alignItems: 'center', gap: SP.s, borderRadius: 10, paddingHorizontal: 10, marginTop: SP.m, minHeight: 38 },
   seg: { flexDirection: 'row', borderRadius: 9, padding: 2, marginTop: SP.m },
-  segOn: { shadowColor: '#0F172A', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+  segOn: { backgroundColor: PAGE.raised, shadowColor: '#0F172A', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
   segI: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 32, borderRadius: 7, paddingHorizontal: 4 },
   empty: { flexDirection: 'row', alignItems: 'center', gap: SP.s, padding: SP.l },
   err: { flexDirection: 'row', alignItems: 'center', gap: SP.s, padding: SP.m, borderRadius: R.item, marginTop: SP.m },

@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { API_URL } from './config';
+import { makeRepeatGuard } from './once';
 
 const KEY = 'device_token';
 let token: string | null | undefined; // undefined — ще не прочитали
@@ -23,7 +24,16 @@ export const useToken = () => useSyncExternalStore((f) => (subs.add(f), () => su
 
 export class AuthError extends Error {}
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+// Та сама дія з тими самими даними вдруге за 10 с (подвійний тап, повтор) — не шлемо, віддаємо першу відповідь (UI-RULES 2.10).
+const repeat = makeRepeatGuard<Promise<unknown>>(10_000);
+
+export function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  if ((init.method ?? 'GET') !== 'POST') return send<T>(path, init);
+  const key = `${path} ${JSON.stringify(init.body ?? null)}`;
+  return repeat(key, () => send<T>(path, init).catch((e) => { repeat.forget(key); throw e; })) as Promise<T>;
+}
+
+async function send<T>(path: string, init: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(API_URL + path, {
     method: init.method ?? 'GET',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Device ${token}` } : {}) },

@@ -1,20 +1,22 @@
 // Шар анімацій (19.12, Саша: «більше анімації»). Принцип — як у Things/Linear: швидко (150–350 мс), м'яко, без «цирку».
 // Нові екрани беруть анімації ТІЛЬКИ звідси, щоб усе рухалось однаково:
-//   PressScale — кнопка/картка злегка «вдавлюється» під пальцем;   Appear / enter(i) / EXIT / LAYOUT — поява і зникнення рядків списку;
+//   PressScale — кнопка/картка злегка «вдавлюється» під пальцем;   Appear — поява рядка списку (через Enter, без layout-анімацій: UI-RULES 2.1);
 //   CheckCircle — галочка з «пружинкою» і вібро;   ProgressBar — смуга, що плавно заповнюється;   Pulse — пульс навколо кнопки (запис голосу);
 //   Skeleton / SkeletonList — сірі «заглушки» замість крутилки, поки вантажиться;   FocusFade — плавна поява екрана при переході на вкладку;
 //   SwipeAction — дія під свайпом, що «виростає» разом із пальцем.
 // React Compiler: лише useXxx() на верхньому рівні; shared value — через .get()/.set(), не .value.
-// «Зменшити рух» в iOS поважаємо: повтори (пульс, скелет) вимикаються, поява — системою Reanimated.
+// «Зменшити рух» в iOS поважаємо: повтори (пульс, скелет) і поява вимикаються.
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type AccessibilityRole, type ViewStyle } from 'react-native';
 import Animated, {
-  cancelAnimation, Easing, Extrapolation, FadeIn, FadeInDown, FadeOut, interpolate, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue,
+  cancelAnimation, Easing, Extrapolation, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue,
   withDelay, withRepeat, withSequence, withSpring, withTiming, type SharedValue,
 } from 'react-native-reanimated';
+import { Enter } from '@/components/Enter';
 import { haptic } from '@/lib/haptics';
+import { makePressGuard } from '@/lib/once';
 import { R, SP, useTheme } from '@/lib/theme';
 
 /** Тривалості й пружини — єдині на всю апку. */
@@ -25,32 +27,26 @@ export const MOTION = {
   bouncy: { damping: 11, stiffness: 380, mass: 0.6 },
 } as const;
 
-// ---------- Поява / зникнення в списках ----------
-/** Поява рядка: легкий підйом на 8 pt + проявлення. i — номер у списку (каскад до 8 рядків, далі без затримки). */
-export const enter = (i = 0) => FadeInDown.duration(MOTION.base).delay(Math.min(i, 8) * 28).easing(MOTION.ease)
-  .withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] });
-export const EXIT = FadeOut.duration(MOTION.fast);
-/** Сусіди плавно з'їжджають, коли рядок зник/зʼявився. */
-export const LAYOUT = LinearTransition.duration(MOTION.base).easing(MOTION.ease);
-export const FADE = FadeIn.duration(MOTION.base);
-
-/** Обгортка для елемента списку/блоку: поява, зникнення, плавний зсув сусідів. */
-export function Appear({ index = 0, children, style, noLayout }: { index?: number; children: ReactNode; style?: ViewStyle; noLayout?: boolean }) {
-  return <Animated.View entering={enter(index)} exiting={EXIT} layout={noLayout ? undefined : LAYOUT} style={style}>{children}</Animated.View>;
+// ---------- Поява в списках ----------
+// entering/exiting/layout Reanimated НЕ використовувати (нативний SIGSEGV у TestFlight, UI-RULES 2.1) — лише Enter.
+/** Поява рядка: легкий підйом + проявлення. index — номер у списку (каскад до 8 рядків, далі без затримки). */
+export function Appear({ index = 0, children, style }: { index?: number; children: ReactNode; style?: ViewStyle }) {
+  return <Enter from="down" delay={Math.min(index, 8) * 28} duration={MOTION.base} style={style}>{children}</Enter>;
 }
 
 // ---------- Натискання ----------
 /** Кнопка/картка, що м'яко стискається під пальцем (0.97) і пружинить назад. haptic — який вібровідгук на тап. */
 export function PressScale({ children, onPress, onLongPress, style, scaleTo = 0.97, haptic: h = 'tap', disabled, label, role = 'button', hitSlop, delayLongPress }: {
-  children: ReactNode; onPress?: () => void; onLongPress?: () => void; style?: ViewStyle | ViewStyle[]; scaleTo?: number;
+  children: ReactNode; onPress?: () => unknown; onLongPress?: () => void; style?: ViewStyle | ViewStyle[]; scaleTo?: number;
   haptic?: keyof typeof haptic | false; disabled?: boolean; label?: string; role?: AccessibilityRole; hitSlop?: number; delayLongPress?: number;
 }) {
   const sc = useSharedValue(1);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: sc.get() }] }));
+  const [guard] = useState(() => makePressGuard()); // подвійний тап гаситься; Promise — зайнята до кінця (UI-RULES 2.2)
   return (
     <Pressable disabled={disabled} accessibilityRole={role} accessibilityLabel={label} hitSlop={hitSlop} delayLongPress={delayLongPress}
       onPressIn={() => sc.set(withSpring(scaleTo, MOTION.spring))} onPressOut={() => sc.set(withSpring(1, MOTION.spring))}
-      onPress={onPress ? () => { if (h) haptic[h](); onPress(); } : undefined} onLongPress={onLongPress}>
+      onPress={onPress ? () => guard(() => { if (h) haptic[h](); return onPress(); }) : undefined} onLongPress={onLongPress}>
       <Animated.View style={[style, st]}>{children}</Animated.View>
     </Pressable>
   );
@@ -157,7 +153,7 @@ export function Skeleton({ w = '100%', h = 14, r = 6, dark, style }: { w?: numbe
 export function SkeletonList({ n = 4, title = true }: { n?: number; title?: boolean }) {
   const widths: `${number}%`[] = ['78%', '62%', '84%', '55%', '70%', '66%'];
   return (
-    <Animated.View entering={FADE} exiting={EXIT} style={{ marginTop: SP.xl }}>
+    <Enter style={{ marginTop: SP.xl }}>
       {title ? <Skeleton w={90} h={11} style={{ marginLeft: SP.l, marginBottom: SP.s + 2 }} /> : null}
       <View style={s.skCard}>
         {Array.from({ length: n }, (_, i) => (
@@ -170,7 +166,7 @@ export function SkeletonList({ n = 4, title = true }: { n?: number; title?: bool
           </View>
         ))}
       </View>
-    </Animated.View>
+    </Enter>
   );
 }
 

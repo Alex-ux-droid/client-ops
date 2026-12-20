@@ -3,15 +3,17 @@
 // Без мікрофона в збірці (стара версія) — поле з клавіатурою, де є iOS-диктовка.
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Appear, Breathe, Pulse } from '@/components/motion';
+import { SheetOverlay } from '@/components/SheetOverlay';
 import { haptic } from '@/lib/haptics';
 import { api, upload } from '@/lib/api';
 import { addTaskSheet, tasksChanged, useAddTaskSheet } from '@/lib/events';
+import { useAnyOverlay } from '@/lib/overlays';
 import { canRecord, cancelRec, startRec, stopRec } from '@/lib/recorder';
 import { kyivDay, nextMonday } from '@/lib/taskOps';
-import { HIT, R, SP, TYPE, useTheme } from '@/lib/theme';
+import { HIT, PAGE, R, SP, TYPE, useTheme } from '@/lib/theme';
 
 type Draft = { title: string; due_date: string | null; due_time: string | null; client_id: number | null; priority: 'high' | 'normal'; off?: boolean };
 type Parsed = { text: string; tasks: Draft[] };
@@ -29,11 +31,13 @@ function whenText(d: Draft) {
 export function QuickFab() {
   const t = useTheme();
   const ins = useSafeAreaInsets();
+  const covered = useAnyOverlay(); // поки відкрита шторка — «+» не видно
+  if (covered) return null;
   return (
     <Pressable accessibilityLabel="Швидко додати задачу" accessibilityRole="button" hitSlop={8}
       onPress={() => { haptic.snap(); addTaskSheet.open(null); }}
       onLongPress={() => { haptic.snap(); addTaskSheet.open(null, true); }}
-      style={({ pressed }) => [s.fab, { bottom: ins.bottom + 60, backgroundColor: t.ink, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+      style={({ pressed }) => [s.fab, { bottom: ins.bottom + 60, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
       <SymbolView name="plus" size={24} weight="semibold" tintColor={t.onInk} />
     </Pressable>
   );
@@ -41,7 +45,7 @@ export function QuickFab() {
 
 export default function QuickAdd() {
   const t = useTheme();
-  const ins = useSafeAreaInsets();
+  const { height: H } = useWindowDimensions();
   const { open, clientId, text: typeFirst, at } = useAddTaskSheet();
   const [mode, setMode] = useState<Mode>('type');
   const [text, setText] = useState('');
@@ -127,12 +131,8 @@ export default function QuickAdd() {
   const mm = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]} onPress={mode === 'busy' || saving ? undefined : close} />
-        <View style={{ flex: 1 }} pointerEvents="box-none" />
-        <View style={[s.sheet, { backgroundColor: t.bg, paddingBottom: ins.bottom + SP.l }]}>
-          <View style={[s.grab, { backgroundColor: t.line }]} />
+    <SheetOverlay visible={open} onClose={close} dirty={mode === 'busy' || saving || !!text.trim() || drafts.length > 0}>
+        <View style={s.sheet}>
 
           {mode === 'rec' ? (
             <View style={{ alignItems: 'center', gap: SP.l, paddingVertical: SP.l }}>
@@ -158,7 +158,7 @@ export default function QuickAdd() {
               <Text style={[TYPE.sub, { color: t.text2 }]}>Розбираю на задачі…</Text>
             </View>
           ) : (
-            <View style={{ gap: SP.m }}>
+            <View style={{ gap: SP.m, flexShrink: 1 }}>
               <View style={s.head}>
                 <Pressable hitSlop={12} onPress={close}><Text style={[TYPE.body, { color: t.dim }]}>Скасувати</Text></Pressable>
                 <Text style={[TYPE.headline, { color: t.text }]}>{mode === 'review' ? `Задачі${drafts.length ? ` · ${chosen.length}` : ''}` : 'Нова задача'}</Text>
@@ -166,7 +166,7 @@ export default function QuickAdd() {
               </View>
 
               {mode === 'review' ? (
-                <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: SP.s }} keyboardShouldPersistTaps="handled">
+                <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: SP.s }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets={false}>
                   {heard ? <Text style={[TYPE.foot, { color: t.dim }]} numberOfLines={3}>«{heard}»</Text> : null}
                   {drafts.length ? drafts.map((d, i) => (
                     <Appear key={i} index={i}><View style={[s.item, { backgroundColor: t.fill, opacity: d.off ? 0.45 : 1 }]}>
@@ -192,8 +192,7 @@ export default function QuickAdd() {
               ) : (
                 <>
                   <TextInput autoFocus value={text} onChangeText={setText} multiline placeholder={'Що треба зробити? Можна кілька: «завтра о 10 подзвонити Олегу, скинути звіт Амонте»'}
-                    placeholderTextColor={t.dim} selectionColor={t.text} style={[TYPE.body, s.input, { color: t.text, backgroundColor: t.fill }]} />
-                  {!canRecord ? <Text style={[TYPE.foot, { color: t.dim }]}>Голосом: натисни 🎙 на клавіатурі й диктуй.</Text> : null}
+                    placeholderTextColor={t.dim} selectionColor={t.text} style={[TYPE.body, s.input, { color: t.text, backgroundColor: t.fill, maxHeight: Math.round(H * 0.26) }]} />
                 </>
               )}
 
@@ -219,19 +218,17 @@ export default function QuickAdd() {
             </View>
           )}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </SheetOverlay>
   );
 }
 
 const s = StyleSheet.create({
-  fab: { position: 'absolute', right: SP.l, width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center',
+  fab: { position: 'absolute', right: SP.l, width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: PAGE.ink,
     shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: SP.l, paddingTop: SP.s },
-  grab: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginBottom: SP.s },
+  sheet: { paddingHorizontal: SP.l, paddingTop: SP.xs, paddingBottom: SP.s, flexShrink: 1 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: HIT },
   mic: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
-  input: { minHeight: 110, maxHeight: 220, borderRadius: R.card, padding: SP.m, textAlignVertical: 'top' },
+  input: { minHeight: 110, borderRadius: R.card, padding: SP.m, textAlignVertical: 'top' },
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: SP.m, padding: SP.m, borderRadius: R.card },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: SP.s, paddingVertical: 4, borderRadius: R.item, maxWidth: 200 },
   side: { width: 52, minHeight: 52, borderRadius: R.card, alignItems: 'center', justifyContent: 'center' },
