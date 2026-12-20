@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { ActionSheetIOS, Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { askText } from '@/components/AskText';
 import { NestedReorderableList, ScrollViewContainer, reorderItems, useReorderableDrag, type ReorderableListReorderEvent } from 'react-native-reorderable-list';
 import { Card, Empty, ErrorBar, Header, IconBtn, Loading, Segmented, Sep, TaskMeta, TaskRow, type Task } from '@/components/ui';
 import { Logo } from '@/components/Logo';
@@ -32,8 +33,8 @@ const sheet = <T,>(title: string, opts: { l: string; v: T; bad?: boolean }[], pi
   ActionSheetIOS.showActionSheetWithOptions({ title, message, options: [...opts.map((o) => o.l), 'Скасувати'], cancelButtonIndex: opts.length, destructiveButtonIndex: bad >= 0 ? bad : undefined },
     (i) => { if (i < opts.length) pick(opts[i].v); });
 };
-const ask = (title: string, message: string, value: string, done: (text: string) => void) =>
-  Alert.prompt(title, message, [{ text: 'Скасувати', style: 'cancel' }, { text: 'Зберегти', onPress: (v?: string) => { if (v?.trim()) done(v.trim()); } }], 'plain-text', value);
+const ask = (title: string, sub: string, value: string, done: (text: string) => void) =>
+  askText({ title, sub: sub || undefined, value }).then((v) => { if (v) done(v); });
 
 /** Будь-яка зміна плану: сервер → перезавантажити всі екрани. */
 async function planOp(body: Record<string, unknown>) {
@@ -244,7 +245,6 @@ function OrderMode({ onClose }: { onClose: () => void }) {
   return (
     <ScrollViewContainer style={{ flex: 1, backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.page}>
       <Header title="Порядок черги" />
-      <Text style={[TYPE.foot, { color: t.dim, marginTop: SP.m, paddingHorizontal: SP.xs }]}>Утримуй ⠿ і тягни. Зверху — те, що робиш першим. Цей порядок бачить «Головна».</Text>
       <View style={[s.list, { marginTop: SP.m }]}>
         {!data ? <Loading /> : data.queue.length ? (
           <NestedReorderableList data={data.queue} keyExtractor={(x) => String(x.id)} onReorder={onReorder}

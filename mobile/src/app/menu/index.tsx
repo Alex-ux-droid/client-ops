@@ -1,6 +1,6 @@
 // «Профіль» (була «Ще»): хто я + мій тиждень, далі робочі розділи, внизу налаштування і «Система» (усе технічне одним рядком).
 // Принцип (Саша 19.12): без зайвого. Рядок «Підтверди» — тільки коли є що підтверджувати. Дані — /api/mobile/menu?tool=index.
-import { router } from 'expo-router';
+import { nav } from '@/lib/nav';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ErrorBar, Group, Row, Screen } from '@/components/ui';
@@ -14,7 +14,7 @@ type Index = {
   version: string; updated: string; backup: string | null; backupError: string | null;
   week?: { done: number; prev: number; minutes: number; days: number[] };
 };
-const go = (tool: string) => router.push(`/menu/${tool}`);
+const go = (tool: string) => nav.push(`/menu/${tool}`);
 
 export default function Profile() {
   const t = useTheme();

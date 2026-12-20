@@ -1,7 +1,8 @@
 // Екрани розділів «Профілю»: /menu/system (усе технічне), confirm, errors, monitor, finance, progress, history, archive, backups, version, updates, notifications.
 // Дані — /api/mobile/menu?tool=… (сповіщення — /api/mobile/push). Кожен екран: завантаження, помилка з повтором, порожній стан.
 import * as Haptics from 'expo-haptics';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { nav } from '@/lib/nav';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
@@ -77,11 +78,11 @@ function System({ d }: { d: Sys }) {
       </Card>
       <Group>
         <Row first icon="exclamationmark.triangle.fill" iconColor={errN ? PAGE.bad : undefined} title="Помилки"
-          value={errN ? String(errN) : d.errors.watch ? `нагляд ${d.errors.watch}` : 'нема'} valueColor={errN ? PAGE.bad : PAGE.dim} onPress={() => router.push('/menu/errors')} />
-        <Row icon="waveform.path.ecg" title="Моніторинг" sub="сервер і програми" onPress={() => router.push('/menu/monitor')} />
-        <Row icon="externaldrive.fill" iconColor={d.backup.error ? PAGE.bad : undefined} title="Резервні копії" value={d.backup.error ? 'збій' : dm(d.backup.last)} valueColor={d.backup.error ? PAGE.bad : undefined} onPress={() => router.push('/menu/backups')} />
-        <Row icon="sparkles" title="Історія оновлень" sub={d.update?.title} onPress={() => router.push('/menu/updates')} />
-        <Row icon="info.circle.fill" title="Версія" value={`${APP_VERSION} · ${d.server.commit}`} onPress={() => router.push('/menu/version')} />
+          value={errN ? String(errN) : d.errors.watch ? `нагляд ${d.errors.watch}` : 'нема'} valueColor={errN ? PAGE.bad : PAGE.dim} onPress={() => nav.push('/menu/errors')} />
+        <Row icon="waveform.path.ecg" title="Моніторинг" sub="сервер і програми" onPress={() => nav.push('/menu/monitor')} />
+        <Row icon="externaldrive.fill" iconColor={d.backup.error ? PAGE.bad : undefined} title="Резервні копії" value={d.backup.error ? 'збій' : dm(d.backup.last)} valueColor={d.backup.error ? PAGE.bad : undefined} onPress={() => nav.push('/menu/backups')} />
+        <Row icon="sparkles" title="Історія оновлень" sub={d.update?.title} onPress={() => nav.push('/menu/updates')} />
+        <Row icon="info.circle.fill" title="Версія" value={`${APP_VERSION} · ${d.server.commit}`} onPress={() => nav.push('/menu/version')} />
       </Group>
     </>
   );
@@ -177,7 +178,7 @@ function Monitor({ d }: { d: Mon }) {
         {d.systems.length ? d.systems.map((p, i) => (
           <Row key={p.id} first={i === 0} icon={p.errors ? 'exclamationmark.triangle.fill' : 'checkmark.circle.fill'} iconColor={p.errors ? PAGE.bad : PAGE.ok}
             title={p.name} sub={p.lastEvent ? `остання подія ${dmt(p.lastEvent)}` : 'подій ще не було'} value={p.errors ? `помилок ${p.errors}` : undefined} valueColor={PAGE.bad}
-            onPress={p.errors ? () => router.push('/menu/errors') : undefined} />
+            onPress={p.errors ? () => nav.push('/menu/errors') : undefined} />
         )) : null}
       </Group>
     </>
@@ -198,14 +199,14 @@ function Finance({ d }: { d: Fin }) {
       </View>
       <Group title="Борги" tint={t.bad} count={d.debts.length || undefined}>
         {d.debts.length ? d.debts.map((p, i) => (
-          <Row key={p.id} first={i === 0} left={<Logo name={p.client} logo={p.logo} size={28} />} title={p.client} sub={`прострочено ${p.days} дн.`} value={p.amount} valueColor={PAGE.bad} onPress={() => router.push(`/clients/${p.clientId}`)} />
+          <Row key={p.id} first={i === 0} left={<Logo name={p.client} logo={p.logo} size={28} />} title={p.client} sub={`прострочено ${p.days} дн.`} value={p.amount} valueColor={PAGE.bad} onPress={() => nav.push(`/clients/${p.clientId}`)} />
         )) : null}
       </Group>
       <Group title="Очікуються" count={d.upcoming.length || undefined}>
-        {d.upcoming.length ? d.upcoming.map((p, i) => <Row key={p.id} first={i === 0} icon="calendar" title={p.client} sub={dm(p.due)} value={p.amount} onPress={() => router.push(`/clients/${p.clientId}`)} />) : null}
+        {d.upcoming.length ? d.upcoming.map((p, i) => <Row key={p.id} first={i === 0} icon="calendar" title={p.client} sub={dm(p.due)} value={p.amount} onPress={() => nav.push(`/clients/${p.clientId}`)} />) : null}
       </Group>
       <Group title="Хто заплатив цього місяця">
-        {d.clients.length ? d.clients.map((c, i) => <Row key={c.id} first={i === 0} icon="checkmark.circle.fill" iconColor={PAGE.ok} title={c.name} value={c.received} onPress={() => router.push(`/clients/${c.id}`)} />) : null}
+        {d.clients.length ? d.clients.map((c, i) => <Row key={c.id} first={i === 0} icon="checkmark.circle.fill" iconColor={PAGE.ok} title={c.name} value={c.received} onPress={() => nav.push(`/clients/${c.id}`)} />) : null}
       </Group>
       {!d.debts.length && !d.upcoming.length && !d.clients.length ? <Empty text="Оплат цього місяця ще нема." icon="banknote" /> : null}
     </>
@@ -237,7 +238,7 @@ function Progress({ d }: { d: Prog }) {
         </View>
       </Group>
       <Group title="Проєкти за тиждень">
-        {d.projects.length ? d.projects.map((p, i) => <Row key={p.id} first={i === 0} left={<Logo name={p.name} logo={p.logo} size={28} />} title={p.name} value={`${p.n}`} onPress={() => router.push(`/clients/${p.id}`)} />) : null}
+        {d.projects.length ? d.projects.map((p, i) => <Row key={p.id} first={i === 0} left={<Logo name={p.name} logo={p.logo} size={28} />} title={p.name} value={`${p.n}`} onPress={() => nav.push(`/clients/${p.id}`)} />) : null}
       </Group>
       {!d.week && !d.prev ? <Empty text="За два тижні закритих задач нема." icon="chart.bar" /> : null}
     </>
@@ -258,7 +259,7 @@ function History({ d }: { d: { items: { id: number; clientId: number | null; cli
             {rows.map((w, i) => (
               <View key={w.id}>
                 {i > 0 ? <Sep /> : null}
-                <Pressable disabled={!w.clientId} onPress={() => router.push(`/clients/${w.clientId}`)} style={({ pressed }) => [s.ev, pressed && { backgroundColor: PAGE.fill }]}>
+                <Pressable disabled={!w.clientId} onPress={() => nav.push(`/clients/${w.clientId}`)} style={({ pressed }) => [s.ev, pressed && { backgroundColor: PAGE.fill }]}>
                   {w.client ? <Text style={[TYPE.cap, { color: PAGE.accent, fontWeight: '600' }]}>{w.client}</Text> : null}
                   <Text style={[TYPE.sub, { color: PAGE.text }]}>{w.what}</Text>
                   {w.result ? <Text style={[TYPE.foot, { color: PAGE.dim }]}>→ {w.result}</Text> : null}
@@ -278,7 +279,7 @@ function Archive({ d }: { d: { clients: { id: number; name: string; kind: string
   return (
     <>
       <Group title="Проєкти в архіві" count={d.clients.length || undefined}>
-        {d.clients.length ? d.clients.map((c, i) => <Row key={c.id} first={i === 0} left={<Logo name={c.name} kind={c.kind} logo={c.logo} size={28} />} title={c.name} onPress={() => router.push(`/clients/${c.id}`)} />) : null}
+        {d.clients.length ? d.clients.map((c, i) => <Row key={c.id} first={i === 0} left={<Logo name={c.name} kind={c.kind} logo={c.logo} size={28} />} title={c.name} onPress={() => nav.push(`/clients/${c.id}`)} />) : null}
       </Group>
       <Group title="Виконані задачі (старші тижня)" count={d.tasks.length || undefined}>
         {d.tasks.length ? d.tasks.map((x, i) => <Row key={x.id} first={i === 0} icon="checkmark.circle.fill" iconColor={PAGE.ok} title={x.title} sub={[x.client, dm(x.done_at)].filter(Boolean).join(' · ')} onPress={() => openTask(x.id)} />) : null}

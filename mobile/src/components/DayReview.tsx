@@ -4,9 +4,9 @@
 import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ProgressBar } from '@/components/motion';
+import { SheetOverlay } from '@/components/SheetOverlay';
 import { Card, ErrorBar, Group, Loading, Row, TaskRow, type Task } from '@/components/ui';
 import { api, useData } from '@/lib/api';
 import { reviewSheet, tasksChanged, useOnTasksChanged, useReviewSheet } from '@/lib/events';
@@ -14,7 +14,7 @@ import { mins } from '@/lib/taskOps';
 import { openTask } from '@/lib/taskSheet';
 import { PAGE, R, SP, TYPE, useTheme } from '@/lib/theme';
 
-// Картка задачі — окремий аркуш з кореня: два аркуші один на одному iOS не покаже, тому спершу закриваємо огляд.
+// Картка задачі — окрема шторка з кореня: спершу закриваємо огляд, щоб не було двох шторок одна на одній.
 const openFromReview = (id: number) => { reviewSheet.close(); setTimeout(() => openTask(id), 450); };
 
 type Review = { today: string; tomorrow: string; closed: boolean; done: Task[]; minutes: number; left: Task[]; tomorrowTasks: Task[] };
@@ -23,9 +23,14 @@ export default function DayReview() {
   const { open } = useReviewSheet();
   const t = useTheme();
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={reviewSheet.close}>
-      <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.bg }}>{open ? <Body /> : null}</GestureHandlerRootView>
-    </Modal>
+    <SheetOverlay visible={open} onClose={reviewSheet.close} full head={
+      <View style={s.bar}>
+        <Pressable onPress={reviewSheet.close} hitSlop={12}><Text style={[TYPE.body, { color: t.dim }]}>Пізніше</Text></Pressable>
+        <Text style={[TYPE.headline, { color: t.text }]}>Закрити день</Text>
+        <View style={{ width: 60 }} />
+      </View>}>
+      <Body />
+    </SheetOverlay>
   );
 }
 
@@ -63,13 +68,7 @@ function Body() {
   const movable = d ? d.left.filter((x) => x.status !== 'doing').length : 0;
 
   return (
-    <>
-      <View style={s.bar}>
-        <Pressable onPress={reviewSheet.close} hitSlop={12}><Text style={[TYPE.body, { color: t.dim }]}>Пізніше</Text></Pressable>
-        <Text style={[TYPE.headline, { color: t.text }]}>Закрити день</Text>
-        <View style={{ width: 60 }} />
-      </View>
-      <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets={false}>
         <ErrorBar error={error} hasData={!!d} onRetry={() => reload(true)} />
         {!d ? (error ? null : <Loading />) : (
           <>
@@ -97,7 +96,6 @@ function Body() {
             <Group title="Лишилось" count={leftN || undefined} action={movable ? (busy === 'move' ? '…' : `Все на завтра`) : undefined} onAction={busy ? undefined : moveAll}>
               {leftN ? d.left.map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} onOpen={() => openFromReview(x.id)} />) : null}
             </Group>
-            {leftN ? <Text style={[TYPE.foot, s.hint, { color: t.dim }]}>Свайп вправо — готово, вліво — на завтра.</Text> : null}
 
             {/* Завтра */}
             <Group title="Завтра" count={d.tomorrowTasks.length || undefined}>
@@ -120,13 +118,12 @@ function Body() {
             {leftN && movable ? <Text style={[TYPE.foot, s.hint, { color: t.dim, textAlign: 'center' }]}>Незакрите лишиться на сьогодні, якщо не перенесеш.</Text> : null}
           </>
         )}
-      </ScrollView>
-    </>
+    </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 6 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 4, paddingBottom: 6 },
   page: { paddingHorizontal: SP.screen, paddingTop: SP.m, paddingBottom: SP.xxl * 2 },
   hint: { marginTop: SP.s, paddingHorizontal: SP.xs },
   add: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l },

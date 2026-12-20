@@ -121,7 +121,7 @@ export default function ProjectCard() {
               ]} />
             </View>
 
-            <Appear key={tab} noLayout>
+            <Appear key={tab}>
               {tab === 'ads' ? <Ads a={c.adsTab ?? null} /> : null}
               {tab === 'leads' ? <Leads l={c.leadsTab ?? null} /> : null}
               {tab === 'tasks' ? <Tasks c={c} /> : null}
@@ -190,7 +190,7 @@ function BigText({ n, l, d }: { n: string; l: string; d: ReactNode }) {
   return (
     <>
       <View style={{ flexDirection: 'row', gap: SP.xs, alignItems: 'baseline' }}>
-        <Text style={[TYPE.headline, { color: t.text, fontVariant: ['tabular-nums'], fontSize: 20, flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
+        <Text style={[TYPE.headline, { color: t.text, fontVariant: ['tabular-nums'], fontSize: 20, flexShrink: 1 }]} numberOfLines={1}>{n}</Text>
         {d}
       </View>
       <Text style={[TYPE.foot, { color: t.dim }]} numberOfLines={1}>{l}</Text>

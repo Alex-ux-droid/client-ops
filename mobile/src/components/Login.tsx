@@ -1,7 +1,8 @@
 // Вхід: пароль → кнопка «✅ Це я» в Telegram → ключ пристрою на 180 днів у Keychain.
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardBox } from '@/components/KeyboardBox';
 import { api, saveToken } from '@/lib/api';
 import { btn } from './ui';
 import { useTheme } from '@/lib/theme';
@@ -42,13 +43,13 @@ export default function Login() {
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[s.wrap, { backgroundColor: t.bg }]}>
+    <KeyboardBox style={{ backgroundColor: t.bg }}><View style={s.wrap}>
       <View style={s.box}>
         <Text style={[s.h, { color: t.text }]}>Client Ops</Text>
         {wait ? (
           <View style={{ gap: 16, alignItems: 'center' }}>
             <ActivityIndicator />
-            <Text style={[s.p, { color: t.text }]}>Натисни «✅ Це я» в Telegram</Text>
+            <Text style={[s.p, { color: t.text }]}>Підтверди вхід у Telegram: «✅ Це я»</Text>
             <Pressable onPress={() => setWait(null)}><Text style={{ color: t.dim }}>Скасувати</Text></Pressable>
           </View>
         ) : (
@@ -65,7 +66,7 @@ export default function Login() {
         )}
         {err ? <Text style={{ color: t.bad, textAlign: 'center' }}>{err}</Text> : null}
       </View>
-    </KeyboardAvoidingView>
+    </View></KeyboardBox>
   );
 }
 
