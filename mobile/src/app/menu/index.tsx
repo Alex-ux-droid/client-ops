@@ -7,7 +7,7 @@ import { ErrorBar, Group, Row, Screen } from '@/components/ui';
 import { useData } from '@/lib/api';
 import { settingsSheet, useOnTasksChanged } from '@/lib/events';
 import { mins } from '@/lib/taskOps';
-import { ASPHALT, INK, R, SP, TYPE, useTheme } from '@/lib/theme';
+import { ASPHALT, PAGE, R, SP, TYPE, useTheme } from '@/lib/theme';
 
 type Index = {
   confirms: number; errors: { critical: number; action: number; watch: number }; debt: string | null;
@@ -30,7 +30,7 @@ export default function Profile() {
 
       {/* Хто я */}
       <View style={s.me}>
-        <View style={[s.ava, { backgroundColor: ASPHALT }]}><Text style={[TYPE.title, { color: INK.text }]}>С</Text></View>
+        <View style={[s.ava, { backgroundColor: ASPHALT }]}><Text style={[TYPE.title, { color: '#FFFFFF' }]}>С</Text></View>
         <View style={{ flex: 1 }}>
           <Text style={[TYPE.title, { color: t.text }]}>Саша</Text>
           <Text style={[TYPE.foot, { color: t.dim }]}>{new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
@@ -40,31 +40,31 @@ export default function Profile() {
       <Week w={d?.week} />
 
       <Group>
-        {d?.confirms ? <Row first icon="checkmark.seal.fill" title="Підтверди" sub="що Джері знайшов у чатах" value={String(d.confirms)} valueColor={INK.text} onPress={() => go('confirm')} /> : null}
-        <Row first={!d?.confirms} icon="banknote.fill" title="Фінанси" value={d?.debt ? `борг ${d.debt}` : undefined} valueColor={INK.bad} onPress={() => go('finance')} />
+        {d?.confirms ? <Row first icon="checkmark.seal.fill" title="Підтверди" sub="що Джері знайшов у чатах" value={String(d.confirms)} valueColor={PAGE.text} onPress={() => go('confirm')} /> : null}
+        <Row first={!d?.confirms} icon="banknote.fill" title="Фінанси" value={d?.debt ? `борг ${d.debt}` : undefined} valueColor={PAGE.bad} onPress={() => go('finance')} />
         <Row icon="clock.arrow.circlepath" title="Історія подій" onPress={() => go('history')} />
         <Row icon="archivebox.fill" title="Архів" onPress={() => go('archive')} />
       </Group>
 
       <Group>
         <Row first icon="gearshape.fill" title="Налаштування" sub="сповіщення, вихід" onPress={() => settingsSheet.open()} />
-        <Row icon={sysBad ? 'exclamationmark.triangle.fill' : 'cpu'} iconColor={sysBad ? INK.bad : undefined} title="Система"
-          value={sysText} valueColor={sysBad ? INK.bad : INK.dim} onPress={() => go('system')} />
+        <Row icon={sysBad ? 'exclamationmark.triangle.fill' : 'cpu'} iconColor={sysBad ? PAGE.bad : undefined} title="Система"
+          value={sysText} valueColor={sysBad ? PAGE.bad : PAGE.dim} onPress={() => go('system')} />
       </Group>
     </Screen>
   );
 }
 
-/** Мій тиждень: темний блок — закрито задач, години в роботі, порівняння з минулим, 7 стовпчиків. Тап → Прогрес. */
+/** Мій тиждень: світло-сірий блок — закрито задач, години в роботі, порівняння з минулим, 7 стовпчиків. Тап → Прогрес. */
 function Week({ w }: { w?: Index['week'] }) {
-  const t = INK;
+  const t = PAGE;
   const diff = w ? w.done - w.prev : 0;
   const max = Math.max(1, ...(w?.days ?? [0]));
   return (
     <Pressable onPress={() => go('progress')} accessibilityRole="button" accessibilityLabel={w ? `Тиждень: закрито ${w.done} задач, у роботі ${mins(w.minutes)}` : 'Тиждень'}
-      style={({ pressed }) => [s.week, { backgroundColor: ASPHALT }, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [s.week, { backgroundColor: t.soft }, pressed && { opacity: 0.85 }]}>
       <View style={s.weekHead}>
-        <Text style={[TYPE.section, { color: t.dim }]}>ЦЕЙ ТИЖДЕНЬ</Text>
+        <Text style={[TYPE.section, { color: t.dim }]}>Цей тиждень</Text>
         {w ? <Text style={[TYPE.foot, { color: t.dim }]}>{diff === 0 ? 'як минулого' : `${diff > 0 ? '+' : ''}${diff} проти минулого`}</Text> : null}
       </View>
       <View style={s.weekRow}>

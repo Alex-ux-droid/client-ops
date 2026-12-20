@@ -12,7 +12,7 @@ import { api, useData } from '@/lib/api';
 import { reviewSheet, tasksChanged, useOnTasksChanged, useReviewSheet } from '@/lib/events';
 import { mins } from '@/lib/taskOps';
 import { openTask } from '@/lib/taskSheet';
-import { INK, R, SP, TYPE, useTheme } from '@/lib/theme';
+import { PAGE, R, SP, TYPE, useTheme } from '@/lib/theme';
 
 // Картка задачі — окремий аркуш з кореня: два аркуші один на одному iOS не покаже, тому спершу закриваємо огляд.
 const openFromReview = (id: number) => { reviewSheet.close(); setTimeout(() => openTask(id), 450); };
@@ -76,20 +76,20 @@ function Body() {
             {/* Смуга дня */}
             <Card style={{ padding: SP.l, gap: SP.m }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                <Text style={[TYPE.title, { color: INK.text }]}>{doneN} {plural(doneN, 'задача', 'задачі', 'задач')} зроблено</Text>
-                {d.minutes ? <Text style={[TYPE.sub, { color: INK.text2 }]}>{mins(d.minutes)}</Text> : null}
+                <Text style={[TYPE.title, { color: PAGE.text }]}>{doneN} {plural(doneN, 'задача', 'задачі', 'задач')} зроблено</Text>
+                {d.minutes ? <Text style={[TYPE.sub, { color: PAGE.text2 }]}>{mins(d.minutes)}</Text> : null}
               </View>
-              <ProgressBar value={share} height={8} track={INK.fill} color={INK.ok} />
-              <Text style={[TYPE.foot, { color: INK.text2 }]}>
+              <ProgressBar value={share} height={8} track={PAGE.fill} color={PAGE.ok} />
+              <Text style={[TYPE.foot, { color: PAGE.text2 }]}>
                 {leftN ? `Лишилось ${leftN}. Закрий, перенеси на завтра — і день чистий.` : doneN ? 'Усе на сьогодні закрито. Сильний день.' : 'На сьогодні нічого не було заплановано.'}
               </Text>
               {d.done.length ? (
-                <Text onPress={() => setShowDone((v) => !v)} suppressHighlighting style={[TYPE.sub, { color: INK.text, fontWeight: '600' }]}>{showDone ? 'Сховати зроблене' : 'Показати зроблене'}</Text>
+                <Text onPress={() => setShowDone((v) => !v)} suppressHighlighting style={[TYPE.sub, { color: PAGE.text, fontWeight: '600' }]}>{showDone ? 'Сховати зроблене' : 'Показати зроблене'}</Text>
               ) : null}
             </Card>
             {showDone ? (
               <Group>
-                {d.done.map((x, i) => <Row key={x.id} first={i === 0} icon="checkmark" iconColor={INK.ok} title={x.title} sub={x.client ?? undefined} chevron={false} />)}
+                {d.done.map((x, i) => <Row key={x.id} first={i === 0} icon="checkmark" iconColor={PAGE.ok} title={x.title} sub={x.client ?? undefined} chevron={false} />)}
               </Group>
             ) : null}
 
@@ -102,10 +102,10 @@ function Body() {
             {/* Завтра */}
             <Group title="Завтра" count={d.tomorrowTasks.length || undefined}>
               {d.tomorrowTasks.map((x, i) => <TaskRow key={x.id} task={x} first={i === 0} onOpen={() => openFromReview(x.id)} />)}
-              <View style={[s.add, d.tomorrowTasks.length ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: INK.line } : null]}>
-                <SymbolView name="plus.circle.fill" size={22} tintColor={INK.text} />
-                <TextInput value={add} onChangeText={setAdd} placeholder="Додати на завтра" placeholderTextColor={INK.dim} returnKeyType="done"
-                  submitBehavior="submit" onSubmitEditing={addTomorrow} selectionColor={INK.text} style={[TYPE.body, { flex: 1, color: INK.text, paddingVertical: 14 }]} />
+              <View style={[s.add, d.tomorrowTasks.length ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: PAGE.line } : null]}>
+                <SymbolView name="plus.circle.fill" size={22} tintColor={PAGE.text} />
+                <TextInput value={add} onChangeText={setAdd} placeholder="Додати на завтра" placeholderTextColor={PAGE.dim} returnKeyType="done"
+                  submitBehavior="submit" onSubmitEditing={addTomorrow} selectionColor={PAGE.text} style={[TYPE.body, { flex: 1, color: PAGE.text, paddingVertical: 14 }]} />
               </View>
             </Group>
 

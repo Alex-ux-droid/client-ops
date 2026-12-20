@@ -54,24 +54,30 @@ export function IconBtn({ icon, onPress, label, tint, filled }: { icon: SFSymbol
 }
 
 // ---------- Групи і рядки ----------
-/** Темний блок («асфальт»): усе всередині автоматично в білій палітрі. */
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[s.card, { backgroundColor: ASPHALT }, style]}><Ink>{children}</Ink></View>;
+/** Картка-зведення: світло-сіра (soft), звичайна палітра сторінки. dark — темний «асфальт» з білим текстом:
+ *  лише ОДИН такий акцент на екрані (стиль А, 20.12). */
+export function Card({ children, style, dark }: { children: ReactNode; style?: ViewStyle; dark?: boolean }) {
+  const t = useTheme();
+  if (dark) return <View style={[s.card, { backgroundColor: ASPHALT }, style]}><Ink>{children}</Ink></View>;
+  return <View style={[s.card, { backgroundColor: t.soft }, style]}>{children}</View>;
 }
 
-/** Група: підпис зверху (дрібний, сірий) + картка зі списком. Порожня група не рендериться (children=null). */
+/** Група: дрібний сірий підпис (звичайним регістром) + кількість справа, під ним простий білий список з тонкими лініями (як Things/Нагадування).
+ *  Порожня група не рендериться (children=null). */
 export function Group({ title, count, action, onAction, children, tint, style }: { title?: string; count?: number | string; action?: string; onAction?: () => void; children: ReactNode; tint?: string; style?: ViewStyle }) {
   const t = useTheme();
   if (!children || (Array.isArray(children) && !children.filter(Boolean).length)) return null;
+  const hasCount = count !== undefined && count !== '';
   return (
-    <View style={[{ marginTop: SP.xl }, style]}>
+    <View style={[{ marginTop: title ? SP.xl : SP.l }, style]}>
       {title ? (
         <View style={s.groupHead}>
-          <Text style={[TYPE.section, { color: tint ?? t.dim }]}>{title.toUpperCase()}{count !== undefined && count !== '' ? <Text style={{ color: t.dim, fontWeight: '400' }}>{`  ${count}`}</Text> : null}</Text>
-          {action ? <Text onPress={onAction} suppressHighlighting style={[TYPE.sub, { color: t.accent, fontWeight: '600' }]}>{action}</Text> : null}
+          <Text style={[TYPE.section, { color: tint ?? t.dim, flex: 1 }]} numberOfLines={1}>{title}</Text>
+          {action ? <Text onPress={onAction} suppressHighlighting style={[TYPE.foot, { color: t.text, fontWeight: '600' }]}>{action}</Text>
+            : hasCount ? <Text style={[TYPE.section, { color: t.dim, fontVariant: ['tabular-nums'] }]}>{count}</Text> : null}
         </View>
       ) : null}
-      <Card>{children}</Card>
+      <View style={s.list}>{children}</View>
     </View>
   );
 }
@@ -80,7 +86,7 @@ export function Section({ title, right }: { title: string; right?: string }) {
   const t = useTheme();
   return (
     <View style={[s.groupHead, { marginTop: SP.xl }]}>
-      <Text style={[TYPE.section, { color: t.dim }]}>{title.toUpperCase()}</Text>
+      <Text style={[TYPE.section, { color: t.dim }]}>{title}</Text>
       {right ? <Text style={[TYPE.foot, { color: t.dim }]}>{right}</Text> : null}
     </View>
   );
@@ -242,8 +248,8 @@ export function Segmented<K extends string>({ items, value, onChange }: { items:
   return (
     <View style={[s.seg, { backgroundColor: t.fill }]}>
       {items.map((x) => (
-        <Pressable key={x.k} onPress={() => { Haptics.selectionAsync(); onChange(x.k); }} style={[s.segI, value === x.k && { backgroundColor: t.ink }]}>
-          <Text style={[TYPE.foot, { color: value === x.k ? t.onInk : t.text, fontWeight: value === x.k ? '600' : '500' }]} numberOfLines={1}>{x.l}</Text>
+        <Pressable key={x.k} onPress={() => { Haptics.selectionAsync(); onChange(x.k); }} style={[s.segI, value === x.k && [s.segOn, { backgroundColor: t.raised }]]}>
+          <Text style={[TYPE.foot, { color: t.text, fontWeight: value === x.k ? '600' : '500' }]} numberOfLines={1}>{x.l}</Text>
         </Pressable>
       ))}
     </View>
@@ -278,11 +284,12 @@ export function ErrorBar({ error, hasData, onRetry }: { error: string | null; ha
   );
 }
 
-/** Плитка-цифра: темний блок, велике біле число. */
+/** Плитка-цифра: світло-сіра, велике число. */
 export function Stat({ n, l, color, onPress }: { n: number | string; l: string; color?: string; onPress?: () => void }) {
+  const t = useTheme();
   return (
-    <PressScale disabled={!onPress} onPress={onPress} haptic="select" style={[s.stat, { backgroundColor: ASPHALT }]}>
-      <Ink><StatText n={n} l={l} color={color} /></Ink>
+    <PressScale disabled={!onPress} onPress={onPress} haptic="select" style={[s.stat, { backgroundColor: t.soft }]}>
+      <StatText n={n} l={l} color={color} />
     </PressScale>
   );
 }
@@ -296,14 +303,37 @@ function StatText({ n, l, color }: { n: number | string; l: string; color?: stri
   );
 }
 
+/** Кільце прогресу без SVG (дві половинки, що обертаються). p 0..1; bg — колір фону під кільцем (дірка всередині). */
+export function Ring({ p, size = 52, stroke = 6, color, track, bg, children }: { p: number; size?: number; stroke?: number; color?: string; track?: string; bg?: string; children?: ReactNode }) {
+  const t = useTheme();
+  const v = Math.max(0, Math.min(1, p || 0));
+  const c = color ?? t.ok, h = size / 2;
+  const half = (side: 'r' | 'l', deg: number) => (
+    <View style={{ position: 'absolute', top: 0, left: side === 'r' ? h : 0, width: h, height: size, overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', top: 0, left: side === 'r' ? -h : 0, width: size, height: size, transform: [{ rotate: `${deg}deg` }] }}>
+        <View style={{ position: 'absolute', top: 0, left: side === 'r' ? 0 : h, width: h, height: size, backgroundColor: c,
+          borderTopLeftRadius: side === 'r' ? h : 0, borderBottomLeftRadius: side === 'r' ? h : 0, borderTopRightRadius: side === 'l' ? h : 0, borderBottomRightRadius: side === 'l' ? h : 0 }} />
+      </View>
+    </View>
+  );
+  return (
+    <View style={{ width: size, height: size, borderRadius: h, backgroundColor: track ?? t.line }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}>
+      {v > 0 ? half('r', Math.min(v, 0.5) * 360) : null}
+      {v > 0.5 ? half('l', (v - 0.5) * 360) : null}
+      <View style={{ position: 'absolute', top: stroke, left: stroke, width: size - stroke * 2, height: size - stroke * 2, borderRadius: h - stroke, backgroundColor: bg ?? t.bg, alignItems: 'center', justifyContent: 'center' }}>{children}</View>
+    </View>
+  );
+}
+
 export const btn = (t: Theme) => ({ backgroundColor: t.accent, borderRadius: R.item, minHeight: HIT, paddingVertical: SP.m, alignItems: 'center' as const, justifyContent: 'center' as const });
 
 const s = StyleSheet.create({
-  page: { paddingHorizontal: SP.screen, paddingTop: SP.s, paddingBottom: SP.xxl * 2 },
+  page: { paddingHorizontal: SP.screen, paddingTop: SP.s, paddingBottom: 120 }, // знизу місце під «+» і таб-бар
   header: { flexDirection: 'row', alignItems: 'flex-end', gap: SP.s, paddingTop: SP.s },
   iconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', margin: 4 },
   card: { borderRadius: R.card, overflow: 'hidden', borderCurve: 'continuous' },
-  groupHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: SP.l, marginBottom: SP.s },
+  groupHead: { flexDirection: 'row', alignItems: 'baseline', gap: SP.s, paddingHorizontal: SP.xs, marginBottom: SP.xs },
+  list: { marginHorizontal: -SP.m },
   row: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l, minHeight: HIT + 4, paddingVertical: SP.s + 2 },
   rowIcon: { width: 28, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', borderCurve: 'continuous' },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, alignSelf: 'flex-start' },
@@ -313,6 +343,7 @@ const s = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: SP.m, minHeight: 34, borderRadius: R.pill },
   search: { flexDirection: 'row', alignItems: 'center', gap: SP.s, borderRadius: 10, paddingHorizontal: 10, marginTop: SP.m, minHeight: 38 },
   seg: { flexDirection: 'row', borderRadius: 9, padding: 2, marginTop: SP.m },
+  segOn: { shadowColor: '#0F172A', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
   segI: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 32, borderRadius: 7, paddingHorizontal: 4 },
   empty: { flexDirection: 'row', alignItems: 'center', gap: SP.s, padding: SP.l },
   err: { flexDirection: 'row', alignItems: 'center', gap: SP.s, padding: SP.m, borderRadius: R.item, marginTop: SP.m },

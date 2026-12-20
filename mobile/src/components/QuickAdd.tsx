@@ -34,7 +34,7 @@ export function QuickFab() {
       onPress={() => { haptic.snap(); addTaskSheet.open(null); }}
       onLongPress={() => { haptic.snap(); addTaskSheet.open(null, true); }}
       style={({ pressed }) => [s.fab, { bottom: ins.bottom + 60, backgroundColor: t.ink, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
-      <SymbolView name="plus" size={28} weight="semibold" tintColor={t.onInk} />
+      <SymbolView name="plus" size={24} weight="semibold" tintColor={t.onInk} />
     </Pressable>
   );
 }
@@ -225,7 +225,7 @@ export default function QuickAdd() {
 }
 
 const s = StyleSheet.create({
-  fab: { position: 'absolute', right: SP.l, width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center',
+  fab: { position: 'absolute', right: SP.l, width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center',
     shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: SP.l, paddingTop: SP.s },
   grab: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginBottom: SP.s },
