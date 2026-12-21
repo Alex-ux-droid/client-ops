@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { autoOn } from "../agent/caps";
 import { logMcpCall } from "../repo/mcpCalls";
 import { callTool, mcpTools } from "./tools";
+import { agentTokenMatches } from "../session";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 export const RATE_PER_MIN = Number(process.env.MCP_RATE_LIMIT) || 60; // викликів tools за хвилину
@@ -18,7 +19,9 @@ const INSTRUCTIONS = `Client Ops — робоча система Саші: кл�
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 
+// Ключ MCP або ключ Claude (AGENT_TOKEN — він і так відкриває всі сторінки й дії), щоб хмарний Claude Code міг писати через інструменти Джері
 function tokenOk(header: string | null): boolean {
+  if (agentTokenMatches(header)) return true;
   const real = process.env.MCP_TOKEN;
   const m = header?.match(/^Bearer\s+(.+)$/i);
   if (!real || real.length < 32 || !m) return false;
