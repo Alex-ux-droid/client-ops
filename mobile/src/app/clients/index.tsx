@@ -1,7 +1,7 @@
 // Проєкти = стан компанії сьогодні (21.12, Саша: «зайти і побачити стан компанії, а не цю фігню»).
 // Зверху «Сьогодні»: ліди сьогодні/тиждень, реклама, світлофор. Далі клієнти · партнери · свої: лого, назва,
 // що зараз (простими словами), що горить (крапка + текст), задачі. Борг тут НЕ показуємо — він у Профіль → Фінанси.
-// Пошук і фільтр — лише коли проєктів багато (>6). «+» — новий проєкт. Тап → картка проєкту.
+// Пошук — лише коли проєктів багато (>16), фільтр-вкладки прибрано (групи і так видно). «+» — новий проєкт. Тап → картка проєкту.
 // 21.12 (Саша: «блоками, як у айфоні приложення, я по іконкам зрозумію»): проєкти — сітка іконок по 4 в ряд,
 // назва під іконкою, червоний значок = прострочені задачі, крапка = горить/увага. Довгий тап — що зараз і чому.
 import * as Haptics from 'expo-haptics';
@@ -10,10 +10,10 @@ import { useCallback, useState } from 'react';
 import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { askText } from '@/components/AskText';
 import { Logo } from '@/components/Logo';
-import { Card, Empty, ErrorBar, Group, Header, IconBtn, Loading, Screen, Search, Segmented } from '@/components/ui';
+import { Card, Empty, ErrorBar, IconBtn, Loading, Screen, Search } from '@/components/ui';
 import { api, useData } from '@/lib/api';
 import { useOnTasksChanged } from '@/lib/events';
-import { KINDS, type Kind } from '@/lib/kinds';
+import { KINDS } from '@/lib/kinds';
 import { SP, TYPE, useTheme } from '@/lib/theme';
 
 export type ClientBrief = {
@@ -24,10 +24,9 @@ export type ClientBrief = {
 type Light = 'ok' | 'warn' | 'bad';
 type Pulse = { leadsToday: number; leads7: number; leadsD: number | null; spend7: string | null; cpl: string | null; ok: number; warn: number; bad: number };
 const LIGHT_RANK: Record<string, number> = { bad: 0, warn: 1, ok: 2 };
-const MANY = 6;
+const MANY = 16; // пошук лише коли іконок стане справді багато; групи самі ділять по категоріях
 const ORDER: Record<string, number> = { active: 0, lead: 1, paused: 2 };
 const PROJECT_KINDS = KINDS.filter((k) => k.k !== 'personal');
-type F = 'all' | Kind;
 
 function addProject(reload: () => void) {
   askText({ title: 'Новий проєкт', placeholder: 'Клієнт, партнер або свій проєкт', ok: 'Далі' }).then((name) => {
@@ -47,35 +46,37 @@ function addProject(reload: () => void) {
 export default function Projects() {
   const t = useTheme();
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState<F>('all');
   const { data, error, refreshing, reload } = useData<{ clients: ClientBrief[]; pulse?: Pulse }>('/api/mobile/clients');
   useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
   const all = data?.clients ?? [];
   const needle = q.trim().toLowerCase();
   const list = all
     .filter((c) => !needle || `${c.name} ${c.niche}`.toLowerCase().includes(needle))
-    .filter((c) => kind === 'all' || (c.kind || 'client') === kind)
     .sort((a, b) => (ORDER[a.status] ?? 3) - (ORDER[b.status] ?? 3) || (LIGHT_RANK[a.state?.light ?? 'ok'] - LIGHT_RANK[b.state?.light ?? 'ok']) || a.name.localeCompare(b.name));
   const many = all.length > MANY;
-  const seg = [{ k: 'all' as F, l: 'Всі' }, ...PROJECT_KINDS.filter((k) => all.some((c) => (c.kind || 'client') === k.k)).map((k) => ({ k: k.k as F, l: k.many }))];
 
   return (
     <Screen refreshing={refreshing} onRefresh={() => reload(true)}>
-      <Header title="Проєкти" sub={today()}>
-        <IconBtn icon="plus" label="Новий проєкт" filled onPress={() => addProject(() => reload())} />
-      </Header>
+      {/* 21.12 (Саша: «верхня частина займає багато місця, між категоріями пусто») — тонкий заголовок, стиснутий пульс, групи впритул. */}
+      <View style={s.head}>
+        <Text style={[TYPE.title, { color: t.text, flex: 1 }]} numberOfLines={1}>Проєкти</Text>
+        <IconBtn icon="plus" label="Новий проєкт" onPress={() => addProject(() => reload())} />
+      </View>
       {data?.pulse ? <PulseCard p={data.pulse} /> : null}
-      {many ? <View style={{ marginTop: SP.l }}><Search value={q} onChange={setQ} /></View> : null}
-      {many && seg.length > 2 ? <View style={{ marginTop: SP.m }}><Segmented items={seg} value={kind} onChange={setKind} /></View> : null}
+      {many ? <View style={{ marginTop: SP.m }}><Search value={q} onChange={setQ} /></View> : null}
       <ErrorBar error={error} hasData={!!data} onRetry={() => reload(true)} />
       {!data ? (error ? null : <Loading />) : null}
       {PROJECT_KINDS.map((g) => {
         const rows = list.filter((c) => (c.kind || 'client') === g.k);
         if (!rows.length) return null;
         return (
-          <Group key={g.k} title={kind === 'all' ? g.many : undefined} count={kind === 'all' ? rows.length : undefined} style={kind === 'all' ? undefined : { marginTop: SP.l }}>
+          <View key={g.k} style={s.group}>
+            <View style={s.groupHead}>
+              <Text style={[TYPE.section, { color: t.dim, flex: 1 }]}>{g.many}</Text>
+              <Text style={[TYPE.section, { color: t.dim, fontVariant: ['tabular-nums'] }]}>{rows.length}</Text>
+            </View>
             <View style={s.grid}>{rows.map((c) => <ProjectTile key={c.id} c={c} />)}</View>
-          </Group>
+          </View>
         );
       })}
       {data && !list.length ? <Empty text={needle ? 'Нічого не знайшов.' : 'Проєктів поки нема.'} icon="folder" /> : null}
@@ -83,29 +84,27 @@ export default function Projects() {
   );
 }
 
-const today = () => new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' });
 const lightColor = (t: ReturnType<typeof useTheme>, l: Light) => (l === 'bad' ? t.bad : l === 'warn' ? t.warn : t.ok);
 
 /** «Сьогодні в компанії»: одна світла картка. Велика цифра — ліди сьогодні, під нею тиждень/реклама/ціна ліда, внизу світлофор словами. */
 function PulseCard({ p }: { p: Pulse }) {
   const t = useTheme();
   const d = p.leadsD;
-  const lights = ([['bad', p.bad, 'горить'], ['warn', p.warn, 'увага'], ['ok', p.ok, 'в порядку']] as const).filter(([, n]) => n > 0);
+  const lights = ([['bad', p.bad, 'горить'], ['warn', p.warn, 'увага']] as const).filter(([, n]) => n > 0);
+  const hasAds = !!(p.spend7 || p.leads7);
+  if (!hasAds && !lights.length) return null;
   return (
-    <Card style={{ padding: SP.l, marginTop: SP.l, gap: SP.m }}>
-      {p.spend7 || p.leads7 ? (<>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: SP.s }}>
-        <Text style={[TYPE.large, { color: t.text, fontVariant: ['tabular-nums'] }]}>{p.leadsToday}</Text>
-        <Text style={[TYPE.sub, { color: t.text2 }]}>{leadsWord(p.leadsToday)} сьогодні</Text>
-      </View>
-      <View style={s.pulseRow}>
-        <Fact n={String(p.leads7)} l="за тиждень" extra={d ? `${d > 0 ? '↑' : '↓'}${Math.abs(d)}%` : undefined} extraColor={d && Math.abs(d) >= 10 ? (d > 0 ? t.ok : t.bad) : t.dim} />
-        {p.spend7 ? <Fact n={p.spend7} l="реклама, тиждень" /> : null}
-        {p.cpl ? <Fact n={p.cpl} l="ціна ліда" /> : null}
-      </View>
-      </>) : null}
+    <Card style={{ paddingHorizontal: SP.m, paddingVertical: SP.s + 2, marginTop: SP.s, gap: 6 }}>
+      {hasAds ? (
+        <View style={s.pulseRow}>
+          <Fact n={String(p.leadsToday)} l="ліди сьогодні" flex={1.25} />
+          <Fact n={String(p.leads7)} l="за тиждень" extra={d ? `${d > 0 ? '↑' : '↓'}${Math.abs(d)}%` : undefined} extraColor={d && Math.abs(d) >= 10 ? (d > 0 ? t.ok : t.bad) : t.dim} />
+          {p.spend7 ? <Fact n={p.spend7} l="реклама" /> : null}
+          {p.cpl ? <Fact n={p.cpl} l="ціна ліда" flex={0.8} /> : null}
+        </View>
+      ) : null}
       {lights.length ? (
-        <View style={[s.pulseRow, { gap: SP.l }]}>
+        <View style={[s.pulseRow, { gap: SP.m }]}>
           {lights.map(([k, n, w]) => (
             <View key={k} style={s.light}>
               <View style={[s.dot, { backgroundColor: lightColor(t, k) }]} />
@@ -117,18 +116,17 @@ function PulseCard({ p }: { p: Pulse }) {
     </Card>
   );
 }
-function Fact({ n, l, extra, extraColor }: { n: string; l: string; extra?: string; extraColor?: string }) {
+function Fact({ n, l, extra, extraColor, flex = 1 }: { n: string; l: string; extra?: string; extraColor?: string; flex?: number }) {
   const t = useTheme();
   return (
-    <View style={{ flex: 1, gap: 1 }}>
+    <View style={{ flex }}>
       <Text style={[TYPE.headline, { color: t.text, fontVariant: ['tabular-nums'] }]} numberOfLines={1}>
-        {n}{extra ? <Text style={[TYPE.foot, { color: extraColor, fontWeight: '600' }]}>{`  ${extra}`}</Text> : null}
+        {n}{extra ? <Text style={[TYPE.cap, { color: extraColor, fontWeight: '600' }]}>{` ${extra}`}</Text> : null}
       </Text>
-      <Text style={[TYPE.foot, { color: t.dim }]} numberOfLines={1}>{l}</Text>
+      <Text style={[TYPE.cap, { color: t.dim }]} numberOfLines={1}>{l}</Text>
     </View>
   );
 }
-const leadsWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'лід' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'ліди' : 'лідів');
 
 /** Плитка-«програма»: лого 60, назва під ним (1 рядок). Значок справа зверху: число прострочених (червоний, як у iPhone)
  *  або крапка світлофора, якщо горить/увага. Довгий тап — що зараз і чому (текст, який раніше був у рядку). */
@@ -161,8 +159,11 @@ function ProjectTile({ c }: { c: ClientBrief }) {
 }
 
 const s = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: SP.s, paddingTop: SP.l, paddingBottom: SP.s },
-  tile: { width: '25%', alignItems: 'center', gap: 6, paddingBottom: SP.l, minHeight: 92 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: SP.s, paddingTop: SP.xs },
+  group: { marginTop: SP.m },
+  groupHead: { flexDirection: 'row', alignItems: 'baseline', paddingHorizontal: SP.xs, marginBottom: SP.s },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -SP.xs },
+  tile: { width: '25%', alignItems: 'center', gap: 5, paddingTop: 4, paddingBottom: SP.s },
   tileName: { fontWeight: '500', textAlign: 'center', paddingHorizontal: 2, alignSelf: 'stretch' },
   badge: { position: 'absolute', right: -4, top: -4, width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
   num: { position: 'absolute', right: -7, top: -7, minWidth: 22, height: 22, borderRadius: 11, borderWidth: 2, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
