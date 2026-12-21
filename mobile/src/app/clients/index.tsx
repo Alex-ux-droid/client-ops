@@ -2,14 +2,15 @@
 // Зверху «Сьогодні»: ліди сьогодні/тиждень, реклама, світлофор. Далі клієнти · партнери · свої: лого, назва,
 // що зараз (простими словами), що горить (крапка + текст), задачі. Борг тут НЕ показуємо — він у Профіль → Фінанси.
 // Пошук і фільтр — лише коли проєктів багато (>6). «+» — новий проєкт. Тап → картка проєкту.
+// 21.12 (Саша: «блоками, як у айфоні приложення, я по іконкам зрозумію»): проєкти — сітка іконок по 4 в ряд,
+// назва під іконкою, червоний значок = прострочені задачі, крапка = горить/увага. Довгий тап — що зараз і чому.
 import * as Haptics from 'expo-haptics';
 import { nav } from '@/lib/nav';
 import { useCallback, useState } from 'react';
 import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { askText } from '@/components/AskText';
-import { SymbolView } from 'expo-symbols';
 import { Logo } from '@/components/Logo';
-import { Card, Empty, ErrorBar, Group, Header, IconBtn, Loading, Screen, Search, Segmented, Sep } from '@/components/ui';
+import { Card, Empty, ErrorBar, Group, Header, IconBtn, Loading, Screen, Search, Segmented } from '@/components/ui';
 import { api, useData } from '@/lib/api';
 import { useOnTasksChanged } from '@/lib/events';
 import { KINDS, type Kind } from '@/lib/kinds';
@@ -73,7 +74,7 @@ export default function Projects() {
         if (!rows.length) return null;
         return (
           <Group key={g.k} title={kind === 'all' ? g.many : undefined} count={kind === 'all' ? rows.length : undefined} style={kind === 'all' ? undefined : { marginTop: SP.l }}>
-            {rows.map((c, i) => <ProjectRow key={c.id} c={c} first={i === 0} />)}
+            <View style={s.grid}>{rows.map((c) => <ProjectTile key={c.id} c={c} />)}</View>
           </Group>
         );
       })}
@@ -129,45 +130,44 @@ function Fact({ n, l, extra, extraColor }: { n: string; l: string; extra?: strin
 }
 const leadsWord = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'лід' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'ліди' : 'лідів');
 
-function ProjectRow({ c, first }: { c: ClientBrief; first: boolean }) {
+/** Плитка-«програма»: лого 60, назва під ним (1 рядок). Значок справа зверху: число прострочених (червоний, як у iPhone)
+ *  або крапка світлофора, якщо горить/увага. Довгий тап — що зараз і чому (текст, який раніше був у рядку). */
+function ProjectTile({ c }: { c: ClientBrief }) {
   const t = useTheme();
-  // Стара відповідь сервера (без state) — показуємо як раніше, але без боргу.
+  // Стара відповідь сервера (без state) — як раніше, але без боргу.
   const light: Light = c.state?.light ?? (c.bad ? 'bad' : 'ok');
   const now = c.state?.now ?? (c.status !== 'active' ? c.statusUa : c.nextStep || c.niche || '');
   const why = c.state ? c.state.why : c.flags.find((f) => !/борг/i.test(f.text))?.text ?? null;
+  const name = c.name.replace(/^Тест:\s*/, '');
+  const peek = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const msg = [now, why, c.openTasks ? `Задач: ${c.openTasks}${c.overdue ? `, прострочено ${c.overdue}` : ''}` : ''].filter(Boolean).join('\n');
+    ActionSheetIOS.showActionSheetWithOptions({ title: name, message: msg || undefined, options: ['Відкрити', 'Скасувати'], cancelButtonIndex: 1 }, (i) => { if (i === 0) nav.push(`/clients/${c.id}`); });
+  };
   return (
-    <>
-      {!first ? <Sep inset={SP.l + 40 + SP.m} /> : null}
-      <Pressable onPress={() => nav.push(`/clients/${c.id}`)} style={({ pressed }) => [s.row, pressed && { backgroundColor: t.fill }]}>
-        <View>
-          <Logo name={c.name} kind={c.kind} logo={c.logo} size={40} />
-          <View style={[s.badge, { backgroundColor: lightColor(t, light), borderColor: t.bg }]} />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={1} style={[TYPE.headline, { color: t.text }]}>{c.name.replace(/^Тест:\s*/, '')}</Text>
-          {now ? <Text numberOfLines={1} style={[TYPE.foot, { color: t.text2 }]}>{now}</Text> : null}
-          {why ? <Text numberOfLines={1} style={[TYPE.foot, { color: light === 'ok' ? t.dim : lightColor(t, light), fontWeight: '600' }]}>{why}</Text> : null}
-        </View>
-        <View style={s.right}>
-          {c.openTasks ? (
-            <View style={s.count}>
-              <SymbolView name="checklist" size={13} tintColor={c.overdue ? t.bad : t.dim} />
-              <Text style={[TYPE.sub, { color: c.overdue ? t.bad : t.dim, fontVariant: ['tabular-nums'] }]}>{c.openTasks}</Text>
-            </View>
-          ) : null}
-          <SymbolView name="chevron.right" size={13} weight="semibold" tintColor={t.dim} />
-        </View>
-      </Pressable>
-    </>
+    <Pressable onPress={() => nav.push(`/clients/${c.id}`)} onLongPress={peek} delayLongPress={350} accessibilityLabel={name}
+      style={({ pressed }) => [s.tile, pressed && { opacity: 0.55 }]}>
+      <View>
+        <Logo name={c.name} kind={c.kind} logo={c.logo} size={60} />
+        {c.overdue ? (
+          <View style={[s.num, { backgroundColor: t.bad, borderColor: t.bg }]}>
+            <Text style={s.numText}>{c.overdue > 99 ? '99+' : c.overdue}</Text>
+          </View>
+        ) : light !== 'ok' ? <View style={[s.badge, { backgroundColor: lightColor(t, light), borderColor: t.bg }]} /> : null}
+      </View>
+      <Text numberOfLines={1} style={[TYPE.cap, s.tileName, { color: t.text }]}>{name}</Text>
+    </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l, paddingVertical: SP.m, minHeight: 64 },
-  badge: { position: 'absolute', right: -3, bottom: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: SP.s, paddingTop: SP.l, paddingBottom: SP.s },
+  tile: { width: '25%', alignItems: 'center', gap: 6, paddingBottom: SP.l, minHeight: 92 },
+  tileName: { fontWeight: '500', textAlign: 'center', paddingHorizontal: 2, alignSelf: 'stretch' },
+  badge: { position: 'absolute', right: -4, top: -4, width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
+  num: { position: 'absolute', right: -7, top: -7, minWidth: 22, height: 22, borderRadius: 11, borderWidth: 2, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  numText: { color: '#fff', fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   pulseRow: { flexDirection: 'row', alignItems: 'center', gap: SP.m },
   light: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  right: { flexDirection: 'row', alignItems: 'center', gap: SP.s },
-  count: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });
