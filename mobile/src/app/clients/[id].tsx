@@ -69,7 +69,8 @@ export default function ProjectCard() {
       await api('/api/mobile/clients/' + c.id, { method: 'PATCH', body: { kind: opts[i].k } }).catch((e) => { Alert.alert('Не вийшло', String(e.message)); reload(); });
     });
   };
-  const hot = c?.flags.filter((f) => f.level === 'bad') ?? [];
+  // Борг тут не показуємо (21.12, Саша): уся дебіторка — Профіль → Фінанси; у картці лише вкладка «Гроші».
+  const hot = c?.flags.filter((f) => f.level === 'bad' && !/борг/i.test(f.text)) ?? [];
 
   return (
     <>

@@ -6,7 +6,7 @@ import { ymd } from "./dates";
 import { taskJson } from "./mobileDash";
 import { getClientMemory } from "./repo/clientMemory";
 import { clientIncidents } from "./incidentTasks";
-import { clientFlags, earnText, getClientRow, listClients, type ClientRow } from "./repo/clients";
+import { clientFlags, earnText, getClientRow, listClients, type ClientRow, type Flag } from "./repo/clients";
 import { crmLeadByMeta, crmLeads, getCrmLink } from "./repo/crm";
 import { clientLeads, leadStats } from "./repo/leads";
 import { accountsForClient, adsForClient, badAdsForClient, campaignsWithStats, dailySeries, kyivDay, totals as metaTotals } from "./repo/meta";
@@ -92,9 +92,47 @@ function leadsTab(id: number) {
   };
 }
 
+// Стан проєкту одним рядком (21.12, Саша: «зайти і побачити стан компанії, а не цю фігню»).
+// light: ok/warn/bad (світлофор), now — що відбувається простими словами, why — що горить. Борг сюди НЕ йде (він у Профіль → Фінанси).
+function projectState(c: ClientRow, flags: Flag[]) {
+  const a = ads(c.id);
+  const issues = flags.filter((f) => f.kind !== "money");
+  const bad = issues.find((f) => f.level === "bad"), warn = issues.find((f) => f.level === "warn");
+  const adsWhy = a ? (a.leadsTone === "bad" && a.leadsD != null ? `ліди впали на ${Math.abs(a.leadsD)}%` : a.cplTone === "bad" && a.cplD != null ? `ліди подорожчали на ${a.cplD}%` : null) : null;
+  const light: "ok" | "warn" | "bad" = bad || adsWhy ? "bad" : warn || c.status !== "active" ? "warn" : "ok";
+  const facts: string[] = [];
+  if (a) {
+    facts.push(a.today ? `сьогодні ${a.today} лід.` : "сьогодні лідів нема");
+    facts.push(`тиждень ${a.leads7}`);
+    if (a.cpl) facts.push(`по ${a.cpl}`);
+  }
+  const now = facts.length ? facts.join(" · ")
+    : c.status === "lead" ? (c.next_step ? `лід · ${c.next_step}` : "лід, ще не клієнт")
+    : c.status === "paused" ? "на паузі" : c.next_step || c.niche || "";
+  return { light, now, why: bad?.text ?? adsWhy ?? warn?.text ?? null };
+}
+
+/** Зведення «компанія сьогодні» для верху Проєктів: ліди сьогодні/тиждень (± до минулого), реклама за тиждень, світлофор. */
+export function mobilePulse(list: { light: string }[], ids: number[]) {
+  let today = 0, w = 0, p = 0, spend = 0, withAds = 0;
+  for (const id of ids) {
+    if (!accountsForClient(id).length) continue;
+    withAds++;
+    today += metaTotals(id, kyivDay(0), kyivDay(0)).leads;
+    const cur = metaTotals(id, kyivDay(6), kyivDay(0));
+    w += cur.leads; spend += cur.spend;
+    p += metaTotals(id, kyivDay(13), kyivDay(7)).leads;
+  }
+  return {
+    leadsToday: today, leads7: w, leadsD: delta(w, p), spend7: withAds ? money(spend) : null, cpl: w ? money(spend / w) : null,
+    ok: list.filter((x) => x.light === "ok").length, warn: list.filter((x) => x.light === "warn").length, bad: list.filter((x) => x.light === "bad").length,
+  };
+}
+
 const brief = (c: ClientRow) => {
   const flags = clientFlags(c);
   return {
+    state: projectState(c, flags),
     id: c.id, name: c.name, niche: c.niche, kind: c.kind || "client", logo: logoSrc("client", c.id) || null, status: c.status, statusUa: STATUS_UA[c.status] ?? c.status,
     openTasks: c.open_tasks, overdue: c.overdue_tasks, debt: c.debt ? money(c.debt) : null,
     bad: flags.filter((f) => f.level === "bad").length, flags: flags.slice(0, 2).map((f) => ({ text: f.text, level: f.level })),

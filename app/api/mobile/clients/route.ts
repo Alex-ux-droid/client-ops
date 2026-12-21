@@ -2,14 +2,17 @@
 // POST {name, kind} — новий проєкт/клієнт прямо з телефона (клієнт, партнерство, свій продукт).
 import { NextResponse, type NextRequest } from "next/server";
 import { mobileAuthed, noAuth } from "@/lib/mobileAuth";
-import { mobileClients } from "@/lib/mobileClient";
+import { mobileClients, mobilePulse } from "@/lib/mobileClient";
 import { ensureLogo } from "@/lib/autoLogo";
 import { CLIENT_FIELDS, CLIENT_KINDS, createClient, type ClientInput, type ClientKind } from "@/lib/repo/clients";
 
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   if (!mobileAuthed(req)) return noAuth();
-  return NextResponse.json({ clients: mobileClients() });
+  const clients = mobileClients();
+  // pulse — нове поле 21.12 (стара апка його не читає, формат clients не змінився, лише додано state)
+  const work = clients.filter((c) => c.status !== "paused");
+  return NextResponse.json({ clients, pulse: mobilePulse(work.map((c) => c.state), work.map((c) => c.id)) });
 }
 
 export async function POST(req: NextRequest) {
