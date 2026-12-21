@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logoPng } from "@/lib/logoImage";
 import { saveFile } from "@/lib/repo/files";
 import { isLogoKind, removeLogo, setLogo } from "@/lib/repo/logos";
 import { isAuthed, SESSION_COOKIE } from "@/lib/session";
@@ -16,8 +17,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if (!(f instanceof File) || !f.size) return NextResponse.json({ error: "Обери картинку" }, { status: 400 });
   if (!/^image\//.test(f.type) && !/\.(svg|png|jpe?g|webp)$/i.test(f.name)) return NextResponse.json({ error: "Потрібна картинка: PNG, SVG, JPG або WEBP" }, { status: 400 });
   if (f.size > 5 * 1024 * 1024) return NextResponse.json({ error: "Завелика картинка (до 5 МБ)" }, { status: 400 });
-  const mime = f.type || (f.name.endsWith(".svg") ? "image/svg+xml" : "image/png");
-  const saved = saveFile({ name: f.name, mime, data: Buffer.from(await f.arrayBuffer()), client_id: kind === "client" ? Number(id) : null, source: "logo" });
+  const img = await logoPng({ mime: f.type || (f.name.endsWith(".svg") ? "image/svg+xml" : "image/png"), data: Buffer.from(await f.arrayBuffer()) });
+  const name = img.mime === "image/png" ? f.name.replace(/\.svg$/i, ".png") : f.name;
+  const saved = saveFile({ name, mime: img.mime, data: img.data, client_id: kind === "client" ? Number(id) : null, source: "logo" });
   setLogo(kind, Number(id), saved.id);
   return NextResponse.json({ ok: true, src: `/api/files/${saved.id}` });
 }

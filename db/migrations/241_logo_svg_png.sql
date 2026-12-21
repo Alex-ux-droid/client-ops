@@ -1,0 +1,2 @@
+-- Логотипи SVG → PNG (iPhone не малює SVG: у ProVector і Smirnovich замість лого була літера)
+INSERT INTO changelog (title, body, created_at) VALUES ('Логотипи видно і на iPhone', 'Логотип у форматі SVG (завантажений вручну, з брендбука чи знайдений автопошуком) тепер сам переводиться в PNG 512×512 — так його показує й iPhone-апка, а не першу літеру. Своїм проєктам (Client Ops, Капусточка, Turbo Plus Auto) поставлено іконки з їхніх репозиторіїв; ProVector і Smirnovich переведено в PNG.', datetime('now'));

@@ -5,7 +5,8 @@ import { db } from "./db";
 import { logError } from "./log";
 import { metaToken } from "./meta";
 import { getClientRow, listClients } from "./repo/clients";
-import { saveFile } from "./repo/files";
+import { logoPng } from "./logoImage";
+import { getFile, readFile, saveFile } from "./repo/files";
 import { getLogo, setLogo } from "./repo/logos";
 import { getSetting, setSetting } from "./repo/settings";
 
@@ -58,12 +59,18 @@ export async function ensureLogo(clientId: number): Promise<boolean> {
   const one = <T,>(sql: string, ...a: unknown[]) => db().prepare(sql).get(...a) as T | undefined;
   // 1) брендбук
   const brand = one<{ file_id: number }>("SELECT file_id FROM brand_assets WHERE client_id = ? AND kind = 'logo' AND file_id IS NOT NULL ORDER BY id DESC LIMIT 1", clientId);
-  if (brand) { setLogo("client", clientId, brand.file_id); return true; }
+  if (brand) {
+    const f = getFile(brand.file_id), raw = f && /svg/i.test(f.mime) ? readFile(f) : null;
+    const png = raw ? await logoPng({ data: raw, mime: f!.mime }) : null;
+    setLogo("client", clientId, png && png.mime === "image/png" ? saveFile({ name: "logo-brand.png", mime: png.mime, data: png.data, client_id: clientId, source: "logo" }).id : brand.file_id);
+    return true;
+  }
   // 2) лого стартапу/продукту цього клієнта
   const linked = one<{ file_id: number }>(`SELECT l.file_id FROM logos l WHERE (l.kind = 'startup' AND l.ref_id IN (SELECT id FROM startups WHERE client_id = ?))
     OR (l.kind = 'product' AND l.ref_id IN (SELECT product_id FROM product_clients WHERE client_id = ?)) LIMIT 1`, clientId, clientId);
   if (linked) { setLogo("client", clientId, linked.file_id); return true; }
-  const save = (img: { data: Buffer; mime: string }, src: string) => {
+  const save = async (raw: { data: Buffer; mime: string }, src: string) => {
+    const img = await logoPng(raw);
     const ext = img.mime.includes("svg") ? "svg" : img.mime.includes("png") ? "png" : img.mime.includes("webp") ? "webp" : "jpg";
     const f = saveFile({ name: `logo-${src}.${ext}`, mime: img.mime, data: img.data, client_id: clientId, source: "logo" });
     setLogo("client", clientId, f.id);
