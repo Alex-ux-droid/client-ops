@@ -200,8 +200,8 @@ export async function syncChatFiles(chatId: number): Promise<void> {
     try {
       await saveTgFileToDrive(f.id);
     } catch (e) {
+      if (e instanceof GoogleReconnectError) return; // Саша вже отримав повідомлення в Telegram — не засмічуємо помилки
       logError("telegram-drive", e);
-      if (e instanceof GoogleReconnectError) return;
     }
   }
 }
@@ -294,7 +294,7 @@ export async function handleUpdate(u: TgUpdate): Promise<void> {
     is_owner: fromOwner ? 1 : 0, kind: p.kind, text: p.text, file_name: p.fileName, sent_at: iso(m.date),
     tg_file_id: p.file?.id ?? "", file_size: p.file?.size ?? 0, mime: p.file?.mime ?? "",
   });
-  if (p.file && rowId) await saveTgFileToDrive(rowId).catch((e) => logError("telegram-drive", e));
+  if (p.file && rowId) await saveTgFileToDrive(rowId).catch((e) => { if (!(e instanceof GoogleReconnectError)) logError("telegram-drive", e); });
   // Автоісторія: Саша скинув у групу файл з підписом «зробив / готово…»
   if (fromOwner && p.file && rowId && /^\s*(зробив|зробила|зроблено|готово|готові|здав|запустив)/i.test(p.text)) {
     const cid = (await import("./repo/telegram")).chatClientId(m.chat.id);
