@@ -9,7 +9,7 @@ import { Appear, Breathe, Pulse } from '@/components/motion';
 import { SheetOverlay } from '@/components/SheetOverlay';
 import { haptic } from '@/lib/haptics';
 import { api, upload } from '@/lib/api';
-import { addTaskSheet, tasksChanged, useAddTaskSheet } from '@/lib/events';
+import { addTaskSheet, getFabDay, tasksChanged, useAddTaskSheet } from '@/lib/events';
 import { useAnyOverlay } from '@/lib/overlays';
 import { canRecord, cancelRec, startRec, stopRec } from '@/lib/recorder';
 import { kyivDay, nextMonday } from '@/lib/taskOps';
@@ -35,8 +35,8 @@ export function QuickFab() {
   if (covered) return null;
   return (
     <Pressable accessibilityLabel="Швидко додати задачу" accessibilityRole="button" hitSlop={8}
-      onPress={() => { haptic.snap(); addTaskSheet.open(null); }}
-      onLongPress={() => { haptic.snap(); addTaskSheet.open(null, true); }}
+      onPress={() => { haptic.snap(); const d = getFabDay(); addTaskSheet.open(null, false, d ? { date: d, time: null } : undefined); }}
+      onLongPress={() => { haptic.snap(); const d = getFabDay(); addTaskSheet.open(null, true, d ? { date: d, time: null } : undefined); }}
       style={({ pressed }) => [s.fab, { bottom: ins.bottom + 60, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
       <SymbolView name="plus" size={24} weight="semibold" tintColor={t.onInk} />
     </Pressable>

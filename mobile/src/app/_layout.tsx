@@ -1,4 +1,4 @@
-// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · План · Календар · Проєкти · Профіль; Джері-чату нема — 19.12 Саша) + велика «+» і шторки поверх усього.
+// Корінь: без ключа — екран входу; з ключем — нативні вкладки iOS (Головна · Календар · Проєкти · Профіль; «План» злито в Календар 21.12; Джері-чату нема — 19.12 Саша) + велика «+» і шторки поверх усього.
 // Шторки — лише SheetOverlay у цьому дереві (RN <Modal> заборонений, UI-RULES 2.3); правила й тести — docs/mobile-ui-rules.md, `cd mobile && npm test`.
 // Вкладки нативні (UITabBar): не перекривають контент, кожна тримає свій стан при перемиканні.
 import { NativeTabs } from 'expo-router/native-tabs';
@@ -40,13 +40,9 @@ export default function Root() {
         <NativeTabs.Trigger.Label>Головна</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="tasks">
-        <NativeTabs.Trigger.Label>План</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'calendar', selected: 'calendar' }} />
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="calendar">
         <NativeTabs.Trigger.Label>Календар</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'calendar.day.timeline.left', selected: 'calendar.day.timeline.left' }} />
+        <NativeTabs.Trigger.Icon sf={{ default: 'calendar', selected: 'calendar' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="clients">
         <NativeTabs.Trigger.Label>Проєкти</NativeTabs.Trigger.Label>

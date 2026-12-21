@@ -7,7 +7,7 @@ export function redirectSystemPath({ path }: { path: string; initial: boolean })
     const q = new URLSearchParams(path.split('?')[1] ?? '');
     const task = Number(q.get('task'));
     if (task > 0) { setTimeout(() => openTask(task), 300); return '/'; }
-    if (q.get('day')) return '/tasks';
+    if (q.get('day')) return `/calendar?day=${q.get('day')}`;
     return '/';
   } catch {
     return '/';

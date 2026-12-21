@@ -1,4 +1,4 @@
-// «Календар» (19.12, Саша: «як у TickTick»): мій день і тиждень по годинах.
+// Розклад по годинах для «Календаря» (вид День / Тиждень; вид Місяць — app/calendar/index.tsx).
 // Задачі з часом стоять у своїх клітинках (блок = 1 година), без часу — рядком «Без часу» зверху.
 // Тап по задачі — картка (тап по кружечку зліва — готово); довгий тап і тягни — інший час (крок 15 хв), у тижні — і інший день.
 // Тап по порожній годині — «Нова задача» з цією датою й часом. Свайп по смузі днів — попередній / наступний день чи тиждень.
@@ -18,21 +18,22 @@ import { kyivDay, patchTask, toggleDone } from '@/lib/taskOps';
 import { R, SP, TYPE, useTheme, type Theme } from '@/lib/theme';
 
 type Mode = 'day' | 'week';
+export type CalView = 'month' | Mode;
 const GUT = 44; // ліва колонка з годинами
 const SNAP = 15; // крок перетягування, хв
 const LEN = 60; // задача без тривалості займає годину
-const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-const WD_LONG = ['понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота', 'неділя'];
-const MON = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
-const MON_G = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+export const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+export const WD_LONG = ['понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота', 'неділя'];
+export const MON = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+export const MON_G = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
 
 // ---------- Дати як рядки YYYY-MM-DD (без часових поясів) ----------
-const toD = (s: string) => new Date(s + 'T00:00:00Z');
-const fromD = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (s: string, n: number) => fromD(new Date(toD(s).getTime() + n * 86400_000));
-const wdIdx = (s: string) => (toD(s).getUTCDay() + 6) % 7; // 0 = понеділок
-const monday = (s: string) => addDays(s, -wdIdx(s));
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export const toD = (s: string) => new Date(s + 'T00:00:00Z');
+export const fromD = (d: Date) => d.toISOString().slice(0, 10);
+export const addDays = (s: string, n: number) => fromD(new Date(toD(s).getTime() + n * 86400_000));
+export const wdIdx = (s: string) => (toD(s).getUTCDay() + 6) % 7; // 0 = понеділок
+export const monday = (s: string) => addDays(s, -wdIdx(s));
+export const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const toMin = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
 /** Хвилини зараз за Києвом. */
 const nowMin = () => { const d = new Date(Date.now() + 2 * 3600_000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
@@ -52,13 +53,11 @@ function lanes(tasks: Task[]) {
   return rows;
 }
 
-export default function CalendarScreen() {
+export default function Timeline({ mode, setMode, day, setDay }: { mode: Mode; setMode: (v: CalView) => void; day: string; setDay: (d: string | ((d: string) => string)) => void }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const today = kyivDay(0);
-  const [mode, setMode] = useState<Mode>('day');
-  const [day, setDay] = useState(today);
   const [dragging, setDragging] = useState(false);
   const week = monday(day);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
@@ -108,10 +107,8 @@ export default function CalendarScreen() {
 
   const byDay = (d: string) => tasks.filter((x) => x.due === d);
   const untimed = (d: string) => byDay(d).filter((x) => !x.time);
-  const title = mode === 'day'
-    ? `${Number(day.slice(8))} ${MON_G[Number(day.slice(5, 7)) - 1]}`
-    : MON[Number(days[3].slice(5, 7)) - 1];
-  const sub = mode === 'day' ? (day === today ? 'сьогодні' : WD_LONG[wdIdx(day)]) : `${Number(week.slice(8))}–${Number(days[6].slice(8))}`;
+  // Назва — місяць (як у вигляді «Місяць»); вибраний день видно на смузі днів нижче.
+  const title = MON[Number((mode === 'day' ? day : days[3]).slice(5, 7)) - 1];
   const onToday = mode === 'day' ? day === today : days.includes(today);
   const nowY = (nowMin() / 60) * hourH;
 
@@ -121,10 +118,9 @@ export default function CalendarScreen() {
       <View style={s.top}>
         <Pressable onPress={() => { haptic.select(); setDay(today); }} style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 }} accessibilityLabel="До сьогодні">
           <Text style={[TYPE.title, { color: t.text }]} numberOfLines={1}>{title}</Text>
-          <Text style={[TYPE.foot, { color: t.dim, fontWeight: '600' }]}>{sub}</Text>
           {!onToday ? <Text style={[TYPE.foot, { color: t.text, fontWeight: '700', marginLeft: 4 }]}>· Сьогодні</Text> : null}
         </Pressable>
-        <Toggle t={t} value={mode} onChange={setMode} />
+        <ViewToggle value={mode} onChange={setMode} />
       </View>
 
       {/* Смуга днів тижня: тап — цей день; свайп — далі/назад */}
@@ -202,11 +198,14 @@ export default function CalendarScreen() {
   );
 }
 
-function Toggle({ t, value, onChange }: { t: Theme; value: Mode; onChange: (m: Mode) => void }) {
+/** Перемикач вигляду календаря: Місяць · День · Тиждень (спільний для обох видів). */
+export function ViewToggle({ value, onChange }: { value: CalView; onChange: (m: CalView) => void }) {
+  const t = useTheme();
   return (
     <View style={[s.toggle, { backgroundColor: t.fill }]}>
-      {([['day', 'День'], ['week', 'Тиждень']] as const).map(([k, l]) => (
-        <Pressable key={k} onPress={() => { haptic.select(); onChange(k); }} style={[s.toggleI, value === k && { backgroundColor: t.raised, shadowColor: '#0F172A', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }]}>
+      {([['month', 'Місяць'], ['day', 'День'], ['week', 'Тиждень']] as const).map(([k, l]) => (
+        <Pressable key={k} onPress={() => { haptic.select(); onChange(k); }} accessibilityRole="button" accessibilityState={{ selected: value === k }}
+          style={[s.toggleI, value === k && { backgroundColor: t.raised, shadowColor: '#0F172A', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }]}>
           <Text style={[TYPE.foot, { color: t.text, fontWeight: '600' }]}>{l}</Text>
         </Pressable>
       ))}

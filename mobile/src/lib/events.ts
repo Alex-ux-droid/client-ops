@@ -26,3 +26,8 @@ export const tasksChanged = () => changed.forEach((f) => f());
 export function useOnTasksChanged(fn: () => void) {
   useEffect(() => { changed.add(fn); return () => { changed.delete(fn); }; }, [fn]);
 }
+
+// День, вибраний у «Календарі»: поки Календар на екрані, велика «+» додає задачу саме на цей день (як у TickTick).
+let fabDay: string | null = null;
+export const setFabDay = (d: string | null) => { fabDay = d; };
+export const getFabDay = () => fabDay;

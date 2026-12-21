@@ -33,7 +33,7 @@ export async function pickGoal(t: TaskLite) {
   try {
     const r = await api<{ goals: { id: number; title: string; when: string }[] }>(`/api/mobile/plan?goals_for=${t.client_id ?? 0}`);
     const opts = [...r.goals.map((g) => ({ l: `${g.id === t.goal ? '✓ ' : ''}${g.title} · ${g.when}`, id: g.id as number | null })), ...(t.goal ? [{ l: 'Прибрати з цілі', id: null }] : [])];
-    if (!opts.length) { Alert.alert('Цілей нема', 'У цього проєкту ще нема цілей. Додай у «План» кнопкою з мішенню.'); return; }
+    if (!opts.length) { Alert.alert('Цілей нема', 'У цього проєкту ще нема цілей. Додай у Календар → «Цілі на місяць».'); return; }
     ActionSheetIOS.showActionSheetWithOptions({ title: 'У ціль', message: t.title, options: [...opts.map((o) => o.l), 'Скасувати'], cancelButtonIndex: opts.length },
       async (i) => {
         if (i >= opts.length) return;
