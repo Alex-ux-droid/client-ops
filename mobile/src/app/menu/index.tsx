@@ -1,9 +1,10 @@
-// «Профіль» (була «Ще»): хто я + мій тиждень, далі робочі розділи, внизу налаштування і «Система» (усе технічне одним рядком).
+// «Профіль» (була «Ще»): хто я → «Мені винні» (дебіторка одразу на екрані, 21.12 Саша) → мій тиждень → робочі розділи → налаштування і «Система».
 // Принцип (Саша 19.12): без зайвого. Рядок «Підтверди» — тільки коли є що підтверджувати. Дані — /api/mobile/menu?tool=index.
 import { nav } from '@/lib/nav';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ErrorBar, Group, Row, Screen } from '@/components/ui';
+import { Logo } from '@/components/Logo';
+import { ErrorBar, Group, Row, Screen, Sep } from '@/components/ui';
 import { useData } from '@/lib/api';
 import { settingsSheet, useOnTasksChanged } from '@/lib/events';
 import { mins } from '@/lib/taskOps';
@@ -13,6 +14,7 @@ type Index = {
   confirms: number; errors: { critical: number; action: number; watch: number }; debt: string | null;
   version: string; updated: string; backup: string | null; backupError: string | null;
   week?: { done: number; prev: number; minutes: number; days: number[] };
+  owed?: { total: string | null; received: string; upcoming: string | null; list: { clientId: number; client: string; amount: string; days: number; logo: string | null }[] };
 };
 const go = (tool: string) => nav.push(`/menu/${tool}`);
 
@@ -37,12 +39,13 @@ export default function Profile() {
         </View>
       </View>
 
+      <Owed o={d?.owed} />
+
       <Week w={d?.week} />
 
       <Group>
         {d?.confirms ? <Row first icon="checkmark.seal.fill" title="Підтверди" sub="що Джері знайшов у чатах" value={String(d.confirms)} valueColor={PAGE.text} onPress={() => go('confirm')} /> : null}
-        <Row first={!d?.confirms} icon="banknote.fill" title="Фінанси" value={d?.debt ? `борг ${d.debt}` : undefined} valueColor={PAGE.bad} onPress={() => go('finance')} />
-        <Row icon="clock.arrow.circlepath" title="Історія подій" onPress={() => go('history')} />
+        <Row first={!d?.confirms} icon="clock.arrow.circlepath" title="Історія подій" onPress={() => go('history')} />
         <Row icon="archivebox.fill" title="Архів" onPress={() => go('archive')} />
       </Group>
 
@@ -52,6 +55,42 @@ export default function Profile() {
           value={sysText} valueColor={sysBad ? PAGE.bad : PAGE.dim} onPress={() => go('system')} />
       </Group>
     </Screen>
+  );
+}
+
+/** Мені винні: велика сума боргу (червона) або «ніхто не винен», під нею хто скільки і скільки днів, внизу — отримано за місяць і що ще чекаю.
+ *  Тап по клієнту → його картка, «Усі гроші» → Фінанси. */
+function Owed({ o }: { o?: Index['owed'] }) {
+  const t = PAGE;
+  return (
+    <View style={[s.week, { backgroundColor: t.soft, paddingBottom: SP.s }]}>
+      <View style={s.weekHead}>
+        <Text style={[TYPE.section, { color: t.dim }]}>Мені винні</Text>
+        {o?.list.length ? <Text style={[TYPE.foot, { color: t.dim }]}>{o.list.length === 1 ? '1 клієнт' : `${o.list.length} клієнти`}</Text> : null}
+      </View>
+      <Text style={[s.big, { color: o?.total ? t.bad : t.text }]}>{!o ? '—' : o.total ?? 'нікому'}</Text>
+      {o?.list.map((x) => (
+        <View key={x.clientId}>
+          <Sep inset={0} />
+          <Pressable onPress={() => nav.push(`/clients/${x.clientId}`)} accessibilityRole="button" accessibilityLabel={`${x.client} винен ${x.amount}, ${x.days} днів`}
+            style={({ pressed }) => [s.debt, pressed && { opacity: 0.6 }]}>
+            <Logo name={x.client} logo={x.logo} size={28} />
+            <View style={{ flex: 1 }}>
+              <Text style={[TYPE.body, { color: t.text }]} numberOfLines={1}>{x.client}</Text>
+              <Text style={[TYPE.foot, { color: x.days > 14 ? t.bad : t.dim }]}>прострочено {x.days} дн.</Text>
+            </View>
+            <Text style={[TYPE.headline, { color: t.bad, fontVariant: ['tabular-nums'] }]}>{x.amount}</Text>
+          </Pressable>
+        </View>
+      ))}
+      <Sep inset={0} />
+      <Pressable onPress={() => go('finance')} accessibilityRole="button" style={({ pressed }) => [s.debt, pressed && { opacity: 0.6 }]}>
+        <Text style={[TYPE.foot, { color: t.dim, flex: 1 }]}>
+          {o ? `Отримано цього місяця ${o.received}${o.upcoming ? ` · чекаю ще ${o.upcoming}` : ''}` : ' '}
+        </Text>
+        <Text style={[TYPE.foot, { color: t.text, fontWeight: '600' }]}>Усі гроші</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -95,4 +134,5 @@ const s = StyleSheet.create({
   big: { fontSize: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 40 },
   bar: { width: 6, borderRadius: 3 },
+  debt: { flexDirection: 'row', alignItems: 'center', gap: SP.m, minHeight: 48, paddingVertical: SP.s },
 });

@@ -28,6 +28,24 @@ export function menuIndex() {
     version: sys.commit, updated: sys.commitDate,
     backup: backupInfo().last || null, backupError: backupInfo().error || null,
     // Профіль: тиждень одним блоком (додано 19.12; старий додаток це поле ігнорує).
+    // Профіль 21.12: «Мені винні» (дебіторка) одразу на екрані — сума, хто скільки і скільки днів; отримано за місяць. Лише додано.
+    owed: (() => {
+      const today = kyiv(), m = moneySummary(today.slice(0, 7));
+      const debts = listPayments({ open: true }).filter((p) => p.due_date < today);
+      const by = new Map<number, { clientId: number; client: string; sum: number; days: number }>();
+      for (const p of debts) {
+        const days = Math.round((Date.parse(today) - Date.parse(p.due_date)) / 86400_000);
+        const x = by.get(p.client_id) ?? { clientId: p.client_id, client: p.client_name, sum: 0, days: 0 };
+        x.sum += p.amount; x.days = Math.max(x.days, days); by.set(p.client_id, x);
+      }
+      const list = [...by.values()].sort((a, b) => b.sum - a.sum);
+      const upcoming = listPayments({ open: true }).filter((p) => p.due_date >= today).reduce((a, p) => a + p.amount, 0);
+      return {
+        total: list.length ? money(list.reduce((a, x) => a + x.sum, 0)) : null,
+        received: money(m.received), upcoming: upcoming ? money(upcoming) : null,
+        list: list.slice(0, 6).map((x) => ({ clientId: x.clientId, client: x.client, amount: money(x.sum), days: x.days, logo: logoSrc("client", x.clientId) || null })),
+      };
+    })(),
     week: (() => { const p = menuTool("progress") as { days: { n: number }[]; week: number; prev: number; minutes: number }; return { done: p.week, prev: p.prev, minutes: p.minutes, days: p.days.slice(7).map((x) => x.n) }; })(),
   };
 }
@@ -96,6 +114,9 @@ export function menuTool(tool: string) {
         server: { uptimeMin: sys.uptimeMin, aiKey: sys.agent.hasKey, commit: sys.commit, updated: sys.commitDate },
         backup: { last: b.last || null, error: b.error || null },
         update: last ? { title: last.title, at: last.created_at } : null,
+        // 21.12: що саме зламано, людськими словами (лише те, що потребує Сашу) — список зверху екрана «Система».
+        problems: eg.filter((g) => g.level === "critical" || g.level === "action").slice(0, 8).map((g) => ({ key: g.key, system: g.system, cause: g.cause, critical: g.level === "critical" })),
+        apps: (() => { const inc = openIncidentsByProduct(); const ps = listProducts(); return { total: ps.length, broken: ps.filter((p) => (inc.get(p.id) ?? 0) > 0).length }; })(),
       };
     }
     case "updates":

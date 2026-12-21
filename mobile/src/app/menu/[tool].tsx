@@ -17,8 +17,8 @@ import { mins } from '@/lib/taskOps';
 import { PAGE, R, SP, TYPE, useTheme } from '@/lib/theme';
 
 const TITLES: Record<string, string> = {
-  confirm: 'Підтверди', errors: 'Помилки', monitor: 'Моніторинг', finance: 'Фінанси', progress: 'Прогрес', history: 'Історія подій',
-  archive: 'Архів', backups: 'Резервні копії', version: 'Версія', updates: 'Історія оновлень', notifications: 'Сповіщення', system: 'Система',
+  confirm: 'Підтверди', errors: 'Помилки', monitor: 'Програми', finance: 'Фінанси', progress: 'Прогрес', history: 'Історія подій',
+  archive: 'Архів', backups: 'Резервні копії', version: 'Версія', updates: 'Що нового', notifications: 'Сповіщення', system: 'Система',
 };
 const dm = (s?: string | null) => (s ? `${s.slice(8, 10)}.${s.slice(5, 7)}` : '—');
 const dmt = (s?: string | null) => (s ? `${dm(s)} ${s.slice(11, 16)}` : '—');
@@ -59,29 +59,50 @@ function Generic({ tool }: { tool: string }) {
   );
 }
 
-// ---------- Система: стан одним рядком зверху, далі технічні розділи ----------
-type Sys = { errors: { critical: number; action: number; watch: number }; server: { uptimeMin: number; aiKey: boolean; commit: string; updated: string }; backup: { last: string | null; error: string | null }; update: { title: string; at: string } | null };
+// ---------- Система (21.12, Саша: «хаос»): зверху одне речення — працює чи ні; далі ЛИШЕ що зламано, людськими словами; решта — «Деталі» ----------
+type Sys = {
+  errors: { critical: number; action: number; watch: number }; server: { uptimeMin: number; aiKey: boolean; commit: string; updated: string };
+  backup: { last: string | null; error: string | null }; update: { title: string; at: string } | null;
+  problems?: { key: string; system: string; cause: string; critical: boolean }[]; apps?: { total: number; broken: number };
+};
 function System({ d }: { d: Sys }) {
   const t = PAGE; // картка — світла (стиль А)
   const errN = d.errors.critical + d.errors.action;
-  const bad = errN > 0 || !!d.backup.error || !d.server.aiKey;
-  const head = errN ? `Потрібна твоя дія: ${errN}` : d.backup.error ? 'Остання копія не пройшла' : !d.server.aiKey ? 'Нема ключа ШІ' : 'Все працює';
-  const up = d.server.uptimeMin < 60 ? `${d.server.uptimeMin} хв` : d.server.uptimeMin < 1440 ? `${Math.round(d.server.uptimeMin / 60)} год` : `${Math.round(d.server.uptimeMin / 1440)} дн.`;
+  const issues = [
+    ...(d.problems ?? []).map((p) => ({ key: p.key, title: p.cause, sub: p.system, go: '/menu/errors' })),
+    ...(!d.problems && errN ? [{ key: 'err', title: `Помилки, що чекають тебе: ${errN}`, sub: 'відкрий, там видно що робити', go: '/menu/errors' }] : []),
+    ...(d.backup.error ? [{ key: 'bk', title: 'Резервна копія не зробилась', sub: d.backup.error, go: '/menu/backups' }] : []),
+    ...(!d.server.aiKey ? [{ key: 'ai', title: 'Джері не працює: нема ключа ШІ', sub: 'Налаштування → Доступи на компʼютері', go: '' }] : []),
+  ];
+  const bad = issues.length > 0;
+  const head = bad ? (issues.length === 1 ? 'Одна річ потребує тебе' : `${issues.length} речі потребують тебе`) : 'Все працює';
+  const sub = bad ? 'решту Claude лагодить сам' : 'нічого робити не треба, Claude лагодить сам';
+  const bk = d.backup.error ? 'копія: збій' : d.backup.last ? `копія ${dm(d.backup.last)}` : 'копій ще нема';
   return (
     <>
       <Card style={{ padding: SP.l, marginTop: SP.l, flexDirection: 'row', alignItems: 'center', gap: SP.m }}>
-        <SymbolView name={bad ? 'exclamationmark.triangle.fill' : 'checkmark.circle.fill'} size={28} tintColor={bad ? t.bad : t.ok} />
+        <SymbolView name={bad ? 'exclamationmark.triangle.fill' : 'checkmark.circle.fill'} size={30} tintColor={bad ? t.bad : t.ok} />
         <View style={{ flex: 1 }}>
           <Text style={[TYPE.headline, { color: bad ? t.bad : t.text }]}>{head}</Text>
-          <Text style={[TYPE.foot, { color: t.dim }]}>сервер працює {up} · оновлено {dmt(d.server.updated)}</Text>
+          <Text style={[TYPE.foot, { color: t.dim }]}>{sub}</Text>
         </View>
       </Card>
-      <Group>
-        <Row first icon="exclamationmark.triangle.fill" iconColor={errN ? PAGE.bad : undefined} title="Помилки"
-          value={errN ? String(errN) : d.errors.watch ? `нагляд ${d.errors.watch}` : 'нема'} valueColor={errN ? PAGE.bad : PAGE.dim} onPress={() => nav.push('/menu/errors')} />
-        <Row icon="waveform.path.ecg" title="Моніторинг" sub="сервер і програми" onPress={() => nav.push('/menu/monitor')} />
-        <Row icon="externaldrive.fill" iconColor={d.backup.error ? PAGE.bad : undefined} title="Резервні копії" value={d.backup.error ? 'збій' : dm(d.backup.last)} valueColor={d.backup.error ? PAGE.bad : undefined} onPress={() => nav.push('/menu/backups')} />
-        <Row icon="sparkles" title="Історія оновлень" sub={d.update?.title} onPress={() => nav.push('/menu/updates')} />
+      <Group title="Що зламано" tint={t.bad}>
+        {issues.length ? issues.map((x, i) => (
+          <Row key={x.key} first={i === 0} icon="exclamationmark.triangle.fill" iconColor={PAGE.bad} title={x.title} sub={x.sub} numberOfLines={2}
+            onPress={x.go ? () => nav.push(x.go) : undefined} />
+        )) : null}
+      </Group>
+      <Text style={[TYPE.foot, { color: t.dim, marginTop: SP.l, paddingHorizontal: SP.xs }]}>
+        {bk} · оновлено {dmt(d.server.updated)}{d.update ? ` — ${d.update.title}` : ''}
+      </Text>
+      <Group title="Деталі">
+        <Row first icon="exclamationmark.bubble" title="Помилки" value={errN ? String(errN) : 'нема'} valueColor={errN ? PAGE.bad : PAGE.dim}
+          sub={!errN && d.errors.watch ? `ще ${d.errors.watch} дрібн. — Claude стежить сам` : undefined} onPress={() => nav.push('/menu/errors')} />
+        <Row icon="waveform.path.ecg" title="Програми" value={d.apps ? (d.apps.broken ? `з помилками ${d.apps.broken}` : `всі ${d.apps.total} ок`) : undefined}
+          valueColor={d.apps?.broken ? PAGE.bad : PAGE.dim} onPress={() => nav.push('/menu/monitor')} />
+        <Row icon="externaldrive.fill" title="Резервні копії" value={d.backup.error ? 'збій' : dm(d.backup.last)} valueColor={d.backup.error ? PAGE.bad : undefined} onPress={() => nav.push('/menu/backups')} />
+        <Row icon="sparkles" title="Що нового в системі" onPress={() => nav.push('/menu/updates')} />
         <Row icon="info.circle.fill" title="Версія" value={`${APP_VERSION} · ${d.server.commit}`} onPress={() => nav.push('/menu/version')} />
       </Group>
     </>
@@ -177,7 +198,7 @@ function Monitor({ d }: { d: Mon }) {
       <Group title="Програми" count={d.systems.length || undefined}>
         {d.systems.length ? d.systems.map((p, i) => (
           <Row key={p.id} first={i === 0} icon={p.errors ? 'exclamationmark.triangle.fill' : 'checkmark.circle.fill'} iconColor={p.errors ? PAGE.bad : PAGE.ok}
-            title={p.name} sub={p.lastEvent ? `остання подія ${dmt(p.lastEvent)}` : 'подій ще не було'} value={p.errors ? `помилок ${p.errors}` : undefined} valueColor={PAGE.bad}
+            title={p.name} sub={p.errors ? 'є помилка — Claude лагодить' : p.lastEvent ? `працює · востаннє ${dmt(p.lastEvent)}` : 'працює'} value={p.errors ? `помилок ${p.errors}` : undefined} valueColor={PAGE.bad}
             onPress={p.errors ? () => nav.push('/menu/errors') : undefined} />
         )) : null}
       </Group>
