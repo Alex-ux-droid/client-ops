@@ -29,7 +29,7 @@ type Today = {
 export const goTo = (to: string) => {
   if (to.startsWith('client:')) nav.navigate(`/clients/${to.slice(7)}`);
   else if (to.startsWith('more:')) nav.navigate(`/menu/${to.slice(5)}`);
-  else if (to === 'tasks') nav.navigate('/tasks');
+  else if (to === 'tasks') nav.navigate('/calendar');
 };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -87,7 +87,7 @@ function Summary({ d }: { d: Today }) {
   const all = planned > 0 && day.done >= planned;
   const title = !planned ? 'Задач на сьогодні нема' : all ? 'Усе зроблено' : `${day.done} з ${planned} ${plural(planned)}`;
   return (
-    <Pressable onPress={() => nav.navigate('/tasks')} accessibilityRole="button" accessibilityLabel={`${title}. Відкрити План`}>
+    <Pressable onPress={() => nav.navigate('/calendar')} accessibilityRole="button" accessibilityLabel={`${title}. Відкрити Календар`}>
       <Card style={s.sum}>
         <Ring p={planned ? day.done / planned : 0} bg={t.soft} track="rgba(14, 15, 17, 0.08)">
           {all ? <SymbolView name="checkmark" size={18} weight="bold" tintColor={t.ok} /> : null}

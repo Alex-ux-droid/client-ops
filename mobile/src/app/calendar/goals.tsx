@@ -1,6 +1,7 @@
-// «План» (19.12, Саша: «стратегія на місяць, планувати місяцями вперед над різними проєктами»).
-// Зверху Тиждень · Місяць · Квартал і ‹ період ›; нижче проєкти, у кожного цілі на період, у цілі — її задачі і прогрес.
-// Задачі без цілі, що припадають на період, — рядок «Без цілі». Швидке додавання на сьогодні лишилось; фільтри — одна кнопка.
+// «Цілі» — колишня вкладка «План» (19.12), з 21.12 живе всередині «Календаря» (Саша: «ця сторінка мене бісить» — порожні «Додати ціль»).
+// Зверху Тиждень · Місяць · Квартал і ‹ період ›; нижче ЛИШЕ проєкти, де є цілі на період, у цілі — її задачі і прогрес.
+// Задачі без цілі — рядок «Без цілі» під проєктом. Порожніх «Додати ціль» нема: одна кнопка «Ціль на …» внизу і мішень зверху.
+// Задачі по днях — у самому Календарі; швидке поле прибрано (є велика «+»).
 // Ціль: тап — розгорнути, кружечок — досягнута, довгий тап — задача / перейменувати / перенести / видалити.
 import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
@@ -49,25 +50,13 @@ export default function PlanScreen() {
   const [at, setAt] = useState(kyivDay(0));
   const { data, error, refreshing, reload } = useData<Plan>(`/api/mobile/plan?period=${period}&at=${at}`);
   useOnTasksChanged(useCallback(() => { reload(); }, [reload]));
-  const [quick, setQuick] = useState('');
   const [proj, setProj] = useState<{ id: number | null; name: string } | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [order, setOrder] = useState(false);
 
   const today = kyivDay(0);
-  const projects = (data?.projects ?? []).filter((p) => !proj || p.id === proj.id);
+  const projects = (data?.projects ?? []).filter((p) => p.goals.length && (!proj || p.id === proj.id));
   const filtered = !!proj || showDone;
-
-  const quickAdd = async () => {
-    const title = quick.trim();
-    if (!title) return;
-    setQuick('');
-    try {
-      await api('/api/mobile/tasks', { method: 'POST', body: { title, due_date: today, client_id: proj?.id ?? null } });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      tasksChanged();
-    } catch (e) { setQuick(title); Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); }
-  };
 
   /** Нова ціль: проєкт (якщо не заданий) → назва. Ціль — на період, який зараз на екрані. */
   const newGoal = (p?: { id: number | null; name: string }) => {
@@ -93,11 +82,11 @@ export default function PlanScreen() {
 
   if (order) return <OrderMode onClose={() => setOrder(false)} />;
 
-  const sub = data ? `${data.stats.goals ? `цілі ${data.stats.goalsDone}/${data.stats.goals}` : 'цілей ще нема'} · задач ${data.stats.open}` : '';
+  const sub = data && data.stats.goals ? `досягнуто ${data.stats.goalsDone} з ${data.stats.goals}` : '';
   return (
     <ScrollViewContainer style={{ flex: 1, backgroundColor: t.bg }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerStyle={s.page} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => reload(true)} />}>
-      <Header title="План" sub={sub}>
+      <Header title="Цілі" sub={sub}>
         <IconBtn icon={filtered ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease.circle'} label="Фільтри" onPress={filters} />
         <IconBtn icon="target" label={`Нова ціль на ${ON[period]}`} onPress={() => newGoal()} />
       </Header>
@@ -116,19 +105,14 @@ export default function PlanScreen() {
         </Pressable>
       </View>
 
-      <View style={[s.quick, { backgroundColor: t.field }]}>
-        <SymbolView name="plus.circle.fill" size={22} tintColor={t.text} />
-        <TextInput value={quick} onChangeText={setQuick} placeholder={proj ? `Додати в «${proj.name}» на сьогодні` : 'Швидко додати на сьогодні'} placeholderTextColor={t.dim}
-          returnKeyType="done" submitBehavior="blurAndSubmit" onSubmitEditing={quickAdd} selectionColor={t.text} style={[TYPE.body, { flex: 1, color: t.text, paddingVertical: 12 }]} />
-      </View>
       {proj ? <Text onPress={() => setProj(null)} suppressHighlighting style={[TYPE.foot, { color: t.dim, marginTop: SP.s, paddingHorizontal: SP.xs }]}>Лише «{proj.name}» · показати всі</Text> : null}
 
       <ErrorBar error={error} hasData={!!data} onRetry={() => reload(true)} />
       {!data ? (error ? null : <Loading />) : (
         <>
-          {projects.map((p) => <ProjectBlock key={`${data.period}-${p.id}`} p={p} period={data.period} showDone={showDone} onNewGoal={() => newGoal(p)} />)}
+          {projects.map((p) => <ProjectBlock key={`${data.period}-${p.id}`} p={p} period={data.period} showDone={showDone} />)}
           {!projects.length ? (
-            <Card style={{ marginTop: SP.xl }}><Empty icon="target" text={`На ${data.label} ще нема ні цілей, ні задач.\nДодай ціль кнопкою нижче.`} /></Card>
+            <Card style={{ marginTop: SP.xl }}><Empty icon="target" text={`На ${data.label} цілей ще нема.`} /></Card>
           ) : null}
           <Pressable onPress={() => newGoal()} style={({ pressed }) => [s.addGoal, { borderColor: t.line }, pressed && { opacity: 0.6 }]}>
             <SymbolView name="target" size={17} tintColor={t.text} />
@@ -141,7 +125,7 @@ export default function PlanScreen() {
 }
 
 /** Проєкт: лого + назва + «цілі 1/3», картка з цілями, «Без цілі», «+ Ціль». */
-function ProjectBlock({ p, period, showDone, onNewGoal }: { p: Project; period: Period; showDone: boolean; onNewGoal: () => void }) {
+function ProjectBlock({ p, period, showDone }: { p: Project; period: Period; showDone: boolean }) {
   const t = useTheme();
   // Нема цілей — задачі видно одразу; є цілі — «Без цілі» згорнуто.
   const [looseOpen, setLooseOpen] = useState(!p.goals.length);
@@ -164,8 +148,6 @@ function ProjectBlock({ p, period, showDone, onNewGoal }: { p: Project; period: 
             {looseOpen ? loose.map((x, i) => <TaskRow key={x.id} task={x} index={i} first={!p.goals.length && i === 0} hideProject />) : null}
           </>
         ) : null}
-        {p.goals.length || loose.length ? <Sep /> : null}
-        <LineBtn icon="plus" text="Додати ціль" dim onPress={onNewGoal} />
       </View>
     </View>
   );
@@ -280,7 +262,6 @@ const s = StyleSheet.create({
   page: { paddingHorizontal: SP.screen, paddingTop: SP.s, paddingBottom: 120 }, // місце під «+»
   nav: { flexDirection: 'row', alignItems: 'center', marginTop: SP.m, minHeight: 44 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  quick: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingHorizontal: SP.l, borderRadius: 12, marginTop: SP.m },
   projHead: { flexDirection: 'row', alignItems: 'center', gap: SP.s, paddingHorizontal: SP.xs, marginBottom: SP.s },
   goal: { flexDirection: 'row', alignItems: 'center', gap: SP.m, paddingLeft: SP.l, paddingRight: SP.xs },
   check: { width: 28, alignItems: 'center', justifyContent: 'center' },

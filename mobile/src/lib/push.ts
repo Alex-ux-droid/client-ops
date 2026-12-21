@@ -27,7 +27,7 @@ export function listenPushTaps(openTask: (id: number) => void) {
     if (!d) return;
     if (typeof d.task === 'number') openTask(d.task);
     else if (typeof d.client === 'number') nav.navigate(`/clients/${d.client}`);
-    else if (d.to === 'tasks') nav.navigate('/tasks');
+    else if (d.to === 'tasks') nav.navigate('/calendar');
     else if (d.to === 'review') reviewSheet.open();
   };
   Notifications.getLastNotificationResponseAsync().then((r) => go(r?.notification.request.content.data)).catch(() => {});

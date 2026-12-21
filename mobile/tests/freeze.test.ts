@@ -7,7 +7,7 @@ const importsFrom = (n: ts.Node, mod: string, name: string) => ts.isImportDeclar
   && !!n.importClause?.namedBindings && ts.isNamedImports(n.importClause.namedBindings) && n.importClause.namedBindings.elements.some((e) => e.name.text === name);
 
 /** Стилі з тінню, де фон ставиться окремо (гарантовано), — файл#стиль. */
-const SHADOW_OK = new Set(['app/calendar.tsx#block']);
+const SHADOW_OK = new Set(['components/Timeline.tsx#block']);
 
 const CHECKS: Check[] = [
   { name: 'немає RN <Modal> (2.3)', bad: `import { Modal, View } from 'react-native';`,
