@@ -7,7 +7,7 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionSheetIOS, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Directions, GestureDetector, ScrollView, useExclusiveGestures, useFlingGesture, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ErrorBar, type Task } from '@/components/ui';
 import { useData } from '@/lib/api';
@@ -79,6 +79,19 @@ export default function Timeline({ mode, setMode, day, setDay }: { mode: Mode; s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, week]);
 
+  // Плавна зміна: при новому дні/тижні вміст зʼїжджає на 48 pt з боку гортання і проявляється (220 мс).
+  const pageKey = mode === 'day' ? day : week;
+  const prevKey = useRef(pageKey);
+  const shift = useSharedValue(0);
+  useEffect(() => {
+    if (prevKey.current === pageKey) return;
+    const dir = pageKey > prevKey.current ? 1 : -1;
+    prevKey.current = pageKey;
+    shift.set(dir * 48);
+    shift.set(withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }));
+  }, [pageKey, shift]);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: shift.get() }], opacity: 1 - Math.min(1, Math.abs(shift.get()) / 48) * 0.6 }));
+
   const go = (dir: 1 | -1) => { haptic.select(); setDay((d) => addDays(d, dir * (mode === 'day' ? 1 : 7))); };
   const goNext = () => go(1), goPrev = () => go(-1);
   const flingL = useFlingGesture({ direction: Directions.LEFT, runOnJS: true, onActivate: goNext });
@@ -116,12 +129,13 @@ export default function Timeline({ mode, setMode, day, setDay }: { mode: Mode; s
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top }}>
       {/* Верх: дата · День/Тиждень (додавати — велика «+» або тап по годині) */}
       <View style={s.top}>
-        <Pressable onPress={() => { haptic.select(); setDay(today); }} style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 }} accessibilityLabel="До сьогодні">
-          <Text style={[TYPE.title, { color: t.text }]} numberOfLines={1}>{title}</Text>
-          {!onToday ? <Text style={[TYPE.foot, { color: t.text, fontWeight: '700', marginLeft: 4 }]}>· Сьогодні</Text> : null}
-        </Pressable>
+        <Text style={[TYPE.title, { color: t.text, flex: 1 }]} numberOfLines={1}>{title}</Text>
+        {!onToday ? <TodayBtn onPress={() => setDay(today)} /> : null}
         <ViewToggle value={mode} onChange={setMode} />
       </View>
+
+      {/* Новий день/тиждень плавно виїжджає з того боку, куди гортали */}
+      <Animated.View style={[{ flex: 1 }, slide]}>
 
       {/* Смуга днів тижня: тап — цей день; свайп — далі/назад */}
       <GestureDetector gesture={fling}>
@@ -194,22 +208,37 @@ export default function Timeline({ mode, setMode, day, setDay }: { mode: Mode; s
           )))}
         </View>
       </ScrollView>
+      </Animated.View>
     </View>
   );
 }
 
-/** Перемикач вигляду календаря: Місяць · День · Тиждень (спільний для обох видів). */
+const VIEWS: { k: CalView; l: string }[] = [{ k: 'month', l: 'Місяць' }, { k: 'day', l: 'День' }, { k: 'week', l: 'Тиждень' }];
+/** Вигляд календаря: одна компактна кнопка «Місяць ⌄» → вибір Місяць / День / Тиждень (22.12: три кнопки не влазили поруч із назвою). */
 export function ViewToggle({ value, onChange }: { value: CalView; onChange: (m: CalView) => void }) {
   const t = useTheme();
+  const pick = () => {
+    haptic.select();
+    ActionSheetIOS.showActionSheetWithOptions({ title: 'Вигляд', options: [...VIEWS.map((v) => (v.k === value ? `✓ ${v.l}` : v.l)), 'Скасувати'], cancelButtonIndex: VIEWS.length },
+      (i) => { if (i < VIEWS.length && VIEWS[i].k !== value) { haptic.select(); onChange(VIEWS[i].k); } });
+  };
   return (
-    <View style={[s.toggle, { backgroundColor: t.fill }]}>
-      {([['month', 'Місяць'], ['day', 'День'], ['week', 'Тиждень']] as const).map(([k, l]) => (
-        <Pressable key={k} onPress={() => { haptic.select(); onChange(k); }} accessibilityRole="button" accessibilityState={{ selected: value === k }}
-          style={[s.toggleI, value === k && { backgroundColor: t.raised, shadowColor: '#0F172A', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }]}>
-          <Text style={[TYPE.foot, { color: t.text, fontWeight: '600' }]}>{l}</Text>
-        </Pressable>
-      ))}
-    </View>
+    <Pressable onPress={pick} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Вигляд: ${VIEWS.find((v) => v.k === value)?.l}`}
+      style={({ pressed }) => [s.pillBtn, { backgroundColor: t.fill }, pressed && { opacity: 0.6 }]}>
+      <Text style={[TYPE.foot, { color: t.text, fontWeight: '600' }]}>{VIEWS.find((v) => v.k === value)?.l}</Text>
+      <SymbolView name="chevron.down" size={10} weight="bold" tintColor={t.text2} />
+    </Pressable>
+  );
+}
+
+/** «Сьогодні» — повернутись до сьогоднішнього дня (видно лише коли ти не на ньому). */
+export function TodayBtn({ onPress }: { onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={() => { haptic.select(); onPress(); }} hitSlop={6} accessibilityRole="button" accessibilityLabel="До сьогодні"
+      style={({ pressed }) => [s.pillBtn, { borderWidth: 1, borderColor: t.line }, pressed && { opacity: 0.6 }]}>
+      <Text style={[TYPE.foot, { color: t.text, fontWeight: '600' }]}>Сьогодні</Text>
+    </Pressable>
   );
 }
 
@@ -307,8 +336,7 @@ function Block({ t, x, today, mode, hourH, colW, col, cols, left, width, top, on
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: SP.s, paddingLeft: SP.screen, paddingRight: SP.s, paddingTop: SP.xs, minHeight: 48 },
-  toggle: { flexDirection: 'row', borderRadius: 9, padding: 2 },
-  toggleI: { paddingHorizontal: 10, minHeight: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  pillBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, minHeight: 34, borderRadius: 17 },
   strip: { flexDirection: 'row', paddingTop: SP.xs, paddingBottom: SP.xs },
   dayCell: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2 },
   dayNum: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

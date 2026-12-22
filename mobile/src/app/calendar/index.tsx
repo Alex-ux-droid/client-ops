@@ -6,11 +6,12 @@
 // Дані: /api/mobile/calendar?from&to (сітка ≤ 42 дні), цілі — /api/mobile/plan?period=month (лише лічильник).
 import { SymbolView } from 'expo-symbols';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { Directions, GestureDetector, ScrollView, useExclusiveGestures, useFlingGesture } from 'react-native-gesture-handler';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, ScrollView, useCompetingGestures, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Timeline, { MON, MON_G, WD, WD_LONG, ViewToggle, addDays, monday, wdIdx, type CalView } from '@/components/Timeline';
+import Timeline, { MON, MON_G, TodayBtn, WD, WD_LONG, ViewToggle, addDays, monday, wdIdx, type CalView } from '@/components/Timeline';
 import { ErrorBar, Loading, TaskRow, type Task } from '@/components/ui';
 import { Enter } from '@/components/Enter';
 import { useData } from '@/lib/api';
@@ -24,6 +25,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const first = (d: string) => d.slice(0, 8) + '01';
 const daysIn = (d: string) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)).getUTCDate();
 /** Той самий місяць ± n, перше число. */
+/** Тиждень з понеділка. */
+const weekOf = (mon: string) => Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+/** Сітка місяця: тижні з понеділка, 4–6 рядків. */
+const gridOf = (m: string) => { const st = monday(m); const n = Math.ceil((wdIdx(m) + daysIn(m)) / 7); return Array.from({ length: n }, (_, r) => weekOf(addDays(st, r * 7))); };
+const CELL_H = 50; // висота рядка сітки (коло 36 + крапка + відступи)
 const shiftMonth = (d: string, n: number) => { const x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 + n, 1)); return x.toISOString().slice(0, 10); };
 
 export default function CalendarScreen() {
@@ -43,13 +49,17 @@ function Month({ day, setDay, setView }: { day: string; setDay: (d: string) => v
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const today = kyivDay(0);
+  const { width } = useWindowDimensions();
   const [folded, setFolded] = useState(false); // згорнуто в один тиждень
 
   const m1 = first(day);
-  const start = monday(m1);
-  const rows = Math.ceil((wdIdx(m1) + daysIn(m1)) / 7);
-  const end = addDays(start, rows * 7 - 1);
-  const { data, error, refreshing, reload } = useData<{ tasks: Task[] }>(`/api/mobile/calendar?from=${start}&to=${end}`);
+  // Три сторінки поруч — попередня · поточна · наступна (місяці, а в згорнутому — тижні): гортання йде за пальцем, як у TickTick.
+  const pages = folded
+    ? [-1, 0, 1].map((k) => { const w0 = addDays(monday(day), k * 7); return { key: w0, month: null as string | null, weeks: [weekOf(w0)] }; })
+    : [-1, 0, 1].map((k) => { const m = shiftMonth(m1, k); return { key: m, month: m as string | null, weeks: gridOf(m) }; });
+  const from = pages[0].weeks[0][0];
+  const lastW = pages[2].weeks[pages[2].weeks.length - 1];
+  const { data, error, refreshing, reload } = useData<{ tasks: Task[] }>(`/api/mobile/calendar?from=${from}&to=${lastW[6]}`);
   const goals = useData<{ label: string; stats: { goals: number; goalsDone: number } }>(`/api/mobile/plan?period=month&at=${m1}`);
   useOnTasksChanged(useCallback(() => { reload(); goals.reload(); }, [reload, goals.reload]));
 
@@ -59,21 +69,37 @@ function Month({ day, setDay, setView }: { day: string; setDay: (d: string) => v
     return m;
   }, [data]);
 
-  // Свайпи: вліво/вправо — місяць (у згорнутому — тиждень), вгору — згорнути, вниз — розгорнути.
-  const step = (dir: 1 | -1) => {
+  // Вліво/вправо — тягнеш сітку пальцем, відпустив далі чверті ширини (або швидко) — доїжджає до наступного місяця/тижня.
+  // Вгору — згорнути в тиждень, вниз — розгорнути.
+  const step = (dir: number) => {
     haptic.select();
     if (folded) return setDay(addDays(day, dir * 7));
     const m = shiftMonth(day, dir);
     setDay(m.slice(0, 7) === today.slice(0, 7) ? today : m);
   };
-  const fl = useFlingGesture({ direction: Directions.LEFT, runOnJS: true, onActivate: () => step(1) });
-  const fr = useFlingGesture({ direction: Directions.RIGHT, runOnJS: true, onActivate: () => step(-1) });
-  const fu = useFlingGesture({ direction: Directions.UP, runOnJS: true, onActivate: () => { if (!folded) { haptic.select(); setFolded(true); } } });
-  const fd = useFlingGesture({ direction: Directions.DOWN, runOnJS: true, onActivate: () => { if (folded) { haptic.select(); setFolded(false); } } });
-  const fling = useExclusiveGestures(fl, fr, fu, fd);
-
-  const weeks = Array.from({ length: rows }, (_, r) => Array.from({ length: 7 }, (_, i) => addDays(start, r * 7 + i)));
-  const shown = folded ? [Array.from({ length: 7 }, (_, i) => addDays(monday(day), i))] : weeks;
+  const W = width - 2 * SP.s;
+  const tx = useSharedValue(0);
+  // Нова сторінка вже посередині — повертаємо зсув у нуль до того, як кадр намалюється.
+  useLayoutEffect(() => { tx.set(0); }, [pages[1].key, tx]);
+  const panX = usePanGesture({
+    activeOffsetX: [-12, 12], failOffsetY: [-14, 14],
+    onUpdate: (e) => { 'worklet'; tx.set(e.translationX); },
+    onDeactivate: (e) => {
+      'worklet';
+      const dir = e.translationX < -W / 4 || e.velocityX < -700 ? 1 : e.translationX > W / 4 || e.velocityX > 700 ? -1 : 0;
+      if (!dir) { tx.set(withSpring(0, { damping: 26, stiffness: 300 })); return; }
+      tx.set(withTiming(-dir * W, { duration: 180, easing: Easing.out(Easing.cubic) }, () => { runOnJS(step)(dir); }));
+    },
+  });
+  const panY = usePanGesture({
+    activeOffsetY: [-14, 14], failOffsetX: [-14, 14], runOnJS: true,
+    onDeactivate: (e) => {
+      if (e.translationY < -30 && !folded) { haptic.select(); setFolded(true); }
+      else if (e.translationY > 30 && folded) { haptic.select(); setFolded(false); }
+    },
+  });
+  const swipe = useCompetingGestures(panX, panY);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: tx.get() - W }] }));
 
   const list = (byDay.get(day) ?? []).slice().sort((a, b) =>
     Number(a.status === 'done') - Number(b.status === 'done')
@@ -89,38 +115,44 @@ function Month({ day, setDay, setView }: { day: string; setDay: (d: string) => v
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top }}>
       {/* Верх: місяць (тап — до сьогодні) · Місяць/День/Тиждень */}
       <View style={s.top}>
-        <Pressable onPress={() => { haptic.select(); setDay(today); }} style={s.titleBtn} accessibilityLabel="До сьогодні">
-          <Text style={[TYPE.title, { color: t.text }]} numberOfLines={1}>{MON[+m1.slice(5, 7) - 1]}{year}</Text>
-          {m1 !== first(today) || (folded && monday(day) !== monday(today)) ? <Text style={[TYPE.foot, { color: t.text, fontWeight: '700' }]}>· Сьогодні</Text> : null}
-        </Pressable>
+        <Text style={[TYPE.title, { color: t.text, flex: 1 }]} numberOfLines={1}>{MON[+m1.slice(5, 7) - 1]}{year}</Text>
+        {day !== today ? <TodayBtn onPress={() => setDay(today)} /> : null}
         <ViewToggle value="month" onChange={setView} />
       </View>
 
-      {/* Сітка місяця */}
-      <GestureDetector gesture={fling}>
+      {/* Сітка: три сторінки в ряд, видно середню */}
+      <GestureDetector gesture={swipe}>
         <View style={s.grid} collapsable={false}>
           <View style={s.wd}>
             {WD.map((w, i) => <Text key={w} style={[s.wdT, { color: i > 4 ? t.dim : t.text2 }]}>{w}</Text>)}
           </View>
-          {shown.map((w) => (
-            <View key={w[0]} style={s.week}>
-              {w.map((d) => {
-                const sel = d === day, isToday = d === today, out = d.slice(0, 7) !== m1.slice(0, 7) && !folded;
-                const xs = byDay.get(d) ?? [];
-                const left = xs.filter((x) => x.status !== 'done').length;
-                const dot = !xs.length ? null : left ? (d < today ? t.bad : t.text) : t.ok;
-                return (
-                  <Pressable key={d} style={s.cell} onPress={() => { haptic.select(); setDay(d); }}
-                    accessibilityLabel={`${+d.slice(8)} ${MON_G[+d.slice(5, 7) - 1]}${left ? `, задач: ${left}` : ''}`} accessibilityState={{ selected: sel }}>
-                    <View style={[s.num, sel && { backgroundColor: t.ink }, !sel && isToday && { borderWidth: 1.5, borderColor: t.text }]}>
-                      <Text style={[s.numT, { color: sel ? t.onInk : out ? t.dim : t.text, fontWeight: sel || isToday ? '700' : '500', opacity: out && !sel ? 0.55 : 1 }]}>{+d.slice(8)}</Text>
+          <View style={{ overflow: 'hidden', height: pages[1].weeks.length * CELL_H }}>
+            <Animated.View style={[{ flexDirection: 'row', width: W * 3 }, slide]}>
+              {pages.map((pg) => (
+                <View key={pg.key} style={{ width: W }}>
+                  {pg.weeks.map((w) => (
+                    <View key={w[0]} style={s.week}>
+                      {w.map((d) => {
+                        const sel = d === day, isToday = d === today, out = !!pg.month && d.slice(0, 7) !== pg.month.slice(0, 7);
+                        const xs = byDay.get(d) ?? [];
+                        const left = xs.filter((x) => x.status !== 'done').length;
+                        const dot = !xs.length ? null : left ? (d < today ? t.bad : t.text) : t.ok;
+                        return (
+                          <Pressable key={d} style={s.cell} onPress={() => { haptic.select(); setDay(d); }}
+                            accessibilityLabel={`${+d.slice(8)} ${MON_G[+d.slice(5, 7) - 1]}${left ? `, задач: ${left}` : ''}`} accessibilityState={{ selected: sel }}>
+                            <View style={[s.num, sel && { backgroundColor: t.ink }, !sel && isToday && { borderWidth: 1.5, borderColor: t.text }]}>
+                              <Text style={[s.numT, { color: sel ? t.onInk : out ? t.dim : t.text, fontWeight: sel || isToday ? '700' : '500', opacity: out && !sel ? 0.55 : 1 }]}>{+d.slice(8)}</Text>
+                            </View>
+                            <View style={[s.dot, { backgroundColor: dot ?? 'transparent', opacity: out ? 0.5 : 1 }]} />
+                          </Pressable>
+                        );
+                      })}
                     </View>
-                    <View style={[s.dot, { backgroundColor: dot ?? 'transparent', opacity: out ? 0.5 : 1 }]} />
-                  </Pressable>
-                );
-              })}
-            </View>
-          ))}
+                  ))}
+                </View>
+              ))}
+            </Animated.View>
+          </View>
           {/* Ручка: тап — згорнути / розгорнути */}
           <Pressable onPress={() => { haptic.select(); setFolded((v) => !v); }} hitSlop={6} style={s.handle} accessibilityLabel={folded ? 'Показати весь місяць' : 'Згорнути в тиждень'}>
             <SymbolView name={folded ? 'chevron.compact.down' : 'chevron.compact.up'} size={22} tintColor={t.dim} />
@@ -179,12 +211,11 @@ const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: SP.s, paddingLeft: SP.screen, paddingRight: SP.s, paddingTop: SP.xs, minHeight: 48 },
-  titleBtn: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   grid: { paddingHorizontal: SP.s, paddingTop: SP.s },
   wd: { flexDirection: 'row', paddingBottom: SP.xs },
   wdT: { flex: 1, textAlign: 'center', fontSize: 13, fontWeight: '600' },
   week: { flexDirection: 'row' },
-  cell: { flex: 1, alignItems: 'center', paddingVertical: 3, minHeight: 46, gap: 2 },
+  cell: { flex: 1, alignItems: 'center', paddingVertical: 3, height: CELL_H, gap: 2 },
   num: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   numT: { fontSize: 17, fontVariant: ['tabular-nums'] },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
