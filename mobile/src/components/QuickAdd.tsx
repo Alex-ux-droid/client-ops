@@ -12,8 +12,9 @@ import { api, upload } from '@/lib/api';
 import { addTaskSheet, getFabDay, tasksChanged, useAddTaskSheet } from '@/lib/events';
 import { useAnyOverlay } from '@/lib/overlays';
 import { canRecord, cancelRec, startRec, stopRec } from '@/lib/recorder';
-import { kyivDay, nextMonday } from '@/lib/taskOps';
+import { kyivDay } from '@/lib/taskOps';
 import { HIT, PAGE, R, SP, TYPE, useTheme } from '@/lib/theme';
+import { WhenPanel, dayText } from '@/components/WhenPanel';
 
 type Draft = { title: string; due_date: string | null; due_time: string | null; client_id: number | null; priority: 'high' | 'normal'; off?: boolean };
 type Parsed = { text: string; tasks: Draft[] };
@@ -54,6 +55,13 @@ export default function QuickAdd() {
   const [projects, setProjects] = useState<Proj[]>([]);
   const [sec, setSec] = useState(0);
   const [saving, setSaving] = useState(false);
+  // Текстом (як у TickTick): дата, час, проєкт і «важливо» — кнопками під полем, без зайвих вікон.
+  const [when, setWhen] = useState<{ date: string | null; time: string | null }>({ date: null, time: null });
+  const [touched, setTouched] = useState(false); // дату/час вибрали кнопками — не розбираємо текст
+  const [proj, setProj] = useState<number | null>(null);
+  const [high, setHigh] = useState(false);
+  const [panel, setPanel] = useState(false); // відкритий вибір дати/часу під полем
+  const [editI, setEditI] = useState<number | null>(null); // у списку на перевірку — у якої задачі відкритий вибір дати/часу
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopTimer = () => { if (timer.current) clearInterval(timer.current); timer.current = null; };
@@ -68,6 +76,7 @@ export default function QuickAdd() {
   useEffect(() => {
     if (!open) { stopTimer(); cancelRec(); return; }
     setText(''); setHeard(''); setDrafts([]); setSaving(false);
+    setWhen({ date: at?.date ?? kyivDay(0), time: at?.time ?? null }); setTouched(!!at?.time); setProj(clientId ?? null); setHigh(false); setPanel(false); setEditI(null);
     api<{ clients: Proj[] }>('/api/mobile/clients').then((r) => setProjects(r.clients.filter((c) => c.status === 'active' || c.status === 'lead'))).catch(() => {});
     if (canRecord && !typeFirst) record(); else setMode('type');
   }, [open]);
@@ -77,7 +86,9 @@ export default function QuickAdd() {
   // Новий розбір додається до вже зібраного списку («ще голосом» — дописати).
   const take = (r: Parsed) => {
     // З Календаря (тап по годині): задача без дати стає на цей день і час.
-    const got = r.tasks.map((d) => ({ ...d, client_id: d.client_id ?? clientId ?? null, ...(at && !d.due_date ? { due_date: at.date, due_time: d.due_time ?? at.time } : {}) }));
+    // Без дати в розборі — дата з кнопки (за замовчуванням сьогодні або день з Календаря); проєкт і «важливо» — з кнопок.
+    const got = r.tasks.map((d) => ({ ...d, client_id: d.client_id ?? proj ?? clientId ?? null, priority: high ? 'high' as const : d.priority,
+      ...(!d.due_date && when.date ? { due_date: when.date, due_time: d.due_time ?? when.time } : {}) }));
     setHeard((h) => [h, r.text].filter(Boolean).join(' · '));
     setDrafts((ds) => [...ds, ...got]);
     setText('');
@@ -97,6 +108,16 @@ export default function QuickAdd() {
   const parseText = async () => {
     if (!text.trim()) return;
     const back = mode;
+    // Дату/час вибрано кнопками — одна задача одразу, без розбору (миттєво, як у TickTick).
+    if (touched && back === 'type') {
+      setSaving(true);
+      try {
+        await api('/api/mobile/tasks', { method: 'POST', body: { title: text.trim(), due_date: when.date, due_time: when.time, client_id: proj, priority: high ? 'high' : 'normal' } });
+        haptic.success(); tasksChanged(); addTaskSheet.close();
+      } catch (e) { Alert.alert('Не вийшло', e instanceof Error ? e.message : 'Немає звʼязку'); }
+      finally { setSaving(false); }
+      return;
+    }
     setMode('busy');
     try { take(await api<Parsed>('/api/mobile/quick', { method: 'POST', body: { text: text.trim() } })); }
     catch (e) { fail(e, back); }
@@ -116,15 +137,15 @@ export default function QuickAdd() {
   };
 
   const set = (i: number, p: Partial<Draft>) => setDrafts((ds) => ds.map((d, j) => (j === i ? { ...d, ...p } : d)));
-  const pickWhen = (i: number) => {
-    const o = [{ l: 'Сьогодні', d: kyivDay(0) }, { l: 'Завтра', d: kyivDay(1) }, { l: 'Понеділок', d: nextMonday() }, { l: 'Через тиждень', d: kyivDay(7) }, { l: 'Без дати', d: null }];
-    ActionSheetIOS.showActionSheetWithOptions({ title: 'Коли', options: [...o.map((x) => x.l), 'Скасувати'], cancelButtonIndex: o.length },
-      (k) => { if (k < o.length) set(i, { due_date: o[k].d, due_time: o[k].d ? drafts[i].due_time : null }); });
-  };
   const pickProj = (i: number) => {
     const o = [{ id: null as number | null, name: 'Особисте / без проєкту' }, ...projects];
     ActionSheetIOS.showActionSheetWithOptions({ title: 'Проєкт', options: [...o.map((x) => x.name), 'Скасувати'], cancelButtonIndex: o.length },
       (k) => { if (k < o.length) set(i, { client_id: o[k].id }); });
+  };
+  const pickTypedProj = () => {
+    const o = [{ id: null as number | null, name: 'Без проєкту' }, ...projects];
+    ActionSheetIOS.showActionSheetWithOptions({ title: 'Проєкт', options: [...o.map((x) => x.name), 'Скасувати'], cancelButtonIndex: o.length },
+      (k) => { if (k < o.length) { haptic.select(); setProj(o[k].id); } });
   };
   const projName = (id: number | null) => (id ? projects.find((p) => p.id === id)?.name ?? 'Проєкт' : 'Без проєкту');
 
@@ -177,14 +198,17 @@ export default function QuickAdd() {
                         <TextInput value={d.title} onChangeText={(v) => set(i, { title: v })} multiline scrollEnabled={false} selectionColor={t.text}
                           style={[TYPE.body, { color: t.text, padding: 0, fontWeight: d.priority === 'high' ? '600' : '400' }]} />
                         <View style={{ flexDirection: 'row', gap: SP.s, flexWrap: 'wrap' }}>
-                          <Pressable onPress={() => pickWhen(i)} style={[s.meta, { backgroundColor: t.raised }]}>
-                            <SymbolView name="calendar" size={12} tintColor={t.text2} /><Text style={[TYPE.foot, { color: t.text2 }]}>{whenText(d)}</Text>
+                          <Pressable onPress={() => { haptic.select(); setEditI(editI === i ? null : i); }} style={[s.meta, { backgroundColor: editI === i ? t.ink : t.raised }]}>
+                            <SymbolView name="calendar" size={12} tintColor={editI === i ? t.onInk : t.text2} /><Text style={[TYPE.foot, { color: editI === i ? t.onInk : t.text2 }]}>{whenText(d)}</Text>
                           </Pressable>
                           <Pressable onPress={() => pickProj(i)} style={[s.meta, { backgroundColor: t.raised }]}>
                             <SymbolView name="folder" size={12} tintColor={t.text2} /><Text style={[TYPE.foot, { color: t.text2 }]} numberOfLines={1}>{projName(d.client_id)}</Text>
                           </Pressable>
-                          {d.priority === 'high' ? <Pressable onPress={() => set(i, { priority: 'normal' })} style={[s.meta, { backgroundColor: t.raised }]}><Text style={[TYPE.foot, { color: t.bad }]}>⚑ Важливо</Text></Pressable> : null}
+                          <Pressable onPress={() => set(i, { priority: d.priority === 'high' ? 'normal' : 'high' })} style={[s.meta, { backgroundColor: t.raised }]}>
+                            <Text style={[TYPE.foot, { color: d.priority === 'high' ? t.bad : t.text2 }]}>{d.priority === 'high' ? '⚑ Важливо' : '⚑'}</Text>
+                          </Pressable>
                         </View>
+                        {editI === i ? <WhenPanel date={d.due_date} time={d.due_time} onChange={(date, time) => set(i, { due_date: date, due_time: time })} /> : null}
                       </View>
                     </View></Appear>
                   )) : <Text style={[TYPE.body, { color: t.text2, paddingVertical: SP.l, textAlign: 'center' }]}>Не почув задач. Спробуй ще раз.</Text>}
@@ -192,7 +216,14 @@ export default function QuickAdd() {
               ) : (
                 <>
                   <TextInput autoFocus value={text} onChangeText={setText} multiline placeholder={'Що треба зробити? Можна кілька: «завтра о 10 подзвонити Олегу, скинути звіт Амонте»'}
-                    placeholderTextColor={t.dim} selectionColor={t.text} style={[TYPE.body, s.input, { color: t.text, backgroundColor: t.fill, maxHeight: Math.round(H * 0.26) }]} />
+                    placeholderTextColor={t.dim} selectionColor={t.text} style={[TYPE.body, s.input, { color: t.text, backgroundColor: t.fill, maxHeight: Math.round(H * (panel ? 0.16 : 0.26)) }]} />
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: SP.s }} style={{ flexGrow: 0 }}>
+                    <Chip icon="calendar" text={dayText(when.date)} on={panel} onPress={() => setPanel((v) => !v)} />
+                    <Chip icon="clock" text={when.time ?? 'Час'} on={panel} dim={!when.time} onPress={() => setPanel((v) => !v)} />
+                    <Chip icon="folder" text={proj ? projName(proj) : 'Проєкт'} dim={!proj} onPress={pickTypedProj} />
+                    <Chip icon="flag" text={high ? 'Важливо' : ''} color={high ? t.bad : undefined} dim={!high} onPress={() => setHigh((v) => !v)} />
+                  </ScrollView>
+                  {panel ? <WhenPanel date={when.date} time={when.time} onChange={(date, time) => { setWhen({ date, time }); setTouched(true); }} /> : null}
                 </>
               )}
 
@@ -208,7 +239,7 @@ export default function QuickAdd() {
                   </Pressable>
                 ) : (
                   <Pressable disabled={!text.trim()} onPress={parseText} style={({ pressed }) => [s.main, { backgroundColor: t.ink, opacity: !text.trim() ? 0.35 : pressed ? 0.8 : 1 }]}>
-                    <Text style={[TYPE.headline, { color: t.onInk }]}>Далі</Text>
+                    {saving ? <ActivityIndicator color={t.onInk} /> : <Text style={[TYPE.headline, { color: t.onInk }]}>{touched && mode === 'type' ? 'Додати' : 'Далі'}</Text>}
                   </Pressable>
                 )}
               </View>
@@ -222,7 +253,21 @@ export default function QuickAdd() {
   );
 }
 
+/** Кнопка-пігулка під полем: іконка + коротко (дата, час, проєкт, важливо). */
+function Chip({ icon, text, on, dim, color, onPress }: { icon: 'calendar' | 'clock' | 'folder' | 'flag'; text: string; on?: boolean; dim?: boolean; color?: string; onPress: () => void }) {
+  const t = useTheme();
+  const fg = on ? t.onInk : color ?? (dim ? t.text2 : t.text);
+  return (
+    <Pressable onPress={() => { haptic.select(); onPress(); }} accessibilityRole="button" accessibilityLabel={text || 'Важливо'}
+      style={({ pressed }) => [s.chip, { backgroundColor: on ? t.ink : t.fill }, pressed && { opacity: 0.6 }]}>
+      <SymbolView name={icon} size={15} tintColor={fg} />
+      {text ? <Text style={[TYPE.sub, { color: fg, fontWeight: '600', maxWidth: 140 }]} numberOfLines={1}>{text}</Text> : null}
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: SP.m, minHeight: 40, borderRadius: R.item },
   fab: { position: 'absolute', right: SP.l, width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: PAGE.ink,
     shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
   sheet: { paddingHorizontal: SP.l, paddingTop: SP.xs, paddingBottom: SP.s, flexShrink: 1 },
